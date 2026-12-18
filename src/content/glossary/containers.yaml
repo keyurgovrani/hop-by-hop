@@ -1,0 +1,124 @@
+- id: container
+  term: Container
+  short: An ordinary process that the kernel walls off, so it sees its own files, network and process list and can use only its share of CPU and memory.
+  lesson: /containers/what-is-a-container/
+- id: kernel
+  term: Kernel
+  short: The core of an operating system. It runs processes, hands out memory and talks to the hardware. Every container on a machine shares that machine's kernel.
+  lesson: /containers/what-is-a-container/
+- id: linux-namespace
+  term: Linux namespace
+  short: A kernel feature that gives a process its own private view of one resource, such as process IDs, the network or the hostname.
+  lesson: /containers/what-is-a-container/
+- id: cgroup
+  term: cgroup
+  short: A control group. A kernel feature that puts processes in a group and limits how much CPU and memory the group may use.
+  lesson: /containers/what-is-a-container/
+- id: container-runtime
+  term: Container runtime
+  short: The program that asks the kernel to create a container from an image and then starts and stops it, such as containerd and runc.
+  lesson: /containers/what-is-a-container/
+- id: container-image
+  term: Container image
+  short: A read-only package of files plus settings, such as the command to run, that a container starts from.
+  lesson: /containers/what-is-a-container/
+- id: image-layer
+  term: Image layer
+  short: One read-only set of file changes inside an image. Most Dockerfile instructions that change files add one layer.
+  lesson: /containers/images-and-layers/
+- id: image-tag
+  term: Image tag
+  short: A human-friendly label on an image, such as 24-slim in node:24-slim. A tag can be moved to point at a different image.
+  lesson: /containers/images-and-layers/
+- id: image-digest
+  term: Image digest
+  short: A sha256 hash of an image's contents. It names exactly one image and never changes.
+  lesson: /containers/images-and-layers/
+- id: build-cache
+  term: Build cache
+  short: Layers saved from earlier builds. Docker reuses a layer when its instruction and inputs have not changed.
+  lesson: /containers/images-and-layers/
+- id: dockerfile
+  term: Dockerfile
+  short: A text file of instructions, read top to bottom, that tells Docker how to build an image.
+  lesson: /containers/dockerfile/
+- id: base-image
+  term: Base image
+  short: The image named in a Dockerfile's FROM line. Your image starts as a copy of it.
+  lesson: /containers/dockerfile/
+- id: multi-stage-build
+  term: Multi-stage build
+  short: A Dockerfile with more than one FROM. Early stages build the app and the last stage copies in only what the app needs to run.
+  lesson: /containers/dockerfile/
+- id: dockerignore
+  term: .dockerignore
+  short: A file that lists paths Docker leaves out of the build context, such as node_modules and .env.
+  lesson: /containers/dockerfile/
+- id: build-context
+  term: Build context
+  short: The folder of files Docker sends to the builder when you run docker build. COPY can only read from it.
+  lesson: /containers/dockerfile/
+- id: container-registry
+  term: Container registry
+  short: A server that stores images and serves them to docker push and docker pull, such as Docker Hub.
+  lesson: /containers/registries/
+- id: image-repository
+  term: Image repository
+  short: One named collection of images inside a registry, usually one per app, holding many tags.
+  lesson: /containers/registries/
+- id: exit-code
+  term: Exit code
+  short: The number a process returns when it ends. 0 means success, and any other number means something went wrong.
+  lesson: /containers/running-containers/
+- id: restart-policy
+  term: Restart policy
+  short: A rule that tells Docker whether to start a container again after it stops, such as on-failure or unless-stopped.
+  lesson: /containers/running-containers/
+- id: bridge-network
+  term: Bridge network
+  short: A private network Docker creates on one machine. Containers on it can reach each other, and the host translates their traffic to the outside.
+  lesson: /containers/container-networking/
+- id: port-publishing
+  term: Port publishing
+  short: Mapping a port on the host to a port in a container with -p, so traffic from outside the machine can reach the container.
+  lesson: /containers/container-networking/
+- id: host-network
+  term: Host network
+  short: A Docker network mode where the container uses the host's network directly and gets no address of its own.
+  lesson: /containers/container-networking/
+- id: writable-layer
+  term: Writable layer
+  short: The thin layer on top of an image where a container writes its changes. It is deleted with the container.
+  lesson: /containers/volumes/
+- id: named-volume
+  term: Named volume
+  short: Storage that Docker creates and manages, mounted into a container at a path. It outlives the container.
+  lesson: /containers/volumes/
+- id: bind-mount
+  term: Bind mount
+  short: A folder or file from the host machine mounted into a container, so both see and change the same files.
+  lesson: /containers/volumes/
+- id: docker-compose
+  term: Docker Compose
+  short: A tool that reads a compose.yaml file and starts several containers, their network and their volumes with one command.
+  lesson: /containers/compose/
+- id: compose-service
+  term: Compose service
+  short: One entry under services in compose.yaml. It describes one container, and its name is also its name on the network.
+  lesson: /containers/compose/
+- id: healthcheck
+  term: Healthcheck
+  short: A command Docker runs inside a container on a timer to decide whether the app is healthy, not only running.
+  lesson: /containers/compose/
+- id: image-scanner
+  term: Image scanner
+  short: A tool that lists the packages inside an image and matches them against databases of known vulnerabilities.
+  lesson: /containers/image-security/
+- id: minimal-image
+  term: Minimal image
+  short: An image with only what the app needs to run, and no shell, compilers or extra packages for an attacker to use.
+  lesson: /containers/image-security/
+- id: multi-platform-image
+  term: Multi-platform image
+  short: One image name that holds a separate build for each CPU architecture, such as amd64 and arm64. Docker pulls the one that matches the machine.
+  lesson: /containers/image-security/

@@ -1,0 +1,155 @@
+---
+title: Virtual private clouds
+description: The private network you define inside a cloud provider, the address range it owns, and the default one that is already there.
+sidebar:
+  order: 3
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A virtual private cloud is a private network you create inside a cloud provider. Every server, database and Kubernetes node you launch gets a private address from it. You run into it when a pod cannot reach a database, when two teams cannot connect their networks, or when a database turns out to be on the internet by accident.
+
+<FrontendTerms to="your home Wi-Fi network">
+  At home, your router hands out private addresses such as `192.168.1.20`. Your laptop and your phone can reach each other, and nobody outside can reach them directly. A VPC is the same idea inside a cloud provider: a private network that you own, built in software instead of from a box with blinking lights.
+
+  **Where it stops being true.** A home router does everything with defaults. In a VPC you decide the address range, the subnets, the routes and the firewall rules yourself, and nothing outside can reach in until you add each of those pieces on purpose.
+</FrontendTerms>
+
+## How it works
+
+A <Term id="vpc">VPC</Term> is isolated from every other network by default, including the other VPCs in your own account. Traffic between two machines in one VPC stays on the provider's private network and uses private addresses.
+
+<Flow
+  title="Three services talking inside one VPC"
+  caption="Every machine has a private address from 10.0.0.0/16. None of them can be reached from outside the dashed line yet."
+  nodes={[
+    { id: 'web', label: 'shop-web', detail: '10.0.1.10' },
+    { id: 'api', label: 'shop-api', detail: '10.0.2.20', highlight: true },
+    { id: 'db', label: 'Database', detail: '10.0.3.30' },
+  ]}
+  edges={[
+    { from: 'web', to: 'api', label: 'port 8080' },
+    { from: 'api', to: 'db', label: 'port 5432' },
+  ]}
+  boundaries={[{ id: 'vpc', label: 'VPC shop-prod, 10.0.0.0/16', nodes: ['web', 'api', 'db'] }]}
+/>
+
+### Choosing the address range
+
+When you create a VPC you give it an address range in <Term id="cidr">CIDR</Term> form, such as `10.0.0.0/16`. The [CIDR lesson](/network/cidr-and-subnets/) covers the notation. Three rules make the choice:
+
+- Use a <Term id="private-address">private address</Term> range: `10.0.0.0/8`, `172.16.0.0/12` or `192.168.0.0/16`.
+- Make it big enough. A `/16` holds 65,536 addresses. You split it into subnets later, the provider keeps a few addresses in each subnet, and Kubernetes can give every pod its own address, so a small range fills up quickly. On AWS a VPC range can be no larger than a `/16`.
+- Do not overlap with any network you may ever connect to: other VPCs, the office network, a partner's VPN. Two networks that use the same addresses cannot be joined by [peering](/cloud/private-connectivity/), because a packet for `10.0.2.20` would have two possible homes.
+
+The last rule is the one teams regret. AWS lets you add a second range to a VPC later, but it never lets you resize or renumber the first one, so an overlap you pick on day one stays.
+
+### The default VPC
+
+AWS creates a <Term id="default-vpc">default VPC</Term> in each region so you can launch a machine without setting up a network. It uses `172.31.0.0/16`, has a `/20` subnet in each availability zone, has an internet gateway, and gives every machine launched in it a public address. That is handy for a quick test. It is also how a database ends up reachable from the internet, because nothing about the default VPC is private.
+
+Google Cloud gives each new project a network named `default`, with a subnet in every region and some firewall rules already added. Treat both as a playground, and build a planned VPC for real workloads.
+
+The providers differ in one way that matters: on Google Cloud a VPC network spans every region, while on AWS and Azure a VPC lives in one region.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Private network | VPC | VPC network | Virtual network, or VNet |
+| Where it lives | One region | Global, with regional subnets | One region |
+| Addresses kept by the provider in each subnet | 5 | 4 | 5 |
+
+## See it yourself
+
+List the VPCs in your current region with their ranges.
+
+```sh frame="terminal" title="List VPCs"
+aws ec2 describe-vpcs \
+  --query 'Vpcs[].{Id:VpcId,Cidr:CidrBlock,Default:IsDefault,State:State}'
+```
+
+```json
+[
+    {
+        "Id": "vpc-0abc1234",
+        "Cidr": "10.0.0.0/16",
+        "Default": false,
+        "State": "available"
+    },
+    {
+        "Id": "vpc-0def5678",
+        "Cidr": "172.31.0.0/16",
+        "Default": true,
+        "State": "available"
+    }
+]
+```
+
+The second VPC has `"Default": true` and the `172.31.0.0/16` range, so it is the default VPC. Anything running in it deserves a second look. To list only the default VPC, filter on it.
+
+```sh frame="terminal" title="Find the default VPC"
+aws ec2 describe-vpcs --filters Name=is-default,Values=true --query 'Vpcs[].VpcId'
+```
+
+```json
+[
+    "vpc-0def5678"
+]
+```
+
+The same list on the other clouds is `gcloud compute networks list` and `az network vnet list`.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A peering or VPN connection cannot be created | The two networks use overlapping address ranges | The `CidrBlock` of both VPCs. Any shared addresses block the link |
+| New machines or pods fail to start with an error about free addresses | The VPC range, or one subnet in it, has run out of addresses | How many addresses are left in each subnet, and whether you can add a second range |
+| A database answers on the internet | It was created in the default VPC, or in a subnet that gives out public addresses | Which VPC and subnet it is in, and whether it has a public address |
+| A service in one VPC times out calling a service in another | VPCs are isolated, and nothing connects these two | Whether a peering connection, transit hub or private endpoint exists between them |
+
+## Words to know
+
+<Terms ids={['vpc', 'default-vpc', 'cidr', 'private-address']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'overlap',
+      question: 'Team A uses `10.0.0.0/16` for its VPC. Team B is about to pick a range and will need to connect to Team A later. Which is the safe choice?',
+      options: ['10.0.0.0/16', '10.0.128.0/17', '10.1.0.0/16', '0.0.0.0/0'],
+      answer: 2,
+      explanation: '`10.1.0.0/16` shares no addresses with `10.0.0.0/16`. The `/17` sits inside Team A range, so it overlaps.',
+    },
+    {
+      id: 'isolated',
+      question: 'Two VPCs in the same account and region have no peering or other link. Can a server in one reach a server in the other by private address?',
+      options: ['Yes, the same account is enough', 'Yes, the same region is enough', 'No, VPCs are isolated until you connect them', 'Only over IPv6'],
+      answer: 2,
+      explanation: 'Each VPC is its own private network. You connect two of them on purpose, with peering, a transit hub or a private endpoint.',
+    },
+    {
+      id: 'default-public',
+      question: 'Someone launches a test database in the AWS default VPC with the default settings. Why is that risky?',
+      options: [
+        'The default VPC has no private addresses',
+        'Machines in its default subnets get a public address and the VPC has an internet gateway',
+        'The default VPC cannot be deleted',
+        'The default VPC uses IPv6 only',
+      ],
+      answer: 1,
+      explanation: 'Default subnets hand out public addresses and route to the internet. A loose firewall rule is then all it takes to expose the database.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Default VPCs, Amazon VPC User Guide](https://docs.aws.amazon.com/vpc/latest/userguide/default-vpc.html) lists what AWS creates in a default VPC.
+- [VPC CIDR blocks, Amazon VPC User Guide](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-cidr-blocks.html) lists the allowed range sizes and the rules for adding a second range.
+- [VPC networks, Google Cloud](https://docs.cloud.google.com/vpc/docs/vpc) covers global networks, regional subnets and the default network.
+- [What is Azure Virtual Network, Microsoft Learn](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-overview) introduces VNets and what they connect.

@@ -1,0 +1,190 @@
+---
+title: Docker Compose
+description: Describe a web app, its database, their network and their storage in one compose.yaml file, and start them all with one command.
+sidebar:
+  order: 8
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="docker-compose">Docker Compose</Term> starts several containers that belong together from one file. Instead of three long `docker run` commands, a network and a volume, you write `compose.yaml` once and run `docker compose up`. It is the usual way to run an app and its database on a laptop, and many projects ship a `compose.yaml` so a new teammate can start everything in one step.
+
+<FrontendTerms to="package.json scripts">
+  `"dev": "concurrently \"npm:api\" \"npm:web\""` starts two processes with one command, and the script is checked into the repository so everyone runs the same thing. `compose.yaml` does that for containers, and adds the network between them and the storage they keep.
+
+  **Where it stops being true.** Compose runs on one machine. It does not spread containers across servers, replace crashed machines or roll out new versions without downtime. That is the job of an orchestrator such as [Kubernetes](/kubernetes/why-kubernetes/).
+</FrontendTerms>
+
+## How it works
+
+A `compose.yaml` file has three main top-level keys. `services` lists the containers. `volumes` lists named volumes. `networks` lists networks, and you can usually leave it out. Here is a Node.js web app with a Postgres database.
+
+```yaml title="compose.yaml"
+services:
+  web:
+    build: .
+    ports:
+      - "8080:3000"
+    environment:
+      DATABASE_URL: postgres://shop:devpassword@db:5432/shop
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: devpassword
+      POSTGRES_DB: shop
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  db-data:
+```
+
+### Services
+
+Each entry under `services` is a <Term id="compose-service">Compose service</Term>, one kind of container. `web` uses `build: .`, so Compose builds the image from the `Dockerfile` in this folder, the one from [Writing a Dockerfile](/containers/dockerfile/). `db` uses `image:`, so Compose pulls the official Postgres image. The major version is pinned, as the [images lesson](/containers/images-and-layers/) advised.
+
+These three keys map to `docker run` flags you already know. `ports` is `-p`, `environment` is `-e` and `volumes` is `-v`.
+
+### The network you did not write
+
+Compose creates one network for the project and puts every service on it. The project name defaults to the folder name, so in a folder called `shop` the network is `shop_default`. Each service is reachable on that network by its service name. That is why `DATABASE_URL` says `@db:5432`. Inside the network, `web` uses the name `db` and the container port, and the database needs no published port at all.
+
+<Flow
+  title="The shop project started by Compose"
+  caption="Only web publishes a port. db is reachable from web by its service name, and its files live in the db-data volume."
+  nodes={[
+    { id: 'browser', label: 'Your browser', detail: 'localhost:8080' },
+    { id: 'web', label: 'web', detail: 'shop-web-1, port 3000', highlight: true },
+    { id: 'db', label: 'db', detail: 'shop-db-1, port 5432, volume db-data' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'web', label: '8080 to 3000' },
+    { from: 'web', to: 'db', label: 'db:5432' },
+  ]}
+  boundaries={[{ id: 'net', label: 'shop_default network', nodes: ['web', 'db'] }]}
+/>
+
+### Volumes
+
+The top-level `volumes` key declares `db-data`, and the `db` service mounts it at Postgres's data path. Compose names it `shop_db-data`. It survives `docker compose down`, so your data is still there next time. Only `docker compose down -v` deletes it. The [volumes lesson](/containers/volumes/) explains why that matters.
+
+### Start order and healthchecks
+
+`depends_on` makes Compose start `db` before `web`. A container that has started is not always ready, though. Postgres takes a few seconds before it accepts connections, and a web app that connects at once crashes.
+
+A <Term id="healthcheck">healthcheck</Term> fixes that. It is a command Docker runs inside the container on a timer. Here it is `pg_isready`, which succeeds once Postgres accepts connections. `condition: service_healthy` makes Compose wait for that before it starts `web`. The `$$` writes a literal `$`, so the variable is read inside the container, not filled in by Compose from your shell.
+
+Older guides start the file with a `version:` line. Compose now ignores that field and prints a warning, so leave it out.
+
+## See it yourself
+
+Build and start everything in the background, then check the state.
+
+```sh frame="terminal" title="Start the project"
+docker compose up -d --build
+docker compose ps
+```
+
+```text
+[+] Running 4/4
+ ✔ Network shop_default    Created
+ ✔ Volume shop_db-data     Created
+ ✔ Container shop-db-1     Healthy
+ ✔ Container shop-web-1    Started
+NAME         IMAGE         COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+shop-db-1    postgres:18   "docker-entrypoint.s…"   db        21 seconds ago   Up 20 seconds (healthy)   5432/tcp
+shop-web-1   shop-web      "docker-entrypoint.s…"   web       21 seconds ago   Up 9 seconds              0.0.0.0:8080->3000/tcp, [::]:8080->3000/tcp
+```
+
+`shop-web-1` started about 11 seconds after `shop-db-1`, once the healthcheck passed. `5432/tcp` with no arrow means the database port is not published to the host. Now follow the web logs and open a database shell.
+
+```sh frame="terminal" title="Logs and a database shell"
+docker compose logs -f web
+docker compose exec db psql -U shop -d shop
+```
+
+When you are done, stop and remove the containers and the network. Add `-v` only when you also want to delete the database.
+
+```sh frame="terminal" title="Tear down"
+docker compose down
+```
+
+```text
+[+] Running 3/3
+ ✔ Container shop-web-1    Removed
+ ✔ Container shop-db-1     Removed
+ ✔ Network shop_default    Removed
+```
+
+The volume is not in that list. It stays for the next `up`.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `web` logs `ECONNREFUSED` for the database on start | `web` started before Postgres was ready | Add a healthcheck to `db` and `condition: service_healthy` to `web` |
+| `getaddrinfo ENOTFOUND db` | The host name in the URL does not match the service name | The key under `services` and the host in `DATABASE_URL` |
+| Code changes do not show up after `docker compose up` | Compose reused the image it built last time | Run `docker compose up --build` |
+| Old data or old passwords keep coming back | The named volume from an earlier run still holds the old database | `docker volume ls`, then `docker compose down -v` if you want a clean start |
+
+## Words to know
+
+<Terms ids={['docker-compose', 'compose-service', 'healthcheck', 'named-volume', 'bridge-network']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'service-name-host',
+      question: 'In `compose.yaml`, the database service is called `db` and publishes `"15432:5432"`. What should `web` use to connect?',
+      options: ['`localhost:15432`', '`db:5432`', '`db:15432`', '`host.docker.internal:5432`'],
+      answer: 1,
+      explanation: 'Services talk over the project network by service name and container port. The published port is only for the host.',
+    },
+    {
+      id: 'started-not-ready',
+      question: '`web` has `depends_on: [db]` but still crashes with `ECONNREFUSED` on the first start. Why?',
+      options: [
+        'Compose started the containers in the wrong order',
+        'Postgres had started but was not ready to accept connections yet',
+        'The services are on different networks',
+        'The volume was deleted',
+      ],
+      answer: 1,
+      explanation: 'Plain `depends_on` waits for the container to start. A healthcheck with `condition: service_healthy` waits for it to be ready.',
+    },
+    {
+      id: 'down-keeps-volume',
+      question: 'After `docker compose down` and `docker compose up`, the database still has yesterday\'s rows. Why?',
+      options: [
+        'Compose backs up databases automatically',
+        '`down` removes containers and the network but keeps named volumes',
+        'Postgres stores data in the image',
+        'The writable layer survived',
+      ],
+      answer: 1,
+      explanation: 'Named volumes outlive `down`. Only `down -v` deletes them.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [How Compose works, Docker docs](https://docs.docker.com/compose/intro/compose-application-model/) explains services, networks, volumes and the `compose.yaml` file name.
+- [Networking in Compose, Docker docs](https://docs.docker.com/compose/how-tos/networking/) covers the default network and reaching services by name.
+- [Control startup and shutdown order in Compose, Docker docs](https://docs.docker.com/compose/how-tos/startup-order/) shows `depends_on` with a healthcheck.
+- [docker compose down, Docker docs](https://docs.docker.com/reference/cli/docker/compose/down/) lists what `down` removes and what `-v` adds.

@@ -1,0 +1,199 @@
+---
+title: Troubleshooting pods
+description: A step-by-step method for a pod that is Pending, cannot pull its image, keeps crashing or never becomes ready.
+sidebar:
+  order: 21
+interchange: [operations]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A deploy finishes, and the new `shop-api` pods are not running. The status column says `Pending`, `ImagePullBackOff` or `CrashLoopBackOff`, and each one points at a different stage of starting a pod. Once you know which stage failed, you know which command to run next. This lesson gives you the stages, the statuses and a fixed order of checks.
+
+<FrontendTerms to="the DevTools Network and Console tabs">
+  When a page breaks, you check the Network tab to see which request failed and at what stage, then the Console for the error. Pods work the same way. `kubectl get pods` is the status column, `kubectl describe` is the timing breakdown, and `kubectl logs` is the console.
+
+  **Where it stops being true.** DevTools keeps everything until you reload. When a container restarts, its plain `kubectl logs` show the new container, so the crash is only in `--previous`. Events, the cluster's record of what happened to an object, are deleted after about an hour by default.
+</FrontendTerms>
+
+## How it works
+
+Every pod passes through the same stages in order. A failure at each stage shows up as its own status.
+
+<Flow
+  direction="column"
+  title="The stages a pod passes through, and the status each failure shows"
+  caption="Find the first stage the pod did not pass. That stage tells you where to look."
+  nodes={[
+    { id: 'schedule', label: 'Placed on a node', detail: 'fails as Pending' },
+    { id: 'pull', label: 'Image pulled', detail: 'fails as ErrImagePull, then ImagePullBackOff' },
+    { id: 'create', label: 'Container created', detail: 'fails as CreateContainerConfigError or ContainerCreating' },
+    { id: 'run', label: 'Process keeps running', detail: 'fails as CrashLoopBackOff' },
+    { id: 'ready', label: 'Ready for traffic', detail: 'fails as Running with READY 0/1', highlight: true },
+  ]}
+  edges={[
+    { from: 'schedule', to: 'pull' },
+    { from: 'pull', to: 'create' },
+    { from: 'create', to: 'run' },
+    { from: 'run', to: 'ready' },
+  ]}
+/>
+
+| Status | What it means | Usual causes |
+|---|---|---|
+| `Pending` | No node was chosen yet | Requests bigger than any free space, a PersistentVolumeClaim that cannot bind, a node rule no node matches |
+| `ErrImagePull`, then <Term id="imagepullbackoff">ImagePullBackOff</Term> | The node could not download the image | A typo in the name or tag, a private registry without credentials, a registry the node cannot reach |
+| `CreateContainerConfigError` | The container could not be set up | A missing ConfigMap, Secret or key |
+| `ContainerCreating` for minutes | Setup is stuck | A volume that will not attach, or a network plugin error |
+| <Term id="crashloopbackoff">CrashLoopBackOff</Term> | The process starts and exits, again and again | An app error at startup, a missing setting, a memory limit, a failing liveness probe |
+| `Running` with `READY 0/1` | The process runs, but the readiness probe fails | The app is still warming up, or the probe path or port is wrong |
+
+The `BackOff` in two of those names means Kubernetes is retrying with a growing wait between tries: 10 seconds, then 20, then 40, up to 5 minutes. The pod is not stuck forever, it is waiting for the next try.
+
+### The method
+
+Run the same five checks in this order, and stop when one explains the failure.
+
+1. **`kubectl get pods`**. Read `STATUS` and `RESTARTS` and match the status to the table above.
+2. **`kubectl describe pod`**. Read the `Events` at the bottom and the `Last State` of each container. Most `Pending`, image and config failures are explained here in one line.
+3. **`kubectl logs --previous`**. For a crash, read what the last container printed before it died.
+4. **`kubectl events`** for the namespace. Look for problems beyond this one pod, such as a failed volume attach or a node under pressure.
+5. **Look inside.** `kubectl exec` into a running container, or `kubectl debug` to add a tools container next to one that has no shell.
+
+Also ask what changed. A pod that worked an hour ago and fails now usually points at the last deploy, config change or Secret rotation.
+
+For a crash, the exit code in `Last State` narrows it down before you read a single log line. Code 1 is the usual sign of an app error, such as an exception thrown at startup. Code 137 means the process was killed from outside, most often for going over its memory limit. Code 143 means it was asked to stop and did, which is normal during a rollout and suspicious anywhere else.
+
+## See it yourself
+
+Start with the list.
+
+```sh frame="terminal" title="Step 1, the status"
+kubectl get pods -n shop
+```
+
+```text
+NAME                        READY   STATUS             RESTARTS      AGE
+shop-api-6c8d9f7b4a-n2x8q   0/1     CrashLoopBackOff   5 (72s ago)   4m
+shop-api-6c8d9f7b4a-t7w3k   0/1     ImagePullBackOff   0             4m
+shop-web-7b5f8c6d9e-k4p7r   1/1     Running            0             2d
+```
+
+Two different failures. Describe the one that cannot pull its image.
+
+```sh frame="terminal" title="Step 2, the events"
+kubectl describe pod shop-api-6c8d9f7b4a-t7w3k -n shop
+```
+
+```text
+Events:
+  Type     Reason     Age                From               Message
+  ----     ------     ----               ----               -------
+  Normal   Scheduled  4m                 default-scheduler  Successfully assigned shop/shop-api-6c8d9f7b4a-t7w3k to node-2
+  Normal   Pulling    2m (x4 over 4m)    kubelet            Pulling image "registry.example.com/shop-api:1.4.l"
+  Warning  Failed     2m (x4 over 4m)    kubelet            Failed to pull image "registry.example.com/shop-api:1.4.l": ... not found
+  Normal   BackOff    10s (x15 over 4m)  kubelet            Back-off pulling image "registry.example.com/shop-api:1.4.l"
+```
+
+The tag is `1.4.l`, with a letter l where a 1 should be. `not found` means the registry answered and has no such tag. An `unauthorized` message would point at credentials instead. Now read why the other pod crashes.
+
+```sh frame="terminal" title="Step 3, the last crash"
+kubectl logs shop-api-6c8d9f7b4a-n2x8q -n shop --previous
+```
+
+```text
+Starting shop-api 1.4.1
+Error: DATABASE_URL is not set
+```
+
+The app exits at startup because a setting is missing. Add it to the ConfigMap or Secret, as in [ConfigMaps and Secrets](/kubernetes/config-and-secrets/), and the next restart picks it up. Last, check the namespace for anything else.
+
+```sh frame="terminal" title="Step 4, namespace events"
+kubectl events -n shop --types=Warning
+```
+
+```text
+LAST SEEN   TYPE      REASON      OBJECT                          MESSAGE
+72s         Warning   BackOff     Pod/shop-api-6c8d9f7b4a-n2x8q   Back-off restarting failed container shop-api in pod shop-api-6c8d9f7b4a-n2x8q_shop(...)
+2m          Warning   Failed      Pod/shop-api-6c8d9f7b4a-t7w3k   Failed to pull image "registry.example.com/shop-api:1.4.l": ... not found
+```
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `Pending` with `Insufficient memory` | No node has room for the memory request | The requests in the pod spec, then the node autoscaler, as in [Scaling](/kubernetes/scaling/) |
+| `ImagePullBackOff` with `unauthorized` | The node has no credentials for a private registry | `imagePullSecrets` on the pod or its ServiceAccount |
+| `CrashLoopBackOff` and `Last State` shows `OOMKilled` | The container went over its memory limit | `kubectl top pod`, then the limit, as in [Probes, requests and limits](/kubernetes/health-and-resources/) |
+| `CrashLoopBackOff` and `--previous` logs look normal | A liveness probe kills the container | The `Unhealthy` events, then the probe settings |
+| `kubectl logs` shows nothing for a crashed pod | You are reading the new container, not the one that crashed | Add `--previous` |
+| `kubectl exec` fails with `executable file not found` | The image has no shell | `kubectl debug -it <pod-name> --image=busybox --target=<container-name>` |
+
+## Words to know
+
+<Terms ids={['crashloopbackoff', 'imagepullbackoff', 'kubernetes-event', 'ephemeral-container']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'pending-first',
+      question: 'A pod has been `Pending` for 10 minutes. Which check comes first?',
+      options: [
+        '`kubectl logs` on the pod',
+        'The `Events` in `kubectl describe pod`',
+        '`kubectl exec` into the pod',
+        'Restart the Deployment',
+      ],
+      answer: 1,
+      explanation: 'A Pending pod has no container yet, so there are no logs and nothing to exec into. The scheduler explains itself in the events.',
+    },
+    {
+      id: 'empty-logs',
+      question: 'A pod is in `CrashLoopBackOff`. `kubectl logs` prints only the first line of a normal start. Where is the error?',
+      options: [
+        'In `kubectl logs --previous`, the container that crashed',
+        'Nowhere, crashes are not logged',
+        'In the node\'s kernel log only',
+        'In the Deployment\'s status',
+      ],
+      answer: 0,
+      explanation: 'Plain `logs` shows the current container, which just started. The crash happened in the previous one.',
+    },
+    {
+      id: 'pull-not-found',
+      question: 'Events show `Failed to pull image ... not found`. What is the most likely cause?',
+      options: [
+        'The node has no credentials for the registry',
+        'The image name or tag does not exist in the registry',
+        'The pod requests too much memory',
+        'The readiness probe fails',
+      ],
+      answer: 1,
+      explanation: '`not found` means the registry answered and has no such image. A credentials problem says `unauthorized` or `forbidden`.',
+    },
+    {
+      id: 'backoff-meaning',
+      question: 'What does `BackOff` mean in `CrashLoopBackOff`?',
+      options: [
+        'Kubernetes has given up on the pod',
+        'Kubernetes waits longer between each restart, up to 5 minutes',
+        'The pod was moved to another node',
+        'The image is being rebuilt',
+      ],
+      answer: 1,
+      explanation: 'The wait doubles from 10 seconds up to 5 minutes. Fix the cause and the next try succeeds.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Debug pods](https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/) walks through Pending, waiting and crashing pods.
+- [Debug running pods](https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/) covers logs, `exec` and ephemeral debug containers.
+- [Pod lifecycle](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/) explains phases, container states and the restart back-off.
+- [Images](https://kubernetes.io/docs/concepts/containers/images/) explains image names, pull policies and `ImagePullBackOff`.

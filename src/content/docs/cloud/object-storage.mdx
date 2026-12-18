@@ -1,0 +1,184 @@
+---
+title: Object storage
+description: Buckets and objects, the switches that keep a bucket private, and why a presigned URL is a password with an expiry date.
+sidebar:
+  order: 13
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="object-storage">Object storage</Term> keeps files of any size behind an HTTPS API. You put a file under a name and get it back by that name. Amazon S3 is the best known, and most clouds copy its model. As a frontend engineer you meet it when you deploy a static site, upload a user's avatar straight from the browser, or open a "public" bucket by mistake.
+
+<FrontendTerms to="a Map in JavaScript">
+  A bucket behaves like a `Map` of strings to files. The key `avatars/42.png` maps to the bytes of an image. `put`, `get`, `delete` and `list` are the whole API, and there is no real folder, only keys that share a prefix.
+
+  **Where it stops being true.** A `Map` lives in your process. A bucket lives behind HTTPS with its own permissions. Every `get` is a network request that IAM has to allow, and a bucket with the wrong setting answers anyone on the internet.
+</FrontendTerms>
+
+## How it works
+
+A <Term id="storage-bucket">bucket</Term> is a named container for files. An object is one file in it, stored under a key such as `invoices/2026/1042.pdf`. The slashes are only part of the name. Consoles draw them as folders to help you, but `list` with a prefix is all that happens.
+
+Each object can be read at a URL such as `https://example-shop-assets.s3.us-east-1.amazonaws.com/logo.svg`. Whether that URL answers depends on permissions. A request carries a signature made with someone's credentials, and IAM checks it the way the [Cloud IAM](/cloud/cloud-iam/) lesson describes. The bucket can also have a [resource-based policy](/cloud/cloud-iam/) of its own, called a bucket policy, that names who may read or write.
+
+### Keeping a bucket private
+
+A bucket policy with `"Principal": "*"` and `s3:GetObject` lets anyone on the internet read every object. That is right for a public website and a disaster for invoices.
+
+<Term id="block-public-access">Block Public Access</Term> is a set of four switches that overrule any policy or access list that would make data public. On AWS they are `BlockPublicAcls`, `IgnorePublicAcls`, `BlockPublicPolicy` and `RestrictPublicBuckets`. New buckets do not allow public access by default. Keep the switches on, and serve public files through a CDN instead of opening the bucket.
+
+### Presigned URLs
+
+A browser often needs one private file, or needs to upload one, without holding any cloud credentials. Your server makes a <Term id="presigned-url">presigned URL</Term> for it. The server signs a URL for one object, one action and a time window, using its own credentials. Whoever holds that URL can perform that action until it expires.
+
+Treat a presigned URL as a credential. It acts as the principal who signed it, so it can do anything that principal may do to that object. It works for anyone who has it, so it should never land in logs, analytics or a chat message. The AWS CLI and SDKs allow up to seven days. If the signer used temporary credentials, the URL also dies when those credentials expire.
+
+<Sequence
+  client:visible
+  title="A browser uploads an avatar with a presigned URL"
+  caption="The API signs a short-lived URL. The browser sends the file straight to the bucket, and the API never handles the bytes."
+  actors={[
+    { id: 'browser', label: 'Browser' },
+    { id: 'api', label: 'shop-api' },
+    { id: 'bucket', label: 'S3 bucket' },
+  ]}
+  messages={[
+    { from: 'browser', to: 'api', label: 'POST /avatars/upload-url', note: 'The browser asks the API for permission to upload. The API checks the session, as it would for any request.' },
+    { from: 'api', to: 'browser', label: 'Presigned PUT URL, 5 minutes', note: 'The API signs the URL with its role credentials. No request reaches the bucket yet. Signing happens locally.' },
+    { from: 'browser', to: 'bucket', label: 'PUT avatars/42.png', note: 'A cross-origin request, so the bucket needs a CORS rule that allows PUT from your site, or the browser blocks it.' },
+    { from: 'bucket', to: 'browser', label: '200 OK', note: 'S3 checks the signature, the expiry and the role permissions, then stores the file.' },
+  ]}
+/>
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Container of objects | S3 bucket | Cloud Storage bucket | Blob container, inside a storage account |
+| One stored file | Object | Object | Blob |
+| Guard against public data | S3 Block Public Access | Public access prevention | Disallowing anonymous access on the storage account |
+| Time-limited link | Presigned URL | Signed URL | Shared access signature (SAS) |
+
+## See it yourself
+
+List what a bucket holds.
+
+```sh frame="terminal" title="List a bucket"
+aws s3 ls s3://example-shop-assets/
+```
+
+```text
+                           PRE images/
+2026-12-18 14:02:11      48213 logo.svg
+2026-12-18 14:02:12       1290 robots.txt
+```
+
+`PRE` marks a prefix, the console's idea of a folder. Each other line is an object with its upload time, size in bytes and key.
+
+Check the four Block Public Access switches.
+
+```sh frame="terminal" title="Is the bucket locked down?"
+aws s3api get-public-access-block --bucket example-shop-assets
+```
+
+```json
+{
+    "PublicAccessBlockConfiguration": {
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "BlockPublicAcls": true,
+        "RestrictPublicBuckets": true
+    }
+}
+```
+
+All four `true` means no policy or access list can make this bucket public.
+
+Now sign a link to one object for ten minutes. `--expires-in` takes seconds, defaults to 3600 and stops at 604800, which is seven days.
+
+```sh frame="terminal" title="Make a presigned URL"
+aws s3 presign s3://example-shop-assets/invoices/1042.pdf --expires-in 600
+```
+
+```text
+https://example-shop-assets.s3.us-east-1.amazonaws.com/invoices/1042.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20261219%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261219T091500Z&X-Amz-Expires=600&X-Amz-SignedHeaders=host&X-Amz-Signature=8f3c0d1e9a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d
+```
+
+Read the query string. `X-Amz-Credential` names the access key that signed it, `X-Amz-Date` and `X-Amz-Expires` set the window, and `X-Amz-Signature` proves nobody changed the rest. A URL signed with temporary credentials also carries `X-Amz-Security-Token`. On Google Cloud the command is `gcloud storage sign-url`, and on Azure you generate a SAS token.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A presigned link that worked earlier now returns `403` | The presigned URL passed its time window, or the credentials that signed it expired | `X-Amz-Date` plus `X-Amz-Expires` in the URL, and whether the signer used temporary credentials |
+| The browser console shows a CORS error on an upload | The bucket has no CORS rule for your site's origin and method | The bucket's CORS configuration |
+| `403` with `SignatureDoesNotMatch` | Something changed the URL or the request after signing, such as an extra header | Send exactly the method, headers and key that were signed |
+| A security tool reports a public bucket | A bucket policy grants `"Principal": "*"` and Block Public Access is off | `aws s3api get-public-access-block`, then the bucket policy |
+| `AccessDenied` reading an object your role should reach | The role lacks `s3:GetObject` on that key, or the bucket policy denies it | The full error message, read part by part as in [Cloud IAM](/cloud/cloud-iam/) |
+
+## Words to know
+
+<Terms ids={['object-storage', 'storage-bucket', 'block-public-access', 'presigned-url', 'resource-based-policy']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'presigned-in-logs',
+      question: 'A presigned download URL with a 7-day expiry appears in your frontend analytics. Why is that a problem?',
+      options: [
+        'Analytics tools cannot store long URLs',
+        'Anyone who reads the analytics can download the file until the URL expires',
+        'The URL stops working once it is logged',
+        'It breaks the CORS rule',
+      ],
+      answer: 1,
+      explanation: 'A presigned URL is a credential for one object. Anyone holding it acts as the signer for that object until it expires.',
+    },
+    {
+      id: 'folders',
+      question: 'You "delete the folder" `images/` but `aws s3 ls` still lists `images/logo.png`. Why?',
+      options: [
+        'S3 keeps folders for 30 days',
+        'Folders do not exist. `images/` is only a prefix shared by object keys',
+        'The CLI caches results',
+        'Objects cannot be deleted',
+      ],
+      answer: 1,
+      explanation: 'A bucket is a flat list of keys. A folder disappears only when every object with that prefix is gone.',
+    },
+    {
+      id: 'block-public',
+      question: 'A teammate adds a bucket policy that allows `"Principal": "*"`, but the files stay private. What most likely stopped it?',
+      options: [
+        'Block Public Access settings on the bucket',
+        'The CDN',
+        'The browser',
+        'IMDSv2',
+      ],
+      answer: 0,
+      explanation: '`BlockPublicPolicy` and `RestrictPublicBuckets` exist to overrule exactly this kind of policy.',
+    },
+    {
+      id: 'upload-cors',
+      question: 'A direct browser upload to a valid presigned URL fails with a CORS error. Where is the fix?',
+      options: [
+        'Sign the URL again with a longer expiry',
+        'Add a CORS rule on the bucket for your origin and the PUT method',
+        'Make the bucket public',
+        'Move the upload to a GET request',
+      ],
+      answer: 1,
+      explanation: 'The signature is fine. The browser refuses the cross-origin request because the bucket does not say your site may send it.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Download and upload objects with presigned URLs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html) explains who a presigned URL acts as and when it expires.
+- [Blocking public access to your Amazon S3 storage](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html) describes the four switches.
+- [Public access prevention](https://docs.cloud.google.com/storage/docs/public-access-prevention) covers the Google Cloud guard.
+- [Shared access signatures overview](https://learn.microsoft.com/en-us/azure/storage/common/storage-sas-overview) introduces the Azure SAS.

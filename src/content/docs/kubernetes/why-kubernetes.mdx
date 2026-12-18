@@ -1,0 +1,205 @@
+---
+title: Why Kubernetes exists
+description: What Kubernetes does for you, how desired state and reconciliation work, and what it leaves to other tools.
+sidebar:
+  order: 1
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="kubernetes">Kubernetes</Term> is a system that runs containers across a group of machines and keeps them running. You tell it what you want, such as three copies of the `shop-api` backend, and it works to make that true and to keep it true. You meet it when the API your frontend calls runs in a Kubernetes cluster, or when your own app ships as a <Term id="container">container</Term>.
+
+<FrontendTerms to="React state">
+  In React you do not change the DOM by hand. You set state, React compares the page it should show with the page it shows now, and it changes only the difference. Kubernetes works the same way with servers. You write down the state you want, and Kubernetes compares it with what is running and fixes the difference.
+
+  **Where it stops being true.** React renders after a state change and then waits. Kubernetes never stops checking. If a machine dies an hour after your last change, Kubernetes notices that two copies are running instead of three and starts another one, with no new input from you.
+</FrontendTerms>
+
+## How it works
+
+Picture `shop-api` running as one container on one server, with no Kubernetes. If the process crashes, someone has to restart it. If the server dies, someone has to start the container on another server and point traffic at the new address. To release a new version, someone stops the old container and starts the new one. With ten services on twenty machines, these chores need a pile of scripts and a person on call to run them.
+
+Kubernetes replaces those scripts with one idea, <Term id="desired-state">desired state</Term>. You write a <Term id="manifest">manifest</Term>, a YAML file that describes an object you want to exist, and send it to the cluster. This one asks for three copies of `shop-api`.
+
+```yaml title="shop-api.yaml"
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop-api
+  namespace: shop
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: shop-api
+  template:
+    metadata:
+      labels:
+        app: shop-api
+    spec:
+      containers:
+        - name: shop-api
+          image: registry.example.com/shop/shop-api:1.4.0
+          ports:
+            - containerPort: 8080
+```
+
+The file names no machines and lists no steps. It says what should exist. The `spec` field holds the desired state. Kubernetes records what is really running in a `status` field on the same object, which is the current state.
+
+A <Term id="controller">controller</Term> closes the gap between the two. A controller is a program that watches one kind of object and runs a loop. It reads the desired state, reads the current state, acts to bring them closer, and starts again. That loop is called <Term id="reconciliation">reconciliation</Term>. The Kubernetes docs compare it to a thermostat. You set a temperature, the thermostat reads the room, and it turns the heating on or off until the two match. Step through what happens to the manifest above.
+
+<Sequence
+  client:visible
+  title="A controller keeps three copies of shop-api running"
+  caption="The controller never stops comparing. A lost node is just another difference to fix."
+  actors={[
+    { id: 'you', label: 'You' },
+    { id: 'api', label: 'Cluster API' },
+    { id: 'controller', label: 'Controller' },
+    { id: 'nodes', label: 'Nodes' },
+  ]}
+  messages={[
+    { from: 'you', to: 'api', label: 'Apply: 3 replicas', note: 'You send the manifest. The cluster stores it as desired state and replies at once. Nothing is running yet.' },
+    { from: 'api', to: 'controller', label: 'Wants 3, has 0', note: 'The controller watches for changes, so it sees the new object and counts the copies that exist. There are none.' },
+    { from: 'controller', to: 'api', label: 'Create 3 pods', note: 'The controller asks for three new pods. It does not start containers itself. Other parts of the cluster pick each pod up.' },
+    { from: 'nodes', to: 'api', label: '3 running', note: 'Machines in the cluster start the containers and report back. Desired and current state now match, so the controller does nothing.' },
+    { from: 'nodes', to: 'api', label: 'Node lost, 2 running', note: 'An hour later a machine fails. The cluster marks its pod as gone, so the current state changes on its own.' },
+    { from: 'controller', to: 'api', label: 'Create 1 pod', note: 'The controller sees 2 where 3 should be and asks for one more. Nobody had to page an engineer.' },
+  ]}
+/>
+
+The same loop handles a release. You change the image tag in the manifest from `1.4.0` to `1.5.0` and apply it again. The controller sees that the running pods no longer match and replaces them a few at a time. The [Deployments](/kubernetes/deployments/) lesson covers that in full.
+
+From this one mechanism you get most of what Kubernetes is known for.
+
+| You want | Kubernetes gives you |
+|---|---|
+| A crashed process to come back | Restarts failed containers and replaces missing copies |
+| Releases without a manual stop and start | Rolling updates and rollbacks |
+| One address for many copies of a backend | Service discovery and load balancing |
+| More copies when traffic grows | Scaling by hand or by CPU use |
+| Settings and passwords outside the image | Config and secret objects mounted into containers |
+
+### What it does not do
+
+Kubernetes runs containers. It does not make them. The Kubernetes docs list the gaps plainly:
+
+- It does not build your code or your images. A pipeline does that, as the [CI and CD](/delivery/ci-cd/) lesson shows.
+- It does not provide databases, caches or message queues as built-in features. You run them on the cluster yourself or buy them as a service.
+- It does not pick your logging, monitoring or alerting tools.
+- It does not fix your app. A container that crashes on start keeps crashing, and Kubernetes keeps restarting it.
+
+Running the cluster is work too. Most teams rent one where the cloud provider runs the core parts, which the [Managed Kubernetes](/cloud/managed-kubernetes/) lesson covers.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Kubernetes run for you by the provider | Amazon EKS | Google Kubernetes Engine (GKE) | Azure Kubernetes Service (AKS) |
+
+## See it yourself
+
+You need access to a cluster. A local one from kind or minikube works. Apply the manifest, then ask for the Deployment.
+
+```sh frame="terminal" title="Apply the desired state"
+kubectl apply -f shop-api.yaml
+kubectl get deployment shop-api -n shop
+```
+
+```text
+deployment.apps/shop-api created
+NAME       READY   UP-TO-DATE   AVAILABLE   AGE
+shop-api   3/3     3            3           40s
+```
+
+`READY 3/3` means three pods are ready out of the three you asked for. That is current state over desired state. Now break something on purpose. Delete one pod and list them again.
+
+```sh frame="terminal" title="Delete a pod and watch it come back"
+kubectl get pods -n shop -l app=shop-api
+kubectl delete pod shop-api-7c9d8b6f5d-2xkqp -n shop
+kubectl get pods -n shop -l app=shop-api
+```
+
+```text
+NAME                        READY   STATUS    RESTARTS   AGE
+shop-api-7c9d8b6f5d-2xkqp   1/1     Running   0          52s
+shop-api-7c9d8b6f5d-9wz4m   1/1     Running   0          52s
+shop-api-7c9d8b6f5d-tq7rn   1/1     Running   0          52s
+pod "shop-api-7c9d8b6f5d-2xkqp" deleted
+NAME                        READY   STATUS    RESTARTS   AGE
+shop-api-7c9d8b6f5d-9wz4m   1/1     Running   0          61s
+shop-api-7c9d8b6f5d-tq7rn   1/1     Running   0          61s
+shop-api-7c9d8b6f5d-x8v4c   1/1     Running   0          4s
+```
+
+The pod you deleted is gone, and a new one with a different name is 4 seconds old. You never asked for it. The controller saw two where three should be.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| You delete a pod to stop the app and it comes back | A controller owns the pod and recreates it to meet the desired state | Scale the owner instead: `kubectl scale deployment shop-api -n shop --replicas=0` |
+| A change you made to a running pod disappears later | The pod was replaced from its template, and the template never had your change | Change the manifest and apply it again |
+| `READY` stays at `2/3` for minutes | Kubernetes cannot reach the desired state, often because a container fails or no machine has room | `kubectl describe deployment shop-api -n shop` and read the events at the bottom |
+| The cluster flips between two versions of a setting | Two people or two pipelines apply different manifests, and each apply sets a new desired state | Keep manifests in git and apply them from one place, as [GitOps](/delivery/gitops/) describes |
+
+## Words to know
+
+<Terms ids={['kubernetes', 'desired-state', 'controller', 'reconciliation', 'manifest']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'deleted-pod-returns',
+      question: 'You run `kubectl delete pod` on a `shop-api` pod and a new one appears seconds later. Why?',
+      options: [
+        'The delete command failed',
+        'A controller saw fewer copies than desired and created one',
+        'The node restarted the old container',
+        'kubectl retried the request',
+      ],
+      answer: 1,
+      explanation: 'The Deployment still asks for three copies. Deleting a pod changes the current state, not the desired state, so the controller makes another.',
+    },
+    {
+      id: 'where-desired-state',
+      question: 'Where does an object keep the state you asked for?',
+      options: ['In `status`', 'In `metadata`', 'In `spec`', 'In the container image'],
+      answer: 2,
+      explanation: '`spec` is desired state, written by you. `status` is current state, written by Kubernetes.',
+    },
+    {
+      id: 'not-kubernetes-job',
+      question: 'Your team wants every git push to produce a new container image. Which part does that?',
+      options: [
+        'The Kubernetes controller',
+        'A CI pipeline outside Kubernetes',
+        'The Deployment',
+        'The cluster DNS',
+      ],
+      answer: 1,
+      explanation: 'Kubernetes runs images that already exist. Building them is the job of a CI pipeline.',
+    },
+    {
+      id: 'crash-on-start',
+      question: 'A new release of `shop-api` crashes on start because of a bug. What does Kubernetes do?',
+      options: [
+        'Fixes the bug by rolling back the code',
+        'Keeps restarting the container, which keeps crashing',
+        'Stops the cluster',
+        'Moves the pod to a bigger machine until it works',
+      ],
+      answer: 1,
+      explanation: 'Reconciliation restores the desired state. It cannot make a broken container healthy.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Overview, Kubernetes docs](https://kubernetes.io/docs/concepts/overview/) lists what Kubernetes provides and what it is not.
+- [Controllers, Kubernetes docs](https://kubernetes.io/docs/concepts/architecture/controller/) explains the control loop with the thermostat example.
+- [Deployments, Kubernetes docs](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) covers the object used in this lesson's manifest.

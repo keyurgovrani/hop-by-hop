@@ -1,0 +1,190 @@
+---
+title: Images and layers
+description: An image is a stack of read-only layers with a name on top. Tags are names that move, and digests are names that never do.
+sidebar:
+  order: 2
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Figure from '@components/Figure.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="container-image">container image</Term> is the package a container starts from. It holds every file the app needs, plus settings such as the command to run. You meet images when a build is slow, when an image is huge, or when "the same image" behaves differently on two servers.
+
+<FrontendTerms to="npm versions and the lockfile">
+  `"react": "^19.0.0"` in `package.json` is a range. Today it installs one version, and next month it may install another. The exact version and its integrity hash in `package-lock.json` never move. Image names work the same way. A tag such as `node:24-slim` is like the range, and a digest is like the integrity hash.
+
+  **Where it stops being true.** A range follows rules, such as "no new major version". A tag follows no rule. Whoever publishes the image can point it at anything.
+</FrontendTerms>
+
+## How it works
+
+### Layers
+
+An image is a stack of <Term id="image-layer">image layers</Term>. Each layer is a read-only record of which files were added, changed or deleted. The bottom layers come from a base image such as `node:24-slim`. Each instruction in your build that changes files adds one more layer on top.
+
+When a container starts, Docker puts one thin <Term id="writable-layer">writable layer</Term> on top of the stack. The app sees all the layers merged into one file system. A read finds the file in the highest layer that has it. A write goes to the writable layer and never touches the image.
+
+<Figure title="An image as a stack of layers with a writable layer on top" caption="The four bottom layers are the image and never change. Each container gets its own writable layer, which is deleted with the container.">
+  <svg viewBox="0 0 560 270" width="560" height="270">
+    <g>
+      <rect class="hbh-box hbh-box--accent" x="40" y="20" width="340" height="40" rx="4" />
+      <text class="hbh-text" x="210" y="45" text-anchor="middle">Writable layer, one per container</text>
+      <rect class="hbh-box" x="40" y="80" width="340" height="36" rx="4" />
+      <text class="hbh-text" x="210" y="103" text-anchor="middle">COPY dist ./dist</text>
+      <rect class="hbh-box" x="40" y="122" width="340" height="36" rx="4" />
+      <text class="hbh-text" x="210" y="145" text-anchor="middle">RUN npm ci</text>
+      <rect class="hbh-box" x="40" y="164" width="340" height="36" rx="4" />
+      <text class="hbh-text" x="210" y="187" text-anchor="middle">COPY package.json package-lock.json</text>
+      <rect class="hbh-box" x="40" y="206" width="340" height="36" rx="4" />
+      <text class="hbh-text" x="210" y="229" text-anchor="middle">Base image node:24-slim</text>
+      <text class="hbh-text--muted" x="400" y="45">read and write</text>
+      <path class="hbh-edge" d="M400 80v162" />
+      <text class="hbh-text--muted" x="412" y="165">read-only image,</text>
+      <text class="hbh-text--muted" x="412" y="181">shared by every</text>
+      <text class="hbh-text--muted" x="412" y="197">container</text>
+    </g>
+  </svg>
+</Figure>
+
+Layers are named by a hash of their contents, so two images that share a base share those layers on disk and in downloads. Ten Node.js images built on `node:24-slim` store the base once.
+
+### The build cache
+
+The <Term id="build-cache">build cache</Term> is the set of layers kept from earlier builds. When you build again, Docker walks the instructions in order. If an instruction and its inputs match a cached layer, Docker reuses it. The first instruction that changed is rebuilt, and so is every instruction after it.
+
+That rule decides how fast your builds are. Copy `package.json` and the lockfile, run `npm ci`, and only then copy your source. A change to a React component then rebuilds only the last layer, and the slow install comes from the cache. Copy the whole source first, and every code change reinstalls every package. The [Dockerfile lesson](/containers/dockerfile/) builds that file.
+
+### Tags and digests
+
+An image has two kinds of name.
+
+An <Term id="image-tag">image tag</Term> is the label after the colon, such as `24-slim` in `node:24-slim`. A tag is a pointer, and the publisher can move it to a new image at any time. The Node.js team moves `node:24-slim` every time it ships a patch.
+
+An <Term id="image-digest">image digest</Term> is a sha256 hash of the image's contents, written after an `@`, such as `node@sha256:3f1d...`. It names one exact image. If one byte changes, the digest changes.
+
+<Flow
+  title="One tag moving between two digests"
+  caption="On Monday the tag points at the first digest. After the publisher pushes a fix, the same tag points at the second. The first digest still exists and still means the old image."
+  nodes={[
+    { id: 'tag', label: 'node:24-slim', detail: 'tag, can move', highlight: true },
+    { id: 'old', label: 'sha256:3f1d...', detail: 'Monday build' },
+    { id: 'new', label: 'sha256:9a7c...', detail: 'Thursday build' },
+  ]}
+  edges={[
+    { from: 'tag', to: 'old', label: 'before' },
+    { from: 'tag', to: 'new', label: 'now' },
+  ]}
+/>
+
+When you leave the tag off, Docker uses the tag `latest`. `latest` is risky for three reasons. It is only a name, with no promise that it is the newest build. It moves, so two servers that pulled a day apart can run different code. And it tells you nothing when you read a deploy log. Use a specific tag for humans, and pin a digest where you need the same bytes every time.
+
+## See it yourself
+
+List the layers of an image, newest first.
+
+```sh frame="terminal" title="Show an image's layers"
+docker image history --no-trunc --format 'table {{.CreatedBy}}\t{{.Size}}' shop-web:1.4.0
+```
+
+```text
+CREATED BY                                          SIZE
+CMD ["node" "dist/server.js"]                       0B
+EXPOSE [3000/tcp]                                   0B
+USER node                                           0B
+COPY /app/dist ./dist # buildkit                    1.2MB
+RUN /bin/sh -c npm ci --omit=dev # buildkit         48.6MB
+COPY package.json package-lock.json ./ # buildkit   412kB
+WORKDIR /app                                        16.4kB
+...
+```
+
+Each row is one layer. Rows of size `0B` only change settings. The large row is the dependency install, which is why you want it cached.
+
+Now find the digest a tag points at.
+
+```sh frame="terminal" title="Read the digest behind a tag"
+docker pull node:24-slim
+docker image inspect --format '{{index .RepoDigests 0}}' node:24-slim
+```
+
+```text
+24-slim: Pulling from library/node
+Digest: sha256:5d0fa2e3b7c14f6a9e1d8c2b4a6f0e3d7c9b1a5e8f2d4c6b0a3e7f9d1c5b8a2e
+Status: Image is up to date for node:24-slim
+docker.io/library/node:24-slim
+node@sha256:5d0fa2e3b7c14f6a9e1d8c2b4a6f0e3d7c9b1a5e8f2d4c6b0a3e7f9d1c5b8a2e
+```
+
+The last line is the pinned name. Use it in a `FROM` line or a `docker pull`, and you get these exact bytes until you change it. Your digest will differ, because the tag has moved since this page was written.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| Every build reinstalls all npm packages | Source is copied before `npm ci`, so any code change breaks the cache | The order of `COPY` and `RUN npm ci` in the Dockerfile |
+| Two servers run the same tag but behave differently | The tag moved between their pulls | Compare `docker image inspect --format '{{index .RepoDigests 0}}'` on both |
+| The image is over 1 GB | A full base image, dev dependencies or build tools are in the final layers | `docker image history` to find the large layers |
+| Deleting a file in a later step did not shrink the image | The file still lives in the earlier layer | Never add the file, or build it in a separate stage |
+
+## Words to know
+
+<Terms ids={['container-image', 'image-layer', 'writable-layer', 'build-cache', 'image-tag', 'image-digest']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'cache-order',
+      question: 'You change one React component and rebuild. The `npm ci` step runs again from scratch. What is the most likely cause?',
+      options: [
+        'The base image moved',
+        'The whole source is copied before `npm ci`, so the changed file breaks the cache for every later step',
+        'The build cache is turned off by default',
+        'npm ignores the lockfile in Docker',
+      ],
+      answer: 1,
+      explanation: 'A changed input rebuilds that step and every step after it. Copy only the package files before the install.',
+    },
+    {
+      id: 'latest-drift',
+      question: 'Two servers run `shop-api:latest` and one has a bug the other lacks. Why?',
+      options: [
+        '`latest` always means the newest build',
+        'The servers pulled at different times and the tag pointed at different images',
+        'Digests change when a container restarts',
+        'Each server compiles the image again',
+      ],
+      answer: 1,
+      explanation: 'A tag is a pointer that can move. Pulls at different times can resolve it to different digests.',
+    },
+    {
+      id: 'delete-in-layer',
+      question: 'A Dockerfile adds a 300 MB file in one step and deletes it in the next. How big is the image?',
+      options: [
+        'Still about 300 MB bigger, because the file stays in its own layer',
+        '300 MB smaller than the base',
+        'The same as if the file was never added',
+        'It depends on the tag',
+      ],
+      answer: 0,
+      explanation: 'Layers are read-only. A later layer can hide a file but cannot remove it from the layer below.',
+    },
+    {
+      id: 'pin-digest',
+      question: 'You need production to run exactly the image you tested. What do you deploy?',
+      options: ['The `latest` tag', 'A tag with the major version', 'The image digest', 'The image ID from your laptop'],
+      answer: 2,
+      explanation: 'A digest names one exact image and never changes. Tags can move.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [How image layers and the build cache work, Docker docs](https://docs.docker.com/get-started/docker-concepts/building-images/understanding-image-layers/) walks through the layers of a Node.js image.
+- [Docker build cache, Docker docs](https://docs.docker.com/build/cache/) explains why a changed layer rebuilds every layer after it.
+- [docker image pull, Docker docs](https://docs.docker.com/reference/cli/docker/image/pull/) covers pulling by tag and by digest.

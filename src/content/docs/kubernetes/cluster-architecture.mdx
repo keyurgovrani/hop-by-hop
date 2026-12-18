@@ -1,0 +1,229 @@
+---
+title: Cluster architecture
+description: The control plane that decides, the nodes that run your pods, and the parts you meet by name in error messages.
+sidebar:
+  order: 2
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Figure from '@components/Figure.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="cluster">cluster</Term> is a set of machines that Kubernetes runs as one. Some of the parts decide what should happen, and the rest run your containers. You meet these parts by name in error messages, such as "the server refused the connection" or "no nodes are available", so knowing what each one does tells you where to look.
+
+<FrontendTerms to="GitHub Actions">
+  You push a workflow file to GitHub. GitHub stores it, queues the jobs, and hands each job to a runner, a machine with an agent that runs the steps and sends logs back. A cluster has the same split. The control plane stores what you asked for and decides where it runs. Each node is a machine with an agent, the kubelet, that does the work and reports back.
+
+  **Where it stops being true.** A runner runs a job once and is done. A kubelet keeps your containers running for as long as the pod exists, and restarts them when they crash.
+</FrontendTerms>
+
+## How it works
+
+A cluster has two halves. The <Term id="control-plane">control plane</Term> stores the cluster's state and makes decisions. The <Term id="node">nodes</Term> are the machines, physical or virtual, that run your pods. A pod is the unit Kubernetes runs, a wrapper around one or more containers, covered in the [Pods](/kubernetes/pods/) lesson.
+
+<Figure title="The parts of a Kubernetes cluster" caption="Every part talks to the API server. The API server is the only part that talks to etcd.">
+  <svg viewBox="0 0 640 380" width="640" height="380">
+    <g>
+      <rect class="hbh-box" x="255" y="10" width="130" height="44" rx="4" />
+      <text class="hbh-text" x="320" y="37" text-anchor="middle">You, with kubectl</text>
+      <path class="hbh-edge" d="M320 54V93" />
+      <path class="hbh-arrowhead" d="M315 87L320 95L325 87Z" />
+      <rect class="hbh-boundary" x="10" y="70" width="620" height="300" rx="6" />
+      <text class="hbh-boundary-label" x="24" y="360">Cluster</text>
+      <text class="hbh-text--muted" x="40" y="88">Control plane</text>
+      <rect class="hbh-box" x="40" y="95" width="150" height="46" rx="4" />
+      <text class="hbh-text" x="115" y="123" text-anchor="middle">Scheduler</text>
+      <rect class="hbh-box hbh-box--accent" x="255" y="95" width="130" height="46" rx="4" />
+      <text class="hbh-text" x="320" y="123" text-anchor="middle">API server</text>
+      <rect class="hbh-box" x="450" y="95" width="150" height="46" rx="4" />
+      <text class="hbh-text" x="525" y="123" text-anchor="middle">etcd</text>
+      <rect class="hbh-box" x="40" y="165" width="150" height="46" rx="4" />
+      <text class="hbh-text" x="115" y="193" text-anchor="middle">Controller manager</text>
+      <path class="hbh-edge" d="M190 118H253" />
+      <path class="hbh-arrowhead" d="M247 113L255 118L247 123Z" />
+      <path class="hbh-edge" d="M385 118H448" />
+      <path class="hbh-arrowhead" d="M442 113L450 118L442 123Z" />
+      <path class="hbh-edge" d="M190 188H285V143" />
+      <path class="hbh-arrowhead" d="M280 149L285 141L290 149Z" />
+      <rect class="hbh-box" x="230" y="255" width="170" height="85" rx="4" />
+      <text class="hbh-text" x="315" y="280" text-anchor="middle">Node 1</text>
+      <text class="hbh-text--muted" x="315" y="300" text-anchor="middle">kubelet, container runtime</text>
+      <text class="hbh-text--muted" x="315" y="320" text-anchor="middle">pods: shop-web, shop-api</text>
+      <rect class="hbh-box" x="430" y="255" width="170" height="85" rx="4" />
+      <text class="hbh-text" x="515" y="280" text-anchor="middle">Node 2</text>
+      <text class="hbh-text--muted" x="515" y="300" text-anchor="middle">kubelet, container runtime</text>
+      <text class="hbh-text--muted" x="515" y="320" text-anchor="middle">pods: shop-api</text>
+      <path class="hbh-edge" d="M315 255V143" />
+      <path class="hbh-arrowhead" d="M310 149L315 141L320 149Z" />
+      <path class="hbh-edge" d="M515 255V215H355V143" />
+      <path class="hbh-arrowhead" d="M350 149L355 141L360 149Z" />
+      <text class="hbh-text--muted" x="40" y="290">Worker nodes</text>
+      <text class="hbh-text--muted" x="40" y="308">run your pods</text>
+    </g>
+  </svg>
+</Figure>
+
+Here is what each part does, and the clue that points to it when something fails.
+
+| Part | Where it runs | What it does | You hear about it when |
+|---|---|---|---|
+| <Term id="api-server">API server</Term> | Control plane | Serves the Kubernetes HTTPS API. Every read and write goes through it | kubectl cannot connect, or a request is refused |
+| <Term id="etcd">etcd</Term> | Control plane | A key-value database that holds every object in the cluster | Rarely. Only the API server talks to it |
+| <Term id="scheduler">Scheduler</Term> | Control plane | Picks a node for each new pod, based on free CPU, memory and other rules | A pod stays `Pending` with a message that no node fits |
+| Controller manager | Control plane | Runs the built-in <Term id="controller">controllers</Term>, such as the one that keeps a Deployment's pod count right | Pods are not created or replaced as expected |
+| <Term id="kubelet">kubelet</Term> | Every node | Starts the containers of pods assigned to its node and reports their status | A node shows `NotReady`, or an image fails to pull |
+| <Term id="container-runtime">Container runtime</Term> | Every node | Pulls images and runs the containers, for example containerd | Errors that mention the image or the container start |
+| kube-proxy | Most nodes | Sets up the network rules that make Services work | Calls to a Service fail while calls to a pod work |
+
+Two rules explain most of the picture. First, everything talks to the API server, and nothing talks to anything else directly. The scheduler does not tell a kubelet to start a pod. It writes "this pod goes to node 1" into the API, and the kubelet on node 1 is watching for exactly that. Second, the API server is the only part that reads or writes etcd. If etcd is lost with no backup, the cluster forgets every object it had.
+
+In production the control plane usually runs on three or more machines, so losing one does not take the API down. etcd keeps a copy of its data on each of them and needs most copies to agree before it accepts a write. A cluster also runs several nodes, so when one node fails the scheduler places replacement pods on the others.
+
+kube-proxy is optional, and some network plugins replace it. The [Pod networking](/kubernetes/pod-networking/) lesson explains what it does. Step through what happens when you create a pod.
+
+<Sequence
+  client:visible
+  title="What happens when you create a pod"
+  caption="No part calls another part directly. Each one watches the API server for work."
+  actors={[
+    { id: 'kubectl', label: 'kubectl' },
+    { id: 'api', label: 'API server' },
+    { id: 'etcd', label: 'etcd' },
+    { id: 'scheduler', label: 'Scheduler' },
+    { id: 'kubelet', label: 'kubelet, node 1' },
+  ]}
+  messages={[
+    { from: 'kubectl', to: 'api', label: 'POST pod shop-api', note: 'kubectl sends the manifest over HTTPS. The API server checks who you are and whether you are allowed to create pods.' },
+    { from: 'api', to: 'etcd', label: 'Store pod', note: 'The pod is saved with no node assigned. kubectl gets its reply now, before anything runs.' },
+    { from: 'api', to: 'scheduler', label: 'Unscheduled pod', note: 'The scheduler watches for pods with no node. It checks which nodes have enough free CPU and memory.' },
+    { from: 'scheduler', to: 'api', label: 'Bind to node 1', note: 'The scheduler writes its choice back to the API. It does not contact the node.' },
+    { from: 'api', to: 'kubelet', label: 'Pod for node 1', note: 'The kubelet on node 1 watches for pods assigned to it. It asks the container runtime to pull the image and start the container.' },
+    { from: 'kubelet', to: 'api', label: 'Status: Running', note: 'The kubelet reports the pod IP and container state. kubectl get pods now shows Running.' },
+  ]}
+/>
+
+On a managed cluster such as EKS, GKE or AKS, the provider runs the control plane for you. You see only the API server's address, and you never log in to the machines that run etcd or the scheduler. The [Managed Kubernetes](/cloud/managed-kubernetes/) lesson covers what the provider takes on.
+
+## See it yourself
+
+Ask where the API server is.
+
+```sh frame="terminal" title="Find the control plane"
+kubectl cluster-info
+```
+
+```text
+Kubernetes control plane is running at https://203.0.113.10:6443
+CoreDNS is running at https://203.0.113.10:6443/api/v1/namespaces/kube-system/services/kube-dns:dns/proxy
+
+To further debug and diagnose cluster problems, use 'kubectl cluster-info dump'.
+```
+
+That URL is the API server. Port 6443 is its usual port. Every kubectl command you run goes there.
+
+List the nodes.
+
+```sh frame="terminal" title="List the nodes"
+kubectl get nodes -o wide
+```
+
+```text
+NAME     STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION     CONTAINER-RUNTIME
+cp-1     Ready    control-plane   30d   v1.38.1   10.0.1.10     <none>        Ubuntu 24.04.3 LTS   6.8.0-88-generic   containerd://2.1.4
+node-1   Ready    <none>          30d   v1.38.1   10.0.1.11     <none>        Ubuntu 24.04.3 LTS   6.8.0-88-generic   containerd://2.1.4
+node-2   Ready    <none>          30d   v1.38.1   10.0.1.12     <none>        Ubuntu 24.04.3 LTS   6.8.0-88-generic   containerd://2.1.4
+```
+
+`Ready` means the kubelet on that node reports in. `VERSION` is the kubelet version, and `CONTAINER-RUNTIME` is the runtime it drives. On a managed cluster you will not see a `control-plane` node, because the provider hides those machines.
+
+On a cluster you built yourself, the control plane runs as pods in the `kube-system` namespace.
+
+```sh frame="terminal" title="See the control plane as pods"
+kubectl get pods -n kube-system
+```
+
+```text
+NAME                           READY   STATUS    RESTARTS   AGE
+coredns-6f6b679f8f-5hsxb       1/1     Running   0          30d
+coredns-6f6b679f8f-mvmmt       1/1     Running   0          30d
+etcd-cp-1                      1/1     Running   0          30d
+kube-apiserver-cp-1            1/1     Running   0          30d
+kube-controller-manager-cp-1   1/1     Running   0          30d
+kube-proxy-7xk2p               1/1     Running   0          30d
+kube-proxy-q9t4w               1/1     Running   0          30d
+kube-proxy-zz8mn               1/1     Running   0          30d
+kube-scheduler-cp-1            1/1     Running   0          30d
+```
+
+Each name maps to a row in the table above. There is one `kube-proxy` per node, three in this cluster.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `The connection to the server 203.0.113.10:6443 was refused - did you specify the right host or port?` | kubectl reached the address but nothing answered. Wrong cluster, or the API server is down | `kubectl config current-context` to confirm which cluster you meant |
+| `Unable to connect to the server: dial tcp 203.0.113.10:6443: i/o timeout` | The API server is private and your machine has no route to it | Connect to the VPN or bastion your team uses, then retry |
+| A pod stays `Pending` with `0/3 nodes are available: 3 Insufficient cpu.` | The scheduler found no node with enough free CPU for the pod's request | `kubectl describe pod <pod-name>` and read the events at the bottom |
+| A node shows `NotReady` | That node's kubelet stopped reporting to the API server | `kubectl describe node <node-name>` and read the Conditions section |
+
+## Words to know
+
+<Terms ids={['cluster', 'control-plane', 'node', 'api-server', 'etcd', 'scheduler', 'kubelet', 'container-runtime']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'scheduler-talks-to',
+      question: 'The scheduler picks node 2 for a new pod. How does node 2 find out?',
+      options: [
+        'The scheduler opens a connection to node 2',
+        'The scheduler writes the choice to the API server, and the kubelet on node 2 is watching',
+        'etcd sends a message to node 2',
+        'kubectl tells node 2',
+      ],
+      answer: 1,
+      explanation: 'Every part works through the API server. The kubelet watches for pods assigned to its own node.',
+    },
+    {
+      id: 'pending-cause',
+      question: 'A pod is `Pending` and its events say `0/3 nodes are available: 3 Insufficient memory.` Which part made that call?',
+      options: ['The kubelet', 'etcd', 'The scheduler', 'The container runtime'],
+      answer: 2,
+      explanation: 'The scheduler decides which node a pod goes to. It found no node with enough free memory, so the pod has no node yet.',
+    },
+    {
+      id: 'etcd-loss',
+      question: 'Which loss would make a cluster forget every Deployment and Service it had?',
+      options: [
+        'One worker node',
+        'The scheduler',
+        'etcd, with no backup',
+        'kube-proxy on every node',
+      ],
+      answer: 2,
+      explanation: 'etcd is where the API server stores every object. The other parts can be restarted, and they read their work from the API again.',
+    },
+    {
+      id: 'managed-control-plane',
+      question: 'On a managed cluster, `kubectl get pods -n kube-system` shows no `kube-apiserver` pod. Why?',
+      options: [
+        'The cluster has no API server',
+        'The provider runs the control plane on machines you cannot see',
+        'The API server runs inside your laptop',
+        'kube-system is empty on every cluster',
+      ],
+      answer: 1,
+      explanation: 'kubectl still talks to an API server. The provider runs it, and etcd and the scheduler, outside the nodes you can list.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Cluster Architecture, Kubernetes docs](https://kubernetes.io/docs/concepts/architecture/) describes the control plane and nodes.
+- [Kubernetes Components, Kubernetes docs](https://kubernetes.io/docs/concepts/overview/components/) gives one line on each part.
+- [Controllers, Kubernetes docs](https://kubernetes.io/docs/concepts/architecture/controller/) shows how controllers work through the API server.

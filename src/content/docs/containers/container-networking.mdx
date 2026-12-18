@@ -1,0 +1,176 @@
+---
+title: Container networking
+description: How a container gets an address, how -p lets the outside in, how containers find each other by name, and why localhost means something different inside.
+sidebar:
+  order: 6
+interchange: [network]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+import PortMapping from '@components/widgets/PortMapping.tsx';
+
+Every container gets its own small network, with its own address and its own ports. That is why your app can listen on port 3000 in ten containers at once, and why `localhost` inside a container does not reach your laptop. You need this lesson the first time the browser cannot reach a container, or one container cannot reach another.
+
+<FrontendTerms to="the Vite dev server proxy">
+  In development, your React app on `localhost:5173` calls `/api`, and the dev server forwards the call to your API on `localhost:4000`. Publishing a port with `docker run -p` is the same idea one level down. Docker listens on a port of your machine and forwards every connection to a port inside a container.
+
+  **Where it stops being true.** The dev proxy reads HTTP and can rewrite paths. Docker forwards raw connections and never looks inside them. It also only works if the app inside listens on the container's own network card, not only on its loopback address.
+</FrontendTerms>
+
+## How it works
+
+### Each container has its own network
+
+A container runs in its own network namespace, the kernel feature from [What a container is](/containers/what-is-a-container/). It gets its own network card, its own <Term id="private-address">private address</Term> and its own <Term id="loopback">loopback address</Term>, `127.0.0.1`. Inside a container, `localhost` means that container and nothing else.
+
+By default, Docker plugs each container into a <Term id="bridge-network">bridge network</Term>. A bridge is a private network that lives inside one machine. The default one is called `bridge`, and containers on it get addresses such as `172.17.0.2`. Containers on the same bridge can reach each other, and their traffic to the internet leaves through the host, which swaps their private address for its own with <Term id="nat">NAT</Term>.
+
+### Finding other containers by name
+
+Create your own bridge network with `docker network create`, and Docker adds a small <Term id="dns">DNS</Term> service to it, which turns names into addresses. Containers on that network find each other by container name. Your `shop-web` container can call `http://shop-api:4000` and Docker answers with the right address, even after `shop-api` is recreated with a new one.
+
+The default `bridge` network does not do this. Containers on it can only use each other's IP addresses. Always create a network for an app, and put its containers on it.
+
+### Letting traffic in from outside
+
+Nothing outside the machine can reach a bridge network directly. <Term id="port-publishing">Port publishing</Term> opens a door. `-p 8080:3000` tells Docker to listen on port 8080 of the host and forward each connection to port 3000 of the container. The host port comes first, the container port second.
+
+<Flow
+  title="A browser reaching shop-web, and shop-web calling shop-api by name"
+  caption="Only shop-web publishes a port. shop-api is reachable from inside the shop-net network by name, and not from outside the host."
+  nodes={[
+    { id: 'browser', label: 'Your browser', detail: 'localhost:8080' },
+    { id: 'host', label: 'Host port 8080', detail: '-p 8080:3000' },
+    { id: 'web', label: 'shop-web', detail: '172.18.0.3:3000', highlight: true },
+    { id: 'api', label: 'shop-api', detail: '172.18.0.2:4000' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'host', label: 'port 8080' },
+    { from: 'host', to: 'web', label: 'forwarded to 3000' },
+    { from: 'web', to: 'api', label: 'http://shop-api:4000' },
+  ]}
+  boundaries={[
+    { id: 'machine', label: 'Docker host', nodes: ['host', 'web', 'api'] },
+    { id: 'net', label: 'shop-net bridge, 172.18.0.0/16', nodes: ['web', 'api'] },
+  ]}
+/>
+
+Follow one port through `docker run -p` in the widget. Change the host port and the container port, and watch which numbers the browser and the app see.
+
+<PortMapping client:visible />
+
+Two rules catch most people.
+
+The app inside must listen on all of the container's addresses, written `0.0.0.0`, not on `127.0.0.1`. Docker forwards to the container's network card. An app listening only on loopback never sees that traffic. Many dev servers listen on loopback by default, which is why Vite needs `--host` in a container.
+
+Without a host address, `-p` listens on every address of the host, so anyone who can reach the machine can reach the port. Write `-p 127.0.0.1:8080:3000` when only your own machine should connect.
+
+Containers that talk to each other never need `-p`. They use the container port directly over the shared network. Publish only the ports that people outside the host must reach.
+
+### Reaching the host from a container
+
+Sometimes the container must call something on your laptop, such as a database you run outside Docker. `localhost` will not work, because it means the container. Docker Desktop gives you the name `host.docker.internal`, which points at your machine. On Linux, add it yourself with `--add-host host.docker.internal=host-gateway`.
+
+### Host networking
+
+The <Term id="host-network">host network</Term>, `--network host`, skips the container's own network. The container uses the host's network directly, gets no address of its own, and its app listens straight on the host's ports. `-p` is ignored. It runs on Linux. Docker Desktop supports it from version 4.34 once you turn it on in Settings. Use it rarely, because you lose the isolation and the ability to run two copies on the same port.
+
+## See it yourself
+
+Create a network, start the API without publishing it, and start the web app with a published port.
+
+```sh frame="terminal" title="Two containers on one network"
+docker network create shop-net
+docker run -d --name shop-api --network shop-net shop-api:2.1.0
+docker run -d --name shop-web --network shop-net -p 8080:3000 -e API_URL=http://shop-api:4000 shop-web:1.4.0
+docker port shop-web
+```
+
+```text
+3000/tcp -> 0.0.0.0:8080
+3000/tcp -> [::]:8080
+```
+
+`docker port` lists the published ports. Container port 3000 is open on host port 8080, on every <Term id="ipv4">IPv4</Term> and <Term id="ipv6">IPv6</Term> address of the host. Now call the API by name from inside the web container. The `node:24-slim` image has no `curl`, so use Node.js itself.
+
+```sh frame="terminal" title="Call another container by name"
+docker exec shop-web node -e "fetch('http://shop-api:4000/health').then((response) => response.text()).then(console.log)"
+```
+
+```text
+{"status":"ok"}
+```
+
+Docker's DNS service turned `shop-api` into its address on `shop-net`. From your laptop, `curl localhost:4000` fails, because `shop-api` publishes nothing.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `curl: (52) Empty reply from server` on the published port | The app inside listens on `127.0.0.1`, so forwarded traffic never reaches it | The app's listen address. It must be `0.0.0.0` |
+| `getaddrinfo ENOTFOUND shop-api` from a container | The two containers are on the default `bridge` or on different networks | `docker inspect --format '{{json .NetworkSettings.Networks}}' <name>` for each container |
+| `connect ECONNREFUSED 127.0.0.1:5432` from a container | `localhost` means the container itself, not your machine or the database container | Use the database container's name, or `host.docker.internal` for a host service |
+| `Bind for 0.0.0.0:8080 failed: port is already allocated` | Another container or program already uses that host port | `docker ps` for a container with the same port, then pick another host port |
+
+## Words to know
+
+<Terms ids={['bridge-network', 'port-publishing', 'host-network', 'nat', 'dns', 'loopback', 'private-address']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'port-order',
+      question: 'You run `docker run -p 8080:3000 shop-web`. Which URL works from your laptop?',
+      options: ['`http://localhost:3000`', '`http://localhost:8080`', 'Both', '`http://shop-web:3000`'],
+      answer: 1,
+      explanation: 'The first number is the host port. Docker listens on 8080 and forwards to 3000 inside the container.',
+    },
+    {
+      id: 'container-to-container',
+      question: '`shop-web` and `shop-db` share a network you created. What address should `shop-web` use for the database?',
+      options: [
+        '`localhost:5432`',
+        '`shop-db:5432`',
+        'The host port you published for the database',
+        '`host.docker.internal:5432`',
+      ],
+      answer: 1,
+      explanation: 'Containers on a user-defined network find each other by name and use the container port. No publishing is needed.',
+    },
+    {
+      id: 'loopback-listen',
+      question: 'The port is published, but the browser gets an empty reply. Inside, the logs say `listening on 127.0.0.1:3000`. What is wrong?',
+      options: [
+        'The image is too old',
+        'The app listens only on loopback, so traffic forwarded to the container network card never reaches it',
+        'Port 3000 needs `EXPOSE`',
+        'The browser blocks port 8080',
+      ],
+      answer: 1,
+      explanation: 'Docker forwards to the container address, not its loopback. The app must listen on `0.0.0.0`.',
+    },
+    {
+      id: 'publish-exposure',
+      question: 'Why publish a local database with `-p 127.0.0.1:5432:5432` instead of `-p 5432:5432`?',
+      options: [
+        'It is faster',
+        'Without an address, the port is open on every address of the machine, so other machines can reach it too',
+        'Postgres refuses other forms',
+        'It turns on DNS by name',
+      ],
+      answer: 1,
+      explanation: 'A plain `-p` listens on all host addresses. Binding to `127.0.0.1` keeps the port to your own machine.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Bridge network driver, Docker docs](https://docs.docker.com/engine/network/drivers/bridge/) compares the default bridge with user-defined bridges.
+- [Port publishing and mapping, Docker docs](https://docs.docker.com/engine/network/port-publishing/) covers every `-p` form and its security warning.
+- [Host network driver, Docker docs](https://docs.docker.com/engine/network/drivers/host/) explains host networking and its limits on Docker Desktop.

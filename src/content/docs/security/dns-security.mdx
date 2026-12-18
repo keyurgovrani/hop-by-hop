@@ -1,0 +1,196 @@
+---
+title: DNS security
+description: How a forgotten DNS record hands your subdomain to a stranger, how DNS rebinding reaches your dev server, and what DNSSEC signs.
+sidebar:
+  order: 9
+interchange: [network]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="dns">DNS</Term> turns a name such as `docs.example.com` into an address. Browsers trust whatever the name points at. They send its cookies there, run its scripts and treat it as the same site. So a DNS record that points at the wrong place is a security problem, even when no server was hacked. Frontend engineers create these records all the time, for preview sites, docs and landing pages.
+
+<FrontendTerms to="a dangling import">
+  Delete a file and forget an `import` that pointed at it, and the build fails. You notice at once.
+
+  **Where it stops being true.** Delete the site a DNS record points at, and nothing fails. The record keeps pointing at an empty slot on the hosting provider, and anyone who claims that slot gets your name.
+</FrontendTerms>
+
+## How it works
+
+### Dangling records and subdomain takeover
+
+A CNAME record says "this name is another name". Teams use it to put a hosted service under their own domain, such as `promo.example.com` pointing at `shop-promo.hosting.example`, a site on a hosting provider.
+
+Months later the campaign ends and someone deletes the site on the provider. Nobody deletes the CNAME. It is now a <Term id="dangling-record">dangling record</Term>, pointing at a name nobody owns.
+
+<Flow
+  title="A dangling CNAME after the site was deleted"
+  caption="The record still sends visitors to the provider. Whoever claims shop-promo next serves content as promo.example.com."
+  nodes={[
+    { id: 'visitor', label: 'Visitor', detail: 'opens promo.example.com' },
+    { id: 'dns', label: 'example.com DNS', detail: 'CNAME shop-promo.hosting.example' },
+    { id: 'host', label: 'Hosting provider', detail: 'shop-promo is unclaimed', highlight: true },
+  ]}
+  edges={[
+    { from: 'visitor', to: 'dns', label: 'lookup' },
+    { from: 'dns', to: 'host', label: 'points at' },
+  ]}
+/>
+
+An attacker signs up with the same provider and creates a site called `shop-promo`. The provider now serves the attacker's page for `promo.example.com`. That is a <Term id="subdomain-takeover">subdomain takeover</Term>. The attacker can host a login page under your name, and may read cookies set for `.example.com`.
+
+The fix is order. When you create, claim the site on the provider first and add the DNS record last. When you delete, remove the DNS record first and delete the site last. Keep a list of every record and what it points at, and review it.
+
+### DNS rebinding
+
+Your dev server on `localhost:5173` feels private. The browser's same-origin policy usually stops a page on another site from reading it. DNS rebinding gets around that by changing what one name means.
+
+<Sequence
+  client:visible
+  title="A DNS rebinding attack on a local dev server"
+  caption="The origin stays rebind.example in the browser, so the same-origin policy allows the read."
+  actors={[
+    { id: 'browser', label: 'Your browser' },
+    { id: 'dns', label: 'Attacker DNS' },
+    { id: 'attacker', label: 'Attacker server 203.0.113.66' },
+    { id: 'dev', label: 'Dev server 127.0.0.1:5173' },
+  ]}
+  messages={[
+    { from: 'browser', to: 'dns', label: 'rebind.example?', note: 'You open a link to rebind.example. The attacker runs the DNS for that name.' },
+    { from: 'dns', to: 'browser', label: '203.0.113.66, TTL 0', note: 'The answer has a time to live of zero, so the browser will ask again next time.' },
+    { from: 'browser', to: 'attacker', label: 'GET /', note: 'The page loads with a script that waits a moment, then fetches rebind.example:5173/src/main.ts.' },
+    { from: 'browser', to: 'dns', label: 'rebind.example?', note: 'The cached answer has expired, so the browser looks the name up again.' },
+    { from: 'dns', to: 'browser', label: '127.0.0.1', note: 'This time the attacker answers with your loopback address.' },
+    { from: 'browser', to: 'dev', label: 'GET /src/main.ts, Host: rebind.example:5173', note: 'The request goes to your dev server. If the server answers, the script reads your source code and sends it away.' },
+  ]}
+/>
+
+The defence is on the server: check the `Host` header and refuse names you do not expect. Vite does this by default. Its `server.allowedHosts` option lists extra names it may answer to. Setting it to `true` turns the check off, which the Vite docs warn makes rebinding possible.
+
+```ts title="vite.config.ts"
+export default defineConfig({
+  server: {
+    allowedHosts: ['shop.local.example'],
+  },
+});
+```
+
+The same attack reaches router admin pages and other services on your home or office network. Any local service should check `Host` and require a login.
+
+### DNSSEC in one paragraph
+
+<Term id="dnssec">DNSSEC</Term>, the DNS Security Extensions, adds signatures to DNS records. The owner of a zone signs its records, and the parent zone vouches for the owner's key, in a chain up to the root. A validating resolver checks the chain, and rejects an answer that a forger changed on the way. DNSSEC proves an answer is authentic. It does not encrypt the query, and it does not help with a dangling record, because that record is signed and real. It just points at the wrong place.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Hosted DNS zone | Route 53 hosted zone | Cloud DNS managed zone | Azure DNS zone |
+| Sign a zone with DNSSEC | Route 53 DNSSEC signing | Cloud DNS DNSSEC | Azure DNS DNSSEC |
+
+## See it yourself
+
+Look for a dangling record. First see where the name points.
+
+```sh frame="terminal" title="Where does the name point"
+dig +short promo.example.com CNAME
+```
+
+```text
+shop-promo.hosting.example.
+```
+
+Then ask whether that target exists.
+
+```sh frame="terminal" title="Does the target exist"
+dig shop-promo.hosting.example A
+```
+
+```text
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 41522
+;; flags: qr rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 1
+```
+
+`status: NXDOMAIN` means the target name does not exist. Your record points at nothing, which is the state an attacker looks for. Some providers keep the name alive and show a "site not found" page instead, so also open the URL in a browser.
+
+Check whether a zone is signed. `+dnssec` asks the resolver to return the signatures.
+
+```sh frame="terminal" title="Ask for DNSSEC signatures"
+dig +dnssec shop.example.com A
+```
+
+```text
+;; flags: qr rd ra ad; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1
+
+;; ANSWER SECTION:
+shop.example.com.   300  IN  A      203.0.113.50
+shop.example.com.   300  IN  RRSIG  A 13 3 300 20270115000000 20261218000000 34505 example.com. bi+u4QH2...
+```
+
+The `RRSIG` record is the signature. The `ad` flag, for authenticated data, means your resolver checked the chain. If you see `RRSIG` but no `ad`, the zone is signed but your resolver did not validate it.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| An old subdomain shows content nobody on the team made | A dangling record was taken over | `dig` the CNAME, then remove the record before anything else |
+| A CNAME target returns `NXDOMAIN` | The record is dangling | Whether the service behind it still exists, then delete the record |
+| The dev server answers `Blocked request. This host ("shop.local.example") is not allowed.` | Vite's host check refused an unknown `Host` | Add the name to `server.allowedHosts`, never `true` |
+| Lookups fail with `SERVFAIL` on one validating resolver only | The zone's DNSSEC signatures are broken or expired | `dig +dnssec` and the signature dates in the `RRSIG` record |
+
+## Words to know
+
+<Terms ids={['dns', 'dangling-record', 'subdomain-takeover', 'dns-rebinding', 'dnssec']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'deprovision-order',
+      question: 'You are shutting down a hosted docs site behind `docs.example.com`. What do you do first?',
+      options: [
+        'Delete the site on the provider',
+        'Remove the DNS record',
+        'Turn on DNSSEC',
+        'Lower the TTL to zero',
+      ],
+      answer: 1,
+      explanation: 'Remove the record first. If you delete the site first, the record dangles and someone else can claim the name.',
+    },
+    {
+      id: 'dnssec-dangling',
+      question: 'Does DNSSEC stop a subdomain takeover?',
+      options: [
+        'Yes, it blocks unsigned providers',
+        'No, the dangling record is real and correctly signed, it just points at a name you lost',
+        'Yes, it encrypts the record',
+        'Only for CNAME records',
+      ],
+      answer: 1,
+      explanation: 'DNSSEC proves the answer came from the zone owner. The owner\'s own stale record is still authentic.',
+    },
+    {
+      id: 'rebinding-defence',
+      question: 'What stops a DNS rebinding attack on a local dev server?',
+      options: [
+        'Running it on port 5173',
+        'The server refusing requests whose `Host` header is not a name it expects',
+        'Using HTTP instead of HTTPS',
+        'A long DNS TTL on your laptop',
+      ],
+      answer: 1,
+      explanation: 'The attacker can make a name point anywhere, but the request still carries the attacker\'s name in `Host`. Checking it stops the attack.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Subdomain takeover, MDN](https://developer.mozilla.org/en-US/docs/Web/Security/Subdomain_takeovers) covers how takeovers happen and the order of provisioning steps.
+- [Server options, Vite](https://vite.dev/config/server-options) documents `server.allowedHosts` and its DNS rebinding warning.
+- [RFC 4033, DNS Security Introduction and Requirements](https://www.rfc-editor.org/rfc/rfc4033) defines what DNSSEC does and does not protect.
+- [DNSSEC, what is it and why is it important, ICANN](https://www.icann.org/resources/pages/dnssec-what-is-it-why-important-2019-03-05-en) explains the chain of signatures in plain terms.

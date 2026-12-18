@@ -1,0 +1,209 @@
+---
+title: TLS and certificates
+description: How a browser encrypts a connection and checks that the server is really the site it asked for.
+sidebar:
+  order: 11
+interchange: [security]
+express: 2
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="tls">TLS</Term>, Transport Layer Security, encrypts a connection and lets the client check who is on the other end. <Term id="https">HTTPS</Term> is HTTP sent inside TLS. You meet TLS as the padlock in the address bar, as a red "Your connection is not private" page, and as a script that fails with "certificate signed by unknown authority".
+
+<FrontendTerms to="the padlock in the address bar">
+  Click the padlock and the browser shows the site's certificate: the name it was issued for, who issued it and when it expires. The padlock means the browser checked all of that and found it good.
+
+  **Where it stops being true.** The padlock proves the connection is encrypted and that the server holds a valid certificate for this name. It does not prove the site is honest. It also does not prove nobody in between can read the traffic, if your company installed its own authority on your laptop.
+</FrontendTerms>
+
+## How it works
+
+TLS does two jobs. It encrypts the bytes, so nobody on the path can read or change them. It also authenticates the server, so you know you reached `shop.example.com` and not an impostor.
+
+Authentication uses a <Term id="certificate">certificate</Term>. A certificate is a small file that holds one or more domain names, a public key, a start date and an end date. Someone vouches for it by signing it. That someone is a <Term id="certificate-authority">certificate authority</Term>, or CA, a company or service that browsers and operating systems agree to trust.
+
+### The chain
+
+A CA rarely signs your certificate with its most precious key. It uses an intermediate certificate, which the root certificate signed. That gives a <Term id="certificate-chain">certificate chain</Term> of three links.
+
+| Link | Signed by | Who sends it |
+|---|---|---|
+| Your site's certificate, the leaf | The intermediate | Your server, in the handshake |
+| Intermediate CA certificate | The root | Your server, in the handshake |
+| Root CA certificate | Itself | Nobody. It is already on the client |
+
+The client checks each signature up the chain until it reaches a root it already holds. The list of roots a client holds is its <Term id="trust-store">trust store</Term>. Your operating system has one. Firefox has its own, and so do Node.js and Java. That is why `curl` can succeed where a Node.js script fails on the same machine.
+
+### The handshake
+
+Before any HTTP flows, the client and server run a <Term id="tls-handshake">TLS handshake</Term>. Step through TLS 1.3, the current version.
+
+<Sequence
+  client:visible
+  title="A TLS 1.3 handshake"
+  caption="One round trip sets up keys, proves the server's identity and lets the first HTTP request go."
+  actors={[
+    { id: 'browser', label: 'Browser' },
+    { id: 'server', label: 'shop.example.com' },
+  ]}
+  messages={[
+    { from: 'browser', to: 'server', label: 'ClientHello, SNI shop.example.com', note: 'The browser lists the TLS versions and ciphers it supports, sends its half of a key exchange, names the site it wants, and offers HTTP versions such as h2.' },
+    { from: 'server', to: 'browser', label: 'ServerHello and key share', note: 'The server picks a cipher and sends its half of the key exchange. Both sides now hold the same secret key, and everything after this is encrypted.' },
+    { from: 'server', to: 'browser', label: 'Certificate chain and proof', note: 'The server sends its leaf and intermediate certificates, plus a signature that only the holder of the private key could make.' },
+    { from: 'server', to: 'browser', label: 'Finished', note: 'The browser checks the chain up to a root in its trust store, checks that the name matches, and checks the dates.' },
+    { from: 'browser', to: 'server', label: 'Finished, then GET /', note: 'The browser confirms, and its first HTTP request rides along in the same flight.' },
+  ]}
+/>
+
+The first message carries <Term id="sni">SNI</Term>, Server Name Indication, the name of the site the client wants. One address often hosts hundreds of sites, and the server needs the name to pick the right certificate. A client that sends no SNI, or the wrong one, gets a default certificate and a name mismatch error. SNI travels before encryption starts, so anyone on the path can read which site you asked for, though not what you asked it.
+
+The handshake also settles the HTTP version. The client offers `h2` and `http/1.1`, and the server picks one. The [HTTP lesson](/network/http/) explains why that choice matters.
+
+### Expiry and Let's Encrypt
+
+Every certificate has an end date. Let's Encrypt, a free CA, issues certificates that last 90 days by default, so nobody renews them by hand. A client on your server speaks <Term id="acme">ACME</Term>, the protocol that requests certificates, and proves it controls the domain. It does that by serving a token at a well-known URL on the site or by creating a DNS record. The CA checks and signs. Run the client on a schedule and certificates renew themselves.
+
+Most clouds will hold and renew the certificate for you, as long as TLS ends at their load balancer or CDN.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Managed certificates that renew themselves | AWS Certificate Manager | Certificate Manager, Google-managed certificates | App Service managed certificates, Key Vault certificates |
+
+Where TLS ends matters. A load balancer or CDN often decrypts the request, which is called TLS termination, and the hop from there to your app may be plain HTTP. The [load balancers lesson](/network/load-balancers/) covers it.
+
+## See it yourself
+
+`openssl s_client` runs a handshake and prints what the server sent.
+
+```sh frame="terminal" title="Show the certificate chain"
+openssl s_client -connect shop.example.com:443 -servername shop.example.com </dev/null 2>/dev/null | sed -n '/Certificate chain/,/^---/p'
+```
+
+```text
+Certificate chain
+ 0 s:CN=shop.example.com
+   i:C=US, O=Example Trust, CN=Example Issuing CA 1
+   a:PKEY: EC, (prime256v1); sigalg: ecdsa-with-SHA384
+   v:NotBefore: Nov  2 08:14:10 2026 GMT; NotAfter: Jan 31 08:14:09 2027 GMT
+ 1 s:C=US, O=Example Trust, CN=Example Issuing CA 1
+   i:C=US, O=Example Trust, CN=Example Root CA
+   a:PKEY: EC, (secp384r1); sigalg: sha384WithRSAEncryption
+   v:NotBefore: Mar 13 00:00:00 2024 GMT; NotAfter: Mar 12 23:59:59 2027 GMT
+---
+```
+
+Read it in pairs. `s:` is the subject, the certificate's own name. `i:` is the issuer that signed it. Entry 0 is the leaf. Its issuer is entry 1, and entry 1's issuer is the root your machine must already trust. If only entry 0 shows up, the server forgot to send the intermediate.
+
+Pipe the leaf into `openssl x509` to read its names and dates.
+
+```sh frame="terminal" title="Names and dates on the certificate"
+openssl s_client -connect shop.example.com:443 -servername shop.example.com </dev/null 2>/dev/null \
+  | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
+```
+
+```text
+subject=CN=shop.example.com
+issuer=C=US, O=Example Trust, CN=Example Issuing CA 1
+notBefore=Nov  2 08:14:10 2026 GMT
+notAfter=Jan 31 08:14:09 2027 GMT
+X509v3 Subject Alternative Name:
+    DNS:shop.example.com, DNS:www.shop.example.com
+```
+
+The Subject Alternative Name list is what clients match the hostname against. `notAfter` is the expiry date.
+
+`curl -v` shows the same checks from the client side.
+
+```sh frame="terminal" title="The client's view"
+curl -sv -o /dev/null https://shop.example.com/ 2>&1 | grep -E 'ALPN|SSL connection|subjectAltName|expire date|verify'
+```
+
+```text
+* ALPN: curl offers h2,http/1.1
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / X25519 / id-ecPublicKey
+* ALPN: server accepted h2
+*  expire date: Jan 31 08:14:09 2027 GMT
+*  subjectAltName: host "shop.example.com" matched cert's "shop.example.com"
+*  SSL certificate verify ok.
+```
+
+TLS 1.3 was agreed, the server chose HTTP/2, the name matched, and the chain checked out against curl's trust store.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `NET::ERR_CERT_DATE_INVALID` or `certificate has expired` | The certificate passed its `notAfter` date, often because automatic renewal failed | `openssl x509 -noout -enddate`, then the renewal client's logs |
+| `NET::ERR_CERT_COMMON_NAME_INVALID` or `no alternative certificate subject name matches target host name` | The name you used is not on the certificate, or the server picked a default certificate because SNI was missing | The Subject Alternative Name list from the second command above |
+| Browsers work, but Node.js says `unable to verify the first certificate` | The server does not send its intermediate. Browsers often fill in a missing intermediate on their own | The chain output. Configure the server to send the full chain |
+| `self-signed certificate in certificate chain` from npm, Node.js or Python, on a work laptop only | A company proxy decrypts traffic and signs it with its own CA, which your tool's trust store lacks | The issuer in the chain output, then the [unknown authority story](/express/certificate-signed-by-unknown-authority/) |
+
+## Words to know
+
+<Terms ids={['tls', 'https', 'certificate', 'certificate-authority', 'certificate-chain', 'trust-store', 'tls-handshake', 'sni', 'acme']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'padlock-proxy',
+      question: 'Your company proxy decrypts and re-encrypts all web traffic, and its CA is installed on your laptop. What does the padlock prove?',
+      options: [
+        'Nobody but the site can read your traffic',
+        'The connection to the next hop is encrypted with a certificate your laptop trusts for that name',
+        'The site is safe to use',
+        'Nothing, the padlock is off',
+      ],
+      answer: 1,
+      explanation: 'Your laptop trusts the proxy\'s CA, so the proxy can present a valid certificate for any name. The padlock checks trust, not who holds it.',
+    },
+    {
+      id: 'missing-intermediate',
+      question: 'A site works in Chrome, but a Node.js script fails with `unable to verify the first certificate`. What is the most likely fix?',
+      options: [
+        'Turn off certificate checks in the script',
+        'Make the server send its intermediate certificate along with the leaf',
+        'Switch the script to HTTP/1.1',
+        'Renew the root certificate',
+      ],
+      answer: 1,
+      explanation: 'Node.js only builds the chain from what the server sends plus its own roots. Turning off checks hides the problem and removes the protection.',
+    },
+    {
+      id: 'sni-why',
+      question: 'Two sites, `shop.example.com` and `blog.example.com`, share one IP address. How does the server know which certificate to send?',
+      options: [
+        'It reads the Host header first',
+        'It sends both certificates',
+        'The client names the site in SNI, inside the first handshake message',
+        'DNS tells the server',
+      ],
+      answer: 2,
+      explanation: 'The certificate goes out during the handshake, before any HTTP header exists. SNI is how the client names the site that early.',
+    },
+    {
+      id: 'short-lived',
+      question: 'Certificates from Let\'s Encrypt last 90 days by default. What does that push teams to do?',
+      options: [
+        'Buy longer certificates instead',
+        'Automate renewal with an ACME client on a schedule',
+        'Turn off expiry checks',
+        'Renew by hand every quarter',
+      ],
+      answer: 1,
+      explanation: 'Short lifetimes only work with automation, and automation removes the most common outage, a forgotten renewal.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [What happens in a TLS handshake, Cloudflare Learning Center](https://www.cloudflare.com/learning/ssl/what-happens-in-a-tls-handshake/) walks through both TLS 1.2 and TLS 1.3.
+- [What is SNI, Cloudflare Learning Center](https://www.cloudflare.com/learning/ssl/what-is-sni/) explains why one address can serve many certificates.
+- [How it works, Let's Encrypt](https://letsencrypt.org/how-it-works/) shows how an ACME client proves it controls a domain.
+- [RFC 8446, TLS 1.3](https://www.rfc-editor.org/rfc/rfc8446) is the protocol itself.

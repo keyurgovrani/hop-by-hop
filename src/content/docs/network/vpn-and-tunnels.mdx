@@ -1,0 +1,214 @@
+---
+title: VPNs and tunnels
+description: How a tunnel carries private traffic across the internet, from company VPNs to sharing localhost with a public URL.
+sidebar:
+  order: 15
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="tunnel">tunnel</Term> wraps packets for one network inside another connection, so they can cross a network that would not carry them on its own. A <Term id="vpn">VPN</Term>, a virtual private network, is an encrypted tunnel that puts your laptop, or a whole office, onto a private network as if a cable ran there. You meet VPNs when an internal URL works "only on the VPN", and local tunnels when you share `localhost` with someone outside.
+
+<FrontendTerms to="sharing localhost">
+  `vite --host` lets phones on your Wi-Fi open your dev server. To show it to someone in another city, you run a tool such as ngrok or Cloudflare Tunnel, which gives you a public URL that leads to `localhost:5173`. That tool is a tunnel from the internet to your laptop.
+
+  **Where it stops being true.** A local tunnel exposes one port to anyone who has the URL. A VPN joins your whole machine to a private network, so every program on it can reach private addresses, in both directions.
+</FrontendTerms>
+
+## How it works
+
+Your laptop wants to reach `10.0.4.7`, an internal tool. That is a <Term id="private-address">private address</Term>, so the internet will not deliver it. The VPN client wraps the packet, encrypts it, and puts it inside a new packet addressed to the VPN gateway's public address. The gateway unwraps it and sends the original packet on inside the private network.
+
+<Flow
+  title="A client VPN from home to an internal tool"
+  caption="Across the internet, only the outer packet to the gateway is visible. Inside the company network, the original packet goes on to 10.0.4.7."
+  nodes={[
+    { id: 'laptop', label: 'Your laptop', detail: 'tunnel address 10.8.0.5' },
+    { id: 'gateway', label: 'VPN gateway', detail: '203.0.113.10:51820', highlight: true },
+    { id: 'tool', label: 'internal-tools', detail: '10.0.4.7' },
+  ]}
+  edges={[
+    { from: 'laptop', to: 'gateway', label: 'encrypted, over the internet' },
+    { from: 'gateway', to: 'tool', label: 'plain packets' },
+  ]}
+  boundaries={[
+    { id: 'home', label: 'Home network', nodes: ['laptop'] },
+    { id: 'company', label: 'Company network, 10.0.0.0/16', nodes: ['gateway', 'tool'] },
+  ]}
+/>
+
+### Client and site-to-site VPNs
+
+A <Term id="client-vpn">client VPN</Term> connects one device. You install an app, sign in, and your laptop joins the private network. A <Term id="site-to-site-vpn">site-to-site VPN</Term> connects two whole networks, such as an office and a cloud network, through a gateway at each end. Machines on either side need no VPN app, because their router sends traffic for the other side into the tunnel. The [hybrid and on-prem lesson](/cloud/hybrid-and-on-prem/) covers site-to-site links to the cloud.
+
+### Full and split tunnels
+
+A VPN decides which traffic enters the tunnel. With a <Term id="full-tunnel">full tunnel</Term>, everything goes in, your web browsing included, and leaves through the company's network. With a <Term id="split-tunnel">split tunnel</Term>, only traffic for private ranges such as `10.0.0.0/8` goes in, and the rest leaves through your home router as usual.
+
+| | Full tunnel | Split tunnel |
+|---|---|---|
+| What enters the tunnel | All traffic | Only the private ranges listed |
+| Address a website sees | The company's egress address | Your home address |
+| Company can filter your browsing | Yes | No |
+| Load on the VPN gateway | High | Low |
+
+The choice changes your public address, so it changes what an <Term id="allowlist">allowlist</Term> sees. A tool that allows only the office address works on a full tunnel and fails on a split tunnel. The [office allowlist story](/express/only-the-office-may-reach-this/) follows that case.
+
+### Protocols
+
+<Term id="wireguard">WireGuard</Term> is a small, modern VPN protocol that runs over UDP. Each side has a key pair, much like SSH. Each peer has an `AllowedIPs` list that says which addresses go into the tunnel, so `0.0.0.0/0` there means a full tunnel. OpenVPN is older, builds its tunnel on TLS, and can run over TCP port 443, which slips past strict hotel and office firewalls. IPsec is the usual protocol for site-to-site links, and it is what cloud VPN gateways speak.
+
+### Local tunnels
+
+ngrok and Cloudflare Tunnel work the other way round. An agent on your laptop opens an outbound connection to the provider. The provider gives you a public URL, and requests for it come back down that same connection. Your laptop needs no public address and no inbound firewall rule, because the connection started from your side, as the [ingress and egress lesson](/network/ingress-and-egress/) explains.
+
+<Sequence
+  client:visible
+  title="A request through a local tunnel"
+  caption="The agent dials out first. Visitors' requests then ride back down that open connection."
+  actors={[
+    { id: 'visitor', label: 'Visitor' },
+    { id: 'provider', label: 'Tunnel provider' },
+    { id: 'agent', label: 'Agent on laptop' },
+    { id: 'dev', label: 'localhost:5173' },
+  ]}
+  messages={[
+    { from: 'agent', to: 'provider', label: 'Open outbound connection', note: 'The agent connects out, like any program calling an API. No inbound port opens on your laptop.' },
+    { from: 'visitor', to: 'provider', label: 'GET https://<random>.example/', note: 'The provider owns the public URL and receives the visitor\'s request.' },
+    { from: 'provider', to: 'agent', label: 'Request, over the open connection', note: 'The provider sends the request down the connection the agent opened.' },
+    { from: 'agent', to: 'dev', label: 'GET /', note: 'The agent passes it to your dev server, as a reverse proxy would.' },
+    { from: 'dev', to: 'visitor', label: '200, through agent and provider', note: 'The response travels back the same way.' },
+  ]}
+/>
+
+Anyone with the URL reaches your dev server, so close the tunnel when you are done and never point one at an admin tool.
+
+## See it yourself
+
+On Linux, ask which way a packet would go. With a split tunnel, the private address goes into the tunnel interface `wg0` and the public one does not.
+
+```sh frame="terminal" title="Which traffic enters the tunnel"
+ip route get 10.0.4.7
+ip route get 198.51.100.30
+```
+
+```text
+10.0.4.7 dev wg0 src 10.8.0.5 uid 1000
+    cache
+198.51.100.30 via 192.168.1.1 dev eth0 src 192.168.1.20 uid 1000
+    cache
+```
+
+The first line names `wg0` and no gateway, so the packet enters the tunnel. The second goes `via 192.168.1.1`, the home router, so it skips the tunnel.
+
+WireGuard shows its state with `wg show`.
+
+```sh frame="terminal" title="WireGuard status"
+sudo wg show
+```
+
+```text
+interface: wg0
+  public key: Xq3Vb0lsJ0m4UGP0w8m1cW7n1Hq7qZbVtqV5kq3X1Ek=
+  private key: (hidden)
+  listening port: 41314
+
+peer: pX5t7l0dE2f1J1oZ8hG0cR4k0yS9mN2bQ6wT3vU7aCs=
+  endpoint: 203.0.113.10:51820
+  allowed ips: 10.0.0.0/16
+  latest handshake: 48 seconds ago
+  transfer: 2.31 MiB received, 418.06 KiB sent
+```
+
+`allowed ips: 10.0.0.0/16` makes this a split tunnel. A `0.0.0.0/0` there would send everything. `latest handshake` should be recent. If it is missing, the tunnel never came up.
+
+To share a dev server, start a quick tunnel and pick the URL out of its log.
+
+```sh frame="terminal" title="Share localhost:5173"
+cloudflared tunnel --url http://localhost:5173 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com'
+```
+
+```text
+https://quiet-river-lamp-seven.trycloudflare.com
+```
+
+The name changes every time you start a quick tunnel. `ngrok http 5173` does the same with ngrok. Vite only answers requests for hostnames in `server.allowedHosts`, plus `localhost` and IP addresses, so add the tunnel's hostname there.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `Could not resolve host` for an internal name, even with the VPN up | Internal names only resolve through the company's DNS server, and your machine still asks another one | `dig internal-tools.example.com`, and the DNS servers the VPN app set |
+| A partner or SaaS tool rejects you on the VPN but not off it, or the reverse | Full and split tunnels leave from different public addresses | `curl -s https://checkip.amazonaws.com` with the VPN on and off |
+| The VPN says connected, but nothing internal loads | The tunnel never finished a handshake, often because the network blocks UDP | `latest handshake` in `wg show`. Try another network or a TCP fallback |
+| One internal service is unreachable while others work | Your home network uses the same range as that service, so the home route wins | `ip route get <address>` and whether it names the tunnel interface |
+
+## Words to know
+
+<Terms ids={['tunnel', 'vpn', 'client-vpn', 'site-to-site-vpn', 'full-tunnel', 'split-tunnel', 'wireguard', 'private-address', 'allowlist']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'split-path',
+      question: 'Your VPN is a split tunnel for `10.0.0.0/8`. You open `https://docs.example.org`, a public site. Which path does it take?',
+      options: [
+        'Through the tunnel and out of the company network',
+        'Straight out through your home router',
+        'It fails, because split tunnels block public sites',
+        'Through the tunnel, then back to your home router',
+      ],
+      answer: 1,
+      explanation: 'Only the listed private ranges enter a split tunnel. Everything else leaves the normal way.',
+    },
+    {
+      id: 'allowlist-split',
+      question: 'An internal dashboard allows only the office\'s public address. You are on a split-tunnel VPN at home, and the dashboard has a public address. Why are you rejected?',
+      options: [
+        'The VPN is down',
+        'Your traffic to a public address skips the tunnel, so it arrives from your home address',
+        'Split tunnels change your DNS',
+        'The dashboard does not support HTTPS',
+      ],
+      answer: 1,
+      explanation: 'The dashboard sees whatever address your traffic leaves from. Add its address to the tunnel, or use a full tunnel.',
+    },
+    {
+      id: 'no-inbound',
+      question: 'Why does a local tunnel such as Cloudflare Tunnel work without an inbound firewall rule on your laptop?',
+      options: [
+        'It turns off the firewall',
+        'The agent opens an outbound connection, and requests come back down it',
+        'It uses IPv6, which skips firewalls',
+        'The provider knows your home address',
+      ],
+      answer: 1,
+      explanation: 'Firewalls usually allow outbound connections and their replies. The requests travel back over the connection the agent started.',
+    },
+    {
+      id: 'site-to-site',
+      question: 'Every machine in an office must reach a cloud network, all day, without anyone running a VPN app. What fits?',
+      options: [
+        'A client VPN on each laptop',
+        'A site-to-site VPN between the office router and the cloud',
+        'A local tunnel',
+        'A full tunnel on one laptop',
+      ],
+      answer: 1,
+      explanation: 'A site-to-site VPN joins two networks through gateways, so the machines behind them need nothing installed.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [What is a VPN, Cloudflare Learning Center](https://www.cloudflare.com/learning/access-management/what-is-a-vpn/) explains tunnels, encryption and what a VPN hides.
+- [Quick start, WireGuard](https://www.wireguard.com/quickstart/) shows keys, peers and allowed IPs on the command line.
+- [Cloudflare Tunnel, Cloudflare docs](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) describes the outbound-only connection.
+- [Get started with ngrok](https://ngrok.com/docs/getting-started/) puts a local port on a public URL.

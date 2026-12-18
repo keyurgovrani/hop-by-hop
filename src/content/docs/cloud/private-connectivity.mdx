@@ -1,0 +1,185 @@
+---
+title: Private connectivity
+description: How two VPCs, or a VPC and a service, reach each other by private address without crossing the public internet.
+sidebar:
+  order: 8
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Every <Term id="vpc">VPC</Term>, a private network in the cloud, starts isolated, even from the other VPCs in your own account. Private connectivity is the set of tools that joins them, or joins a VPC to one service, so traffic stays on private addresses and never crosses the public internet. You meet it when a service in one VPC needs a database in another, or when a partner offers a private way into their API.
+
+<FrontendTerms to="workspace packages in a monorepo">
+  In a pnpm or npm workspace, one package imports another straight from the repo, without publishing it to the public registry first. Private connectivity does the same for networks: two VPCs reach each other directly, without going out to the public internet and back.
+
+  **Where it stops being true.** Workspace links just work once the packages share a repo. A network link needs routes on both sides, firewall rules that allow the traffic, and address ranges that do not overlap.
+</FrontendTerms>
+
+## How it works
+
+There are three common tools. They differ in how much of each network they open up.
+
+### VPC peering
+
+<Term id="vpc-peering">VPC peering</Term> is a private link between exactly two VPCs. It works between accounts and between regions. Once the peering is active, each side adds a route for the other side's range that points at the peering connection, and opens its [security groups](/cloud/security-groups-and-nacls/) to the other side's addresses.
+
+Two rules shape every peering design:
+
+- The two ranges must not overlap. AWS refuses to create a peering between VPCs with matching or overlapping ranges.
+- Peering is not transitive. If A peers with B and B peers with C, A still cannot reach C through B.
+
+<Flow
+  title="Peering between three VPCs"
+  caption="A reaches B and B reaches C. Traffic from A to C has no path, because peering does not pass traffic on."
+  nodes={[
+    { id: 'a', label: 'VPC A', detail: '10.0.0.0/16' },
+    { id: 'b', label: 'VPC B', detail: '10.1.0.0/16', highlight: true },
+    { id: 'c', label: 'VPC C', detail: '10.2.0.0/16' },
+  ]}
+  edges={[
+    { from: 'a', to: 'b', label: 'peering' },
+    { from: 'b', to: 'c', label: 'peering' },
+  ]}
+/>
+
+With five VPCs that all need to talk, you need ten peerings, each with its own routes. That count grows fast.
+
+### Transit hubs
+
+A <Term id="transit-hub">transit hub</Term> is a central router that every VPC attaches to once. The hub's own route table decides which attachments may reach which. Office networks and VPN connections can attach to the same hub, so a hub is how a company joins dozens of VPCs and its data centers. The [hybrid lesson](/cloud/hybrid-and-on-prem/) covers the on-premises side.
+
+### Private endpoints
+
+A <Term id="private-endpoint">private endpoint</Term> opens one service, not a whole network. The provider creates a network interface in your subnet with a private address. Your code calls that address, and the traffic travels privately to the service, which may live in another VPC, another account or the cloud provider itself.
+
+<Flow
+  title="Calling a partner API through a private endpoint"
+  caption="shop-api calls an address in its own subnet. The partner sees a private connection, and neither side routes to the other's network."
+  nodes={[
+    { id: 'api', label: 'shop-api', detail: '10.0.11.20' },
+    { id: 'endpoint', label: 'Private endpoint', detail: '10.0.11.50', highlight: true },
+    { id: 'partner', label: 'payments-partner', detail: 'endpoint service' },
+  ]}
+  edges={[
+    { from: 'api', to: 'endpoint', label: 'HTTPS' },
+    { from: 'endpoint', to: 'partner', label: 'private link' },
+  ]}
+  boundaries={[
+    { id: 'yours', label: 'Your VPC, 10.0.0.0/16', nodes: ['api', 'endpoint'] },
+    { id: 'theirs', label: 'Partner VPC', nodes: ['partner'] },
+  ]}
+/>
+
+The two networks never exchange routes, so overlapping ranges do not matter, and the partner cannot reach anything else in your VPC. A private DNS name usually comes with it, so the service's normal hostname resolves to the private address from inside your VPC. On AWS, Amazon S3 and DynamoDB also offer gateway endpoints, which work through a route table entry instead of a network interface.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Link two networks | VPC peering | VPC Network Peering | Virtual network peering |
+| Hub for many networks | Transit Gateway | Network Connectivity Center hub | Virtual WAN hub |
+| Private address for one service | Interface VPC endpoint, using AWS PrivateLink | Private Service Connect endpoint | Private endpoint, using Azure Private Link |
+
+## See it yourself
+
+List peering connections with their state and both ranges.
+
+```sh frame="terminal" title="List peering connections"
+aws ec2 describe-vpc-peering-connections \
+  --query 'VpcPeeringConnections[].{Id:VpcPeeringConnectionId,Status:Status.Code,Requester:RequesterVpcInfo.CidrBlock,Accepter:AccepterVpcInfo.CidrBlock}'
+```
+
+```json
+[
+    {
+        "Id": "pcx-0abc1234def567890",
+        "Status": "active",
+        "Requester": "10.0.0.0/16",
+        "Accepter": "10.1.0.0/16"
+    }
+]
+```
+
+`active` means both sides agreed. A `pending-acceptance` status means the other account has not accepted yet. Then list your endpoints.
+
+```sh frame="terminal" title="List VPC endpoints"
+aws ec2 describe-vpc-endpoints \
+  --query 'VpcEndpoints[].{Id:VpcEndpointId,Type:VpcEndpointType,Service:ServiceName,PrivateDns:PrivateDnsEnabled}'
+```
+
+```json
+[
+    {
+        "Id": "vpce-0abc1234def567890",
+        "Type": "Interface",
+        "Service": "com.amazonaws.vpce.us-east-2.vpce-svc-0def5678abc123456",
+        "PrivateDns": true
+    }
+]
+```
+
+From a machine inside the VPC, the partner's hostname should resolve to the endpoint's private address.
+
+```sh frame="terminal" title="Check the name resolves privately"
+dig +short api.payments-partner.example
+```
+
+```text
+10.0.11.50
+```
+
+A public address here means the call is leaving through the internet, not the endpoint.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| Peering is `active` but calls time out | One side has no route to the other range, or a security group does not allow it | The route tables on both sides, then the target's security group |
+| AWS refuses to create the peering | The two VPC ranges overlap | The `CidrBlock` of both VPCs |
+| A can reach B and B can reach C, but A cannot reach C | Peering is not transitive | Add a direct peering, or move all three onto a transit hub |
+| The service hostname resolves to a public address | Private DNS is off for the endpoint, or the lookup ran outside the VPC | `PrivateDnsEnabled` on the endpoint, and where you ran `dig` |
+
+## Words to know
+
+<Terms ids={['vpc-peering', 'transit-hub', 'private-endpoint', 'cidr']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'transitive',
+      question: 'VPC A peers with VPC B. VPC B peers with VPC C. A service in A calls a server in C. What happens?',
+      options: ['It works through B', 'It fails, because peering does not pass traffic on', 'It works only across regions', 'It works if B has a NAT gateway'],
+      answer: 1,
+      explanation: 'Each peering joins exactly two VPCs. A needs its own peering with C, or all three need a transit hub.',
+    },
+    {
+      id: 'overlap-endpoint',
+      question: 'Your VPC and a partner VPC both use `10.0.0.0/16`. Which option still lets you call their API privately?',
+      options: ['VPC peering', 'A private endpoint to their endpoint service', 'A transit hub with both VPCs attached', 'None, overlap blocks everything'],
+      answer: 1,
+      explanation: 'A private endpoint takes one address in your own subnet and never joins the two networks, so the overlap does not matter.',
+    },
+    {
+      id: 'route-missing',
+      question: 'A peering between two VPCs is `active`. Calls from VPC A to VPC B time out. What is the first thing to check?',
+      options: [
+        'Whether both VPCs are in the same region',
+        'Whether each side has a route to the other range through the peering connection',
+        'Whether the peering needs a public address',
+        'Whether DNS is turned off',
+      ],
+      answer: 1,
+      explanation: 'An active peering only makes a path possible. Each side still needs a route to the other range and a firewall rule that allows the call.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [What is VPC peering, AWS](https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html) explains peering across accounts and regions.
+- [What is AWS PrivateLink, AWS](https://docs.aws.amazon.com/vpc/latest/privatelink/what-is-privatelink.html) covers interface endpoints and endpoint services.
+- [What is a transit gateway, AWS](https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html) describes the hub that joins VPCs and on-premises networks.
+- [What is a private endpoint, Microsoft Learn](https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-overview) shows the same idea in Azure.

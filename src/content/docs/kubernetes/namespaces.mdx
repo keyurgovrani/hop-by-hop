@@ -1,0 +1,216 @@
+---
+title: Namespaces
+description: How namespaces group objects inside one cluster, how quotas cap what a namespace uses, and what a namespace does not isolate.
+sidebar:
+  order: 10
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="kubernetes-namespace">namespace</Term> is a named group of objects inside one cluster. Each team or app gets its own, such as `shop`, so names do not clash and limits and permissions can be set per group. Every kubectl command runs in some namespace, which is why "not found" so often means "wrong namespace".
+
+<FrontendTerms to="npm scopes">
+  `@shop/api` and `@billing/api` can both exist on npm because the scope is part of the name. Namespaces work the same way. A Service called `api` can exist in `shop` and in `billing`, and each namespace sees its own.
+
+  **Where it stops being true.** An npm scope is only part of a name. A namespace is also where quotas and access rules attach. But it is not a wall. Pods in different namespaces share the same nodes, and by default they can call each other.
+</FrontendTerms>
+
+## How it works
+
+kubectl uses the namespace from your current context unless you pass `-n`. Run `kubectl config set-context --current --namespace=shop` once and you can stop typing `-n shop`, as the [kubectl](/kubernetes/kubectl/) lesson shows.
+
+Names must be unique inside a namespace, not across them. The namespace is part of every Service's DNS name, `shop-api.shop.svc.cluster.local`, which is how a pod in one namespace reaches a Service in another, as the [Cluster DNS](/kubernetes/cluster-dns/) lesson shows.
+
+<Flow
+  title="Two namespaces in one cluster"
+  caption="A namespace groups names. It does not stop shop-api from calling billing-api."
+  nodes={[
+    { id: 'web', label: 'shop-web', detail: 'namespace shop' },
+    { id: 'api', label: 'shop-api', detail: 'namespace shop', highlight: true },
+    { id: 'billing', label: 'billing-api', detail: 'namespace billing' },
+  ]}
+  edges={[
+    { from: 'web', to: 'api', label: 'http://shop-api' },
+    { from: 'api', to: 'billing', label: 'http://billing-api.billing' },
+  ]}
+  boundaries={[
+    { id: 'shop', label: 'Namespace shop', nodes: ['web', 'api'] },
+    { id: 'billing-ns', label: 'Namespace billing', nodes: ['billing'] },
+  ]}
+/>
+
+A new cluster starts with four namespaces.
+
+| Namespace | What it holds |
+|---|---|
+| `default` | Objects created with no namespace given. Fine for experiments, messy for real apps |
+| `kube-system` | Parts of Kubernetes itself, such as CoreDNS and kube-proxy |
+| `kube-public` | Data readable by everyone, including clients that have not logged in. Mostly unused |
+| `kube-node-lease` | Heartbeat objects, one per node, that tell the control plane each node is alive |
+
+Not every object lives in a namespace. Pods, Deployments, Services, Ingresses and Secrets do. Nodes, namespaces themselves, IngressClasses and GatewayClasses do not. Those are <Term id="cluster-scoped">cluster-scoped</Term>, so one object serves the whole cluster.
+
+The Kubernetes docs say you do not need a namespace for small differences, such as two versions of one app. Labels handle that. Common splits are one namespace per team, per app, or per environment such as `shop-staging` and `shop-prod`, though many teams give production a cluster of its own.
+
+### Quotas and limit ranges
+
+A <Term id="resource-quota">ResourceQuota</Term> caps what one namespace can claim in total, so one team cannot use up the cluster.
+
+```yaml title="shop-quota.yaml"
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: shop-quota
+  namespace: shop
+spec:
+  hard:
+    requests.cpu: "4"
+    requests.memory: 8Gi
+    limits.cpu: "8"
+    limits.memory: 16Gi
+    pods: "20"
+```
+
+A request is the CPU or memory a container asks to be set aside. A limit is the most it may use. The [Probes, requests and limits](/kubernetes/health-and-resources/) lesson covers both. When a new pod would push the namespace over a cap, the API server rejects it with 403 Forbidden. Two side effects catch people out.
+
+- Once a quota covers CPU or memory, every new pod in that namespace must set requests or limits for them, or it is rejected.
+- A Deployment that hits the quota is still created. Its pods are not, and the error appears in the ReplicaSet's events, not in your `kubectl apply` output.
+
+A <Term id="limit-range">LimitRange</Term> fixes the first one. It sets default requests and limits for containers that do not set their own.
+
+### What a namespace does not isolate
+
+| You might expect | What really happens | What gives you that |
+|---|---|---|
+| Pods in other namespaces cannot call mine | Any pod can call any Service by its full name | [Network policies](/kubernetes/network-policies/) |
+| My pods run on their own machines | Pods from every namespace share the same nodes | Node pools with taints and node selectors |
+| Only my team can see my Secrets | Anyone allowed to read Secrets in the namespace can | [RBAC](/kubernetes/rbac/), set per namespace |
+| A noisy neighbour cannot slow me down | A quota caps totals, but pods still share each node's CPU and disk | Requests, limits and separate node pools |
+
+Deleting a namespace deletes everything in it, every Deployment, Service and Secret, with no undo.
+
+## See it yourself
+
+List the namespaces and create one.
+
+```sh frame="terminal" title="List and create"
+kubectl create namespace shop
+kubectl get namespaces
+```
+
+```text
+namespace/shop created
+NAME              STATUS   AGE
+default           Active   30d
+kube-node-lease   Active   30d
+kube-public       Active   30d
+kube-system       Active   30d
+shop              Active   5s
+```
+
+See which kinds live outside any namespace. This output is trimmed.
+
+```sh frame="terminal" title="Cluster-scoped kinds"
+kubectl api-resources --namespaced=false
+```
+
+```text
+NAME               SHORTNAMES   APIVERSION                     NAMESPACED   KIND
+namespaces         ns           v1                             false        Namespace
+nodes              no           v1                             false        Node
+persistentvolumes  pv           v1                             false        PersistentVolume
+ingressclasses                  networking.k8s.io/v1           false        IngressClass
+clusterroles                    rbac.authorization.k8s.io/v1   false        ClusterRole
+```
+
+Check how much of the quota the namespace uses.
+
+```sh frame="terminal" title="Quota use"
+kubectl describe quota -n shop
+```
+
+```text
+Name:            shop-quota
+Namespace:       shop
+Resource         Used   Hard
+--------         ----   ----
+limits.cpu       3      8
+limits.memory    6Gi    16Gi
+pods             6      20
+requests.cpu     1500m  4
+requests.memory  3Gi    8Gi
+```
+
+`Used` is the sum over every pod in the namespace, and `Hard` is the cap. `1500m` means 1.5 CPU cores. A new pod that would push any `Used` value past its `Hard` value is rejected.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `Error from server (NotFound)` for an object you know exists | kubectl used a different namespace | Add `-n shop`, or `kubectl get <kind> -A` to search them all |
+| A Deployment shows `0/3` ready and has no pods at all | The quota rejected the pods. The ReplicaSet's events say `exceeded quota` | `kubectl describe rs -n shop -l app=shop-api`, then `kubectl describe quota -n shop` |
+| Pods are rejected with a message that they `must specify` CPU or memory | The namespace has a quota on CPU or memory, and the pod sets no requests or limits | Add requests and limits, or ask for a LimitRange with defaults |
+| A pod in another namespace reaches your Service and you did not expect it | Namespaces do not block traffic | Add a network policy |
+| A namespace is stuck in `Terminating` | Some object inside it has a finalizer, a cleanup hook that has not finished | `kubectl get all -n <namespace>` and look for what remains |
+
+## Words to know
+
+<Terms ids={['kubernetes-namespace', 'cluster-scoped', 'resource-quota', 'limit-range', 'resource-request', 'resource-limit']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'cross-namespace-traffic',
+      question: 'A pod in `billing` calls `http://shop-api.shop`. With no network policies, what happens?',
+      options: [
+        'The namespace blocks the call',
+        'The call reaches shop-api, because namespaces do not block traffic',
+        'DNS refuses the name',
+        'It works only from kube-system',
+      ],
+      answer: 1,
+      explanation: 'A namespace groups names. Blocking traffic takes a network policy.',
+    },
+    {
+      id: 'quota-deployment',
+      question: 'You apply a Deployment that would go over the namespace quota. What does `kubectl apply` print?',
+      options: [
+        'An error that the quota is exceeded',
+        'That the Deployment was created, while its pods are rejected later',
+        'Nothing, and the Deployment is deleted',
+        'A warning, and the pods run anyway',
+      ],
+      answer: 1,
+      explanation: 'The Deployment object itself fits the quota. The ReplicaSet then fails to create pods, and the error shows in its events.',
+    },
+    {
+      id: 'cluster-scoped-kind',
+      question: 'Which of these is cluster-scoped?',
+      options: ['A Service', 'A Deployment', 'A Node', 'A Secret'],
+      answer: 2,
+      explanation: 'Nodes serve the whole cluster, so they belong to no namespace.',
+    },
+    {
+      id: 'same-name-two-namespaces',
+      question: 'Can two Services both be called `api` in one cluster?',
+      options: [
+        'No, Service names are unique per cluster',
+        'Yes, if they are in different namespaces',
+        'Yes, if they use different ports',
+        'Only if one is a LoadBalancer',
+      ],
+      answer: 1,
+      explanation: 'Names are unique per namespace. Their DNS names differ too, such as `api.shop` and `api.billing`.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Namespaces, Kubernetes docs](https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/) covers when to use them, the starting namespaces and cluster-scoped kinds.
+- [Resource Quotas, Kubernetes docs](https://kubernetes.io/docs/concepts/policy/resource-quotas/) explains every quota type and how quotas reject requests.

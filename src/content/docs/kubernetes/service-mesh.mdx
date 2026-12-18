@@ -1,0 +1,159 @@
+---
+title: Service mesh
+description: How a mesh puts a proxy next to every pod to encrypt calls between services and measure them, and when that cost pays off.
+sidebar:
+  order: 20
+interchange: [security]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Inside a cluster, `shop-web` calls `shop-api` over plain HTTP by default. Nothing encrypts the call, nothing proves which pod made it, and nothing counts how many calls failed unless each app does it in its own code. A service mesh adds all three to every call between pods, without changing the apps. It also adds moving parts, so the question is when it is worth it.
+
+<FrontendTerms to="a service worker">
+  A service worker sits between your page and the network. Every `fetch()` passes through it, so it can add headers, retry, cache or log, and your page code never changes. A mesh proxy does the same for the traffic of a pod.
+
+  **Where it stops being true.** A service worker runs in one browser, for one side of the call. A mesh puts a proxy on both sides of every call, the two proxies prove their identities to each other with certificates, and the platform team runs them, not the app team.
+</FrontendTerms>
+
+## How it works
+
+A <Term id="service-mesh">service mesh</Term> has two halves. The data plane is the set of proxies that carry the traffic. The mesh's control plane is a set of pods that configure those proxies and hand each one a certificate. Istio and Linkerd are the best-known meshes.
+
+In the classic design, each pod gets a <Term id="sidecar-proxy">sidecar proxy</Term>, an extra container next to the app container. The mesh rewrites the pod's network rules so every connection in or out passes through that proxy. The app still calls `http://shop-api`. The sidecar in the `shop-web` pod picks up the call, opens a connection to the sidecar in a `shop-api` pod, and that sidecar hands the request to the app on `localhost`.
+
+<Flow
+  title="A call from shop-web to shop-api through the mesh"
+  caption="Each app talks plain HTTP to its own sidecar. The two sidecars talk to each other over mutual TLS."
+  nodes={[
+    { id: 'web', label: 'shop-web container' },
+    { id: 'webproxy', label: 'Sidecar proxy', detail: 'identity shop-web' },
+    { id: 'apiproxy', label: 'Sidecar proxy', detail: 'identity shop-api', highlight: true },
+    { id: 'api', label: 'shop-api container' },
+  ]}
+  edges={[
+    { from: 'web', to: 'webproxy', label: 'plain HTTP' },
+    { from: 'webproxy', to: 'apiproxy', label: 'mutual TLS' },
+    { from: 'apiproxy', to: 'api', label: 'plain HTTP' },
+  ]}
+  boundaries={[
+    { id: 'webpod', label: 'Pod shop-web', nodes: ['web', 'webproxy'] },
+    { id: 'apipod', label: 'Pod shop-api', nodes: ['apiproxy', 'api'] },
+  ]}
+/>
+
+Because every call passes through a proxy, the mesh can add three things.
+
+- **Mutual TLS between pods.** TLS is the encryption behind HTTPS. In mutual TLS, both proxies show a certificate and check the other's, so the call is encrypted and each side knows which service is on the other end. The certificate names a service identity, usually based on the pod's [ServiceAccount](/kubernetes/rbac/), and the control plane replaces certificates often. The [mutual TLS](/security/mtls/) lesson explains the handshake.
+- **Traffic metrics.** Each proxy counts requests, errors and latency for each pair of services, with no code in the app. That answers "which caller gets the 5xx errors" in one dashboard.
+- **Traffic rules.** Retries, timeouts, and splitting traffic between versions, such as 5% to a canary, written as config instead of code.
+
+Istio also offers <Term id="ambient-mode">ambient mode</Term>, which drops the sidecars. A proxy on each node handles encryption and basic metrics for all pods there, and an optional proxy per namespace adds the HTTP features. Kubernetes itself now has native sidecar containers, declared in `initContainers` with `restartPolicy: Always`, which start before the app and stop after it.
+
+### When it is worth it
+
+A mesh pays off when you have many services, several teams, and a hard requirement such as encrypting every call inside the cluster or proving which service made it. It also helps when you need the same metrics for services written in many languages.
+
+It costs you an extra hop on each side of every call, which adds latency, plus memory and CPU for each sidecar. The mesh becomes one more system to upgrade, and every network problem gains a new suspect. A handful of services run by one team rarely needs one. Encryption at the app level and plain [network policies](/kubernetes/network-policies/) cover a lot of the same ground.
+
+## See it yourself
+
+These commands use Istio in sidecar mode. Turn on injection for the `shop` namespace, then restart the pods, because the sidecar is only added when a pod is created.
+
+```sh frame="terminal" title="Add sidecars to a namespace"
+kubectl label namespace shop istio-injection=enabled --overwrite
+kubectl rollout restart deployment -n shop
+kubectl get pods -n shop
+```
+
+```text
+namespace/shop labeled
+deployment.apps/shop-api restarted
+deployment.apps/shop-web restarted
+NAME                        READY   STATUS    RESTARTS   AGE
+shop-api-6c8d9f7b4a-n2x8q   2/2     Running   0          40s
+shop-web-7b5f8c6d9e-k4p7r   2/2     Running   0          38s
+```
+
+`READY 2/2` means two containers, the app and its proxy. A pod at `1/1` in a meshed namespace was created before injection was on, or opted out.
+
+To see which containers a pod runs, use `kubectl describe pod <pod-name> -n shop` and read the container names. In Istio's sidecar mode you will find `istio-proxy`, the sidecar. Many installs also show `istio-init`, a short-lived container that sets up the network rules sending traffic through the proxy. Newer versions may list `istio-proxy` under init containers, because they use native sidecars. Other meshes use other names, so look for the container you did not write.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| Some pods show `1/1` in a meshed namespace | They started before injection was turned on | `kubectl rollout restart deployment/<name> -n <namespace>` |
+| Calls fail with a connection reset after the mesh enforces mutual TLS | The caller has no sidecar, so it sends plain text the server's proxy refuses | Whether the calling pod is in the mesh |
+| A Job never finishes and its pod stays `Running` | The old-style sidecar keeps running after the app container exits | Use native sidecars, or a mesh setting that stops the proxy when the app exits |
+| The app fails at startup when it calls another service | The app started before its proxy was ready | The mesh option that holds the app until the proxy is ready, or native sidecars |
+| Latency rose a few milliseconds per call after adding the mesh | Each call now passes through two extra proxies | Compare per-hop latency in the mesh metrics before tuning anything |
+
+## Words to know
+
+<Terms ids={['service-mesh', 'sidecar-proxy', 'ambient-mode']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'app-change',
+      question: 'After adding a mesh, how does `shop-web` call `shop-api`?',
+      options: [
+        'It must switch to `https://` and load a client certificate',
+        'It keeps calling `http://shop-api`. The sidecars add the encryption',
+        'It calls the mesh control plane, which forwards the call',
+        'It calls the other pod\'s sidecar by IP address',
+      ],
+      answer: 1,
+      explanation: 'The proxies pick up the connection. The app code does not change.',
+    },
+    {
+      id: 'restart-needed',
+      question: 'You label a namespace for sidecar injection. The running pods still show `1/1`. Why?',
+      options: [
+        'Injection only happens when a pod is created',
+        'The label needs a cluster restart',
+        'Sidecars are hidden from `kubectl get pods`',
+        'The mesh only injects into new namespaces',
+      ],
+      answer: 0,
+      explanation: 'The mesh adds the sidecar as the pod is created. Restart the Deployments to recreate the pods.',
+    },
+    {
+      id: 'worth-it',
+      question: 'Which team is most likely to get value from a mesh?',
+      options: [
+        'One team running three services written in one language',
+        'Many teams running sixty services, with a rule that every call inside the cluster must be encrypted',
+        'A team running a static site on a CDN',
+        'A team whose only service is a single monolith',
+      ],
+      answer: 1,
+      explanation: 'A mesh pays off with many services and a rule it can enforce everywhere at once. Small setups pay its costs without the benefit.',
+    },
+    {
+      id: 'unmeshed-caller',
+      question: 'The mesh enforces mutual TLS. A pod without a sidecar calls `shop-api` and the connection is reset. Why?',
+      options: [
+        'Its DNS lookup failed',
+        'It sends plain text, and the `shop-api` proxy requires a client certificate',
+        'Its ServiceAccount was deleted',
+        'Network policies block every pod without a sidecar',
+      ],
+      answer: 1,
+      explanation: 'With strict mutual TLS, the receiving proxy only accepts callers that present a mesh certificate.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [What is Istio?](https://istio.io/latest/docs/overview/what-is-istio/) explains the sidecar and ambient modes and what each one adds.
+- [Automatic mTLS in Linkerd](https://linkerd.io/2-edge/features/automatic-mtls/) shows how one mesh turns on mutual TLS for every meshed pod.
+- [Sidecar containers](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/) describes native sidecars in Kubernetes.
+- [Installing the sidecar](https://istio.io/latest/docs/setup/additional-setup/sidecar-injection/) covers injection and why pods must be recreated.

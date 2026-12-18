@@ -1,0 +1,185 @@
+---
+title: Subnets and route tables
+description: How a VPC is split into public and private subnets, and how a route table decides where each packet goes next.
+sidebar:
+  order: 4
+interchange: [network]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A subnet is a slice of a <Term id="vpc">VPC</Term>'s address range, where a VPC is your private network in the cloud, and a route table is the list that tells each packet in the subnet where to go next. One route is all that separates a subnet reachable from the internet from one that is not. You run into this when a server with a public address still cannot be reached, or when a pod can reach the database but not the internet.
+
+<FrontendTerms to="routes in a frontend router">
+  A frontend router matches the URL path against a list of routes. The most specific route wins, so `/orders/42` beats `/orders/*`, and a catch-all `*` route takes everything else. A route table does the same with addresses: the most specific range that contains the destination wins, and `0.0.0.0/0` is the catch-all.
+
+  **Where it stops being true.** Your router picks a component and renders it. A route table only picks the next hop, the next device to hand the packet to. That device then makes its own choice, and the packet may cross several hops before it arrives.
+</FrontendTerms>
+
+## How it works
+
+A subnet takes part of the VPC's range, such as `10.0.1.0/24` out of `10.0.0.0/16`. On AWS each subnet lives in one availability zone, so a service spread over three zones needs at least three subnets. The [CIDR lesson](/network/cidr-and-subnets/) shows how to split a range. AWS keeps five addresses in every subnet for its own use: the first four and the last one.
+
+### Route tables
+
+Every subnet is attached to exactly one route table. A route has a destination range and a target. AWS creates a main route table with each VPC, and a subnet you do not attach to another table uses the main one.
+
+Every route table starts with a `local` route for the VPC's own range, so machines in any subnet can reach machines in any other subnet of the same VPC. For each packet, the VPC picks the route whose destination range is the most specific match, which is called longest prefix match. `10.0.2.0/24` beats `10.0.0.0/16`, and `10.0.0.0/16` beats `0.0.0.0/0`.
+
+### Public and private subnets
+
+An <Term id="internet-gateway">internet gateway</Term> connects a VPC to the internet. A subnet whose route table sends `0.0.0.0/0` to the internet gateway is a <Term id="public-subnet">public subnet</Term>. A subnet with no such route is a <Term id="private-subnet">private subnet</Term>. Nothing else makes a subnet public or private. It is one line in a table.
+
+A public subnet is not enough on its own. A machine there also needs a public IPv4 address, and its [firewall rules](/cloud/security-groups-and-nacls/) must let the traffic in.
+
+<Flow
+  title="Public and private subnets in one VPC"
+  caption="The load balancer sits in the public subnet. The API servers sit in the private subnet and leave through the NAT gateway."
+  nodes={[
+    { id: 'users', label: 'Your users' },
+    { id: 'igw', label: 'Internet gateway', detail: 'igw-0abc1234' },
+    { id: 'lb', label: 'Load balancer', detail: '10.0.1.40' },
+    { id: 'api', label: 'shop-api', detail: '10.0.11.20', highlight: true },
+  ]}
+  edges={[
+    { from: 'users', to: 'igw' },
+    { from: 'igw', to: 'lb' },
+    { from: 'lb', to: 'api', label: 'local route' },
+  ]}
+  boundaries={[
+    { id: 'vpc', label: 'VPC, 10.0.0.0/16', nodes: ['igw', 'lb', 'api'] },
+    { id: 'public', label: 'Public, 10.0.1.0/24', nodes: ['lb'] },
+    { id: 'private', label: 'Private, 10.0.11.0/24', nodes: ['api'] },
+  ]}
+/>
+
+The two subnets have two route tables. They differ in one line.
+
+| Route table | Destination | Target | Meaning |
+|---|---|---|---|
+| Public | `10.0.0.0/16` | `local` | Stay inside the VPC |
+| Public | `0.0.0.0/0` | `igw-0abc1234` | Everything else goes to the internet gateway |
+| Private | `10.0.0.0/16` | `local` | Stay inside the VPC |
+| Private | `0.0.0.0/0` | `nat-0abc1234def567890` | Everything else goes to the [NAT gateway](/cloud/nat-gateways-and-egress-ips/) |
+
+The NAT gateway itself sits in the public subnet, so its own traffic follows the public table to the internet gateway.
+
+The providers draw the line in slightly different places.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Subnet | Subnet, in one zone | Subnet, in one region | Subnet, in one region |
+| Where routes live | Route table attached to a subnet | Routes on the whole VPC network | System routes, plus route tables you attach to subnets |
+| Next hop to the internet | Internet gateway | Default internet gateway | Next hop type `Internet` |
+
+## See it yourself
+
+List the subnets in a VPC with their zone, range and free addresses.
+
+```sh frame="terminal" title="List subnets"
+aws ec2 describe-subnets \
+  --filters Name=vpc-id,Values=vpc-0abc1234 \
+  --query 'Subnets[].{Id:SubnetId,Zone:AvailabilityZone,Cidr:CidrBlock,Free:AvailableIpAddressCount,PublicIp:MapPublicIpOnLaunch}'
+```
+
+```json
+[
+    {
+        "Id": "subnet-0pub1111aaaa2222b",
+        "Zone": "us-east-2a",
+        "Cidr": "10.0.1.0/24",
+        "Free": 245,
+        "PublicIp": true
+    },
+    {
+        "Id": "subnet-0priv5555eeee6666f",
+        "Zone": "us-east-2a",
+        "Cidr": "10.0.11.0/24",
+        "Free": 198,
+        "PublicIp": false
+    }
+]
+```
+
+`Free` is how many addresses are left. `PublicIp` says whether new machines get a public address by default. Now read the routes of the private subnet.
+
+```sh frame="terminal" title="Show the routes for one subnet"
+aws ec2 describe-route-tables \
+  --filters Name=association.subnet-id,Values=subnet-0priv5555eeee6666f \
+  --query 'RouteTables[].Routes[]'
+```
+
+```json
+[
+    {
+        "DestinationCidrBlock": "10.0.0.0/16",
+        "GatewayId": "local",
+        "Origin": "CreateRouteTable",
+        "State": "active"
+    },
+    {
+        "DestinationCidrBlock": "0.0.0.0/0",
+        "NatGatewayId": "nat-0abc1234def567890",
+        "Origin": "CreateRoute",
+        "State": "active"
+    }
+]
+```
+
+The `0.0.0.0/0` route targets a NAT gateway, so this subnet is private. An empty list means the subnet has no table of its own and uses the main route table. Find that one with the filter `Name=association.main,Values=true`.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A server has a public address but nobody can reach it | Its subnet has no `0.0.0.0/0` route to an internet gateway | The routes of the server's subnet |
+| A private server cannot reach the internet | The private route table has no `0.0.0.0/0` route to a NAT gateway | The routes of the server's subnet, and that the NAT gateway is `available` |
+| A route shows `"State": "blackhole"` | Its target was deleted, such as a NAT gateway or a peering connection | Recreate the target or point the route at a live one |
+| New servers or pods fail to start in one subnet | The subnet has no free addresses left | `AvailableIpAddressCount` for that subnet |
+
+## Words to know
+
+<Terms ids={['public-subnet', 'private-subnet', 'internet-gateway', 'cidr']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'longest-prefix',
+      question: 'A route table has `10.0.0.0/16` to `local`, `10.0.5.0/24` to a peering connection, and `0.0.0.0/0` to a NAT gateway. Where does a packet for `10.0.5.9` go?',
+      options: ['local', 'The peering connection', 'The NAT gateway', 'It is dropped'],
+      answer: 1,
+      explanation: 'Both `/16` and `/24` contain the address. The `/24` is more specific, so it wins.',
+    },
+    {
+      id: 'what-makes-public',
+      question: 'What makes a subnet public?',
+      options: [
+        'Its name contains the word public',
+        'Its route table sends `0.0.0.0/0` to an internet gateway',
+        'It uses addresses outside the private ranges',
+        'It has more than 256 addresses',
+      ],
+      answer: 1,
+      explanation: 'Public and private are not settings on the subnet. They follow from the route table attached to it.',
+    },
+    {
+      id: 'public-ip-not-enough',
+      question: 'A server in a public subnet has no public address. Can someone on the internet open a connection to it?',
+      options: ['Yes, the subnet is public', 'No, it also needs a public address', 'Only on port 443', 'Only from the same region'],
+      answer: 1,
+      explanation: 'The route to the internet gateway is one half. The internet can only send packets to a public address, so the server needs one too.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Route tables, Amazon VPC User Guide](https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html) covers main and custom route tables and their routes.
+- [Internet gateways, Amazon VPC User Guide](https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html) explains public subnets and why a public address is also needed.
+- [Subnet CIDR blocks, Amazon VPC User Guide](https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html) lists subnet sizes and the five reserved addresses.
+- [Virtual network traffic routing, Microsoft Learn](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-udr-overview) describes system routes and route tables in Azure.

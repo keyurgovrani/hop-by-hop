@@ -1,0 +1,194 @@
+---
+title: Encryption
+description: Symmetric and asymmetric keys, hashing, data in transit and at rest, and why the hard part is keeping the keys.
+sidebar:
+  order: 7
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+Encryption turns readable data into scrambled data that only someone with the right key can turn back. It protects the HTTPS requests your app sends, the database disks behind it and the backups of both. You rarely write encryption code yourself. You do choose where it applies, and you decide who holds the keys.
+
+<FrontendTerms to="btoa()">
+  `btoa('hello')` gives `aGVsbG8=`. It looks scrambled, but it is <Term id="base64">Base64</Term>, an encoding. Anyone can run `atob()` and get `hello` back, because there is no key.
+
+  **Where it stops being true.** Encryption also scrambles data, but undoing it needs a key. Without the key the output is useless. Base64 in a token or a cookie hides nothing.
+</FrontendTerms>
+
+## How it works
+
+### Symmetric keys
+
+<Term id="symmetric-encryption">Symmetric encryption</Term> uses one secret key to lock and unlock. AES, the Advanced Encryption Standard, is the one you will meet everywhere, usually as AES-256-GCM. It is fast, so it encrypts the bulk of all data, from disk blocks to the body of every HTTPS response. Its weakness is the key itself. Both sides need the same key, and you cannot send it in the clear.
+
+### Asymmetric keys
+
+<Term id="asymmetric-encryption">Asymmetric encryption</Term> uses a key pair. Anyone may have the public key. Only the owner has the private key. Data locked with the public key opens only with the private key. In the other direction, the private key signs data, and anyone with the public key can check the signature. RSA and elliptic-curve keys, such as Ed25519, work this way.
+
+It is much slower than symmetric encryption, so systems use both. A TLS handshake uses asymmetric keys to prove the server's identity and to agree on a fresh symmetric key. The rest of the connection then uses that symmetric key.
+
+### Hashing is not encryption
+
+A <Term id="hash-function">hash function</Term> turns any input into a fixed-size fingerprint, such as the 256 bits of SHA-256. There is no key and no way back. The same input always gives the same hash, and a one-letter change gives a completely different one. Hashes check that a file was not changed, such as the `integrity` field in `package-lock.json`.
+
+Passwords need a slow hash made for the job, such as Argon2 or bcrypt, with a random salt per user. A fast hash like SHA-256 lets an attacker who steals the table try billions of guesses a second.
+
+### In transit and at rest
+
+<Term id="encryption-in-transit">Encryption in transit</Term> protects data while it moves between machines. TLS does this for HTTPS, for database connections and for calls between services.
+
+<Term id="encryption-at-rest">Encryption at rest</Term> protects data where it is stored: disks, databases, buckets and backups. It guards against a stolen disk or a leaked snapshot. It does not guard against a bug in your app, because the app reads the data already decrypted. Use both.
+
+### Keeping the keys
+
+Encryption is only as safe as its keys. A key in the same repository as the data protects nothing. A <Term id="kms">KMS</Term>, or key management service, holds master keys inside hardware you cannot read, and only uses them when an allowed caller asks.
+
+Large data uses <Term id="envelope-encryption">envelope encryption</Term>. You encrypt the data with a fresh data key, then ask the KMS to encrypt that data key with the master key. You store the encrypted data key next to the data. Step through it.
+
+<Sequence
+  client:visible
+  title="Envelope encryption with a KMS"
+  caption="The master key never leaves the KMS. Only the small data key travels, and it is stored encrypted."
+  actors={[
+    { id: 'app', label: 'shop-api' },
+    { id: 'kms', label: 'KMS' },
+    { id: 'store', label: 'Bucket' },
+  ]}
+  messages={[
+    { from: 'app', to: 'kms', label: 'GenerateDataKey', note: 'shop-api asks the KMS for a new 256-bit data key. The KMS checks that shop-api is allowed to use the master key.' },
+    { from: 'kms', to: 'app', label: 'Plain data key + encrypted data key', note: 'The KMS returns the key twice: once in plain form, and once encrypted under the master key.' },
+    { from: 'app', to: 'store', label: 'Encrypted file + encrypted data key', note: 'shop-api encrypts the file with the plain key using AES, stores both, then wipes the plain key from memory.' },
+    { from: 'app', to: 'kms', label: 'Decrypt the data key', note: 'Later, to read the file, shop-api sends the encrypted data key back. The KMS checks permission again and returns the plain key.' },
+  ]}
+/>
+
+Because every use goes through the KMS, you get one place to grant access, log each use and rotate the master key.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Key management service | AWS KMS | Cloud KMS | Azure Key Vault |
+| Encryption at rest for storage | On by default for S3 | On by default for Cloud Storage | On by default for Storage accounts |
+
+## See it yourself
+
+Hash two strings that differ by one letter.
+
+```sh frame="terminal" title="One letter, a different hash"
+printf 'hello' | sha256sum
+printf 'hellp' | sha256sum
+```
+
+```text
+2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824  -
+fdd7585e08c4e2afd71dcabdb4636c89d557a3f42db9e2040c8bbd1708aa4ce7  -
+```
+
+The two hashes share nothing you can see. On macOS, use `shasum -a 256` instead of `sha256sum`.
+
+Check the encryption on a live HTTPS connection.
+
+```sh frame="terminal" title="Protocol and cipher in transit"
+openssl s_client -connect shop.example.com:443 -servername shop.example.com </dev/null 2>/dev/null \
+  | grep -E 'Protocol|Cipher'
+```
+
+```text
+New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+Protocol: TLSv1.3
+```
+
+TLS 1.3 agreed on AES-256 in GCM mode, a symmetric cipher, for this connection.
+
+Ask AWS KMS for a data key.
+
+```sh frame="terminal" title="Generate a data key"
+aws kms generate-data-key --key-id alias/shop-data --key-spec AES_256
+```
+
+```json
+{
+    "CiphertextBlob": "AQIDAHhB...",
+    "Plaintext": "VdzKNHGzUAzJeRBVY+uUmofUGGiDzyB3+i9fVkh3piw=",
+    "KeyId": "arn:aws:kms:us-east-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+}
+```
+
+`Plaintext` is the key you use once and then erase. `CiphertextBlob` is the copy you store. Both are Base64.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `AccessDeniedException` when the app calls the KMS | The app's role may not use that key | The key policy and the role's permissions for that key |
+| A secret in a token or config "looks encrypted" | It is only Base64 encoded | Decode it with `base64 -d`. If it is readable, it was never encrypted |
+| Old backups cannot be read after a key change | The key that encrypted them was deleted, not rotated | Whether the old key is disabled or scheduled for deletion |
+| A database rejects plain connections | It requires TLS in transit | The client's TLS or `sslmode` setting |
+
+## Words to know
+
+<Terms ids={['symmetric-encryption', 'asymmetric-encryption', 'hash-function', 'encryption-in-transit', 'encryption-at-rest', 'kms', 'envelope-encryption', 'base64']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'base64-not',
+      question: 'A JWT payload is unreadable at a glance. Is the data inside protected from a reader?',
+      options: [
+        'Yes, it is encrypted',
+        'No, it is Base64, which anyone can decode',
+        'Yes, if it uses HTTPS',
+        'Only in Chrome',
+      ],
+      answer: 1,
+      explanation: 'A standard JWT is signed, not encrypted. Its payload is Base64 that anyone can decode.',
+    },
+    {
+      id: 'tls-both',
+      question: 'Why does TLS use both asymmetric and symmetric keys?',
+      options: [
+        'Asymmetric keys prove identity and agree on a key, and the faster symmetric key encrypts the data',
+        'Symmetric keys are only for IPv6',
+        'It encrypts each byte twice',
+        'Asymmetric keys are faster',
+      ],
+      answer: 0,
+      explanation: 'Asymmetric operations are slow but need no shared secret. They set up a symmetric key that does the bulk work.',
+    },
+    {
+      id: 'at-rest-limit',
+      question: 'The database disk is encrypted at rest. An injection bug in the app dumps the users table. Did encryption at rest help?',
+      options: [
+        'Yes, the dump is encrypted',
+        'No, the app reads the data already decrypted',
+        'Yes, if the key is long',
+        'Only for backups',
+      ],
+      answer: 1,
+      explanation: 'Encryption at rest protects the stored disk. A query through the app gets the decrypted data.',
+    },
+    {
+      id: 'password-hash',
+      question: 'Which is the right way to store user passwords?',
+      options: [
+        'AES with a key in the config file',
+        'SHA-256 of the password',
+        'A slow password hash such as Argon2 with a per-user salt',
+        'Base64 of the password',
+      ],
+      answer: 2,
+      explanation: 'Passwords need a one-way hash that is slow to guess. Encryption can be undone, and SHA-256 is too fast.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [AWS KMS cryptography essentials](https://docs.aws.amazon.com/kms/latest/developerguide/kms-cryptography.html) explains symmetric and asymmetric keys and envelope encryption.
+- [Password Storage Cheat Sheet, OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) compares Argon2, bcrypt and other password hashes.
+- [Key Management Cheat Sheet, OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Key_Management_Cheat_Sheet.html) covers storing, rotating and retiring keys.
+- [SubtleCrypto, MDN](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto) lists the hashing and encryption functions built into the browser.

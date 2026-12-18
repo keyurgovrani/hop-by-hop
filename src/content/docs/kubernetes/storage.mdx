@@ -1,0 +1,177 @@
+---
+title: Persistent storage
+description: How a pod keeps data after it restarts, through PersistentVolumes, claims and storage classes.
+sidebar:
+  order: 15
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Anything a container writes to its own filesystem is gone when the pod is replaced, and pods are replaced all the time. A database like `shop-db` needs a disk that outlives any one pod. Kubernetes gives it one through three objects: a claim the app makes, a volume that fills the claim, and a storage class that says what kind of disk to create.
+
+<FrontendTerms to="React state versus localStorage">
+  A value in React state is lost when the page reloads. A value in `localStorage` is still there next time. A container's own filesystem is like React state. A PersistentVolume is like `localStorage`, data kept outside the thing that restarts.
+
+  **Where it stops being true.** `localStorage` sits in the same browser as the page. A PersistentVolume is a separate disk, often a cloud disk across the network, and many kinds can attach to only one node at a time. The pod has to run where the disk can reach it.
+</FrontendTerms>
+
+## How it works
+
+There are three objects, and each answers a different question.
+
+- A <Term id="persistent-volume-claim">PersistentVolumeClaim</Term>, or PVC, is a request from the app. It says "I need 20 GiB that one node can write to". It lives in the app's [namespace](/kubernetes/namespaces/).
+- A <Term id="persistent-volume">PersistentVolume</Term>, or PV, is a real piece of storage, such as one cloud disk, described as a cluster object. It belongs to the whole cluster, not to one namespace.
+- A <Term id="storage-class">StorageClass</Term> is a recipe for making PVs on demand. It names the driver that creates the disk and settings such as the disk type.
+
+When a PVC appears, Kubernetes looks for a PV that fits it. With a StorageClass, the driver creates a new disk to fit, which is called dynamic provisioning. The PVC and the PV are then **bound** to each other, one to one. A pod lists the PVC as a volume and mounts it at a path.
+
+<Flow
+  title="How shop-db-0 gets its disk"
+  caption="The pod names a claim. The claim is bound to a volume, which the StorageClass created as a cloud disk."
+  nodes={[
+    { id: 'pod', label: 'Pod shop-db-0', detail: 'mounts /var/lib/postgresql/data', highlight: true },
+    { id: 'pvc', label: 'PVC data-shop-db-0', detail: '20Gi, ReadWriteOnce' },
+    { id: 'pv', label: 'PV pvc-5b1e…', detail: 'created on demand' },
+    { id: 'disk', label: 'Cloud disk', detail: 'one zone' },
+  ]}
+  edges={[
+    { from: 'pod', to: 'pvc', label: 'uses' },
+    { from: 'pvc', to: 'pv', label: 'bound' },
+    { from: 'pv', to: 'disk', label: 'backed by' },
+  ]}
+  boundaries={[{ id: 'ns', label: 'Namespace shop', nodes: ['pod', 'pvc'] }]}
+/>
+
+A [StatefulSet](/kubernetes/workload-types/) writes claims for you. Its `volumeClaimTemplates` field makes one PVC per pod, named after the pod, so `shop-db-0` always gets `data-shop-db-0` back.
+
+```yaml title="shop-db-statefulset.yaml, excerpt"
+volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      storageClassName: standard
+      resources:
+        requests:
+          storage: 20Gi
+```
+
+The access mode says who may mount the volume at once.
+
+| Access mode | Short form | Who can mount it |
+|---|---|---|
+| `ReadWriteOnce` | RWO | One node, read and write. Pods on that node can share it |
+| `ReadWriteOncePod` | RWOP | One pod in the whole cluster, read and write |
+| `ReadOnlyMany` | ROX | Many nodes, read only |
+| `ReadWriteMany` | RWX | Many nodes, read and write. Needs a shared file system, not a plain disk |
+
+Two StorageClass settings matter most. The reclaim policy decides what happens to the disk when you delete the PVC. `Delete` is the default for created volumes, so deleting the claim deletes the data. `Retain` keeps the disk for an admin to recover. The binding mode `WaitForFirstConsumer` waits to create the disk until a pod needs it, so the disk lands in the same zone as the node the pod was scheduled to.
+
+Each cloud has its own disk driver and its own shared file service.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Block disk for RWO | Elastic Block Store, driver `ebs.csi.aws.com` | Persistent Disk, driver `pd.csi.storage.gke.io` | Azure Disk, driver `disk.csi.azure.com` |
+| Shared file system for RWX | Elastic File System | Filestore | Azure Files |
+
+## See it yourself
+
+See which storage classes the cluster offers and which one is the default.
+
+```sh frame="terminal" title="List storage classes"
+kubectl get storageclass
+```
+
+```text
+NAME                 PROVISIONER       RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
+standard (default)   ebs.csi.aws.com   Delete          WaitForFirstConsumer   true                   90d
+```
+
+A PVC with no `storageClassName` gets the class marked `(default)`. `Delete` tells you the data goes when the claim goes.
+
+Next, see the claims and whether they are bound.
+
+```sh frame="terminal" title="List claims"
+kubectl get pvc -n shop
+```
+
+```text
+NAME             STATUS    VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   AGE
+data-shop-db-0   Bound     pvc-5b1e2c4a-7f3d-4b8e-9a61-2d0c8e4f7a13   20Gi       RWO            standard       12d
+data-shop-db-1   Bound     pvc-9c3a7d21-0e5f-4c2b-8d74-6b1f3a9e2c58   20Gi       RWO            standard       12d
+```
+
+`Bound` with a volume name means a disk exists and is attached to this claim. A `Pending` claim has no disk yet. Recent kubectl versions also print a `VOLUMEATTRIBUTESCLASS` column.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| PVC stays `Pending`, and its events say no storage class is set | No default StorageClass exists and the claim names none | `kubectl get storageclass`, then set `storageClassName` |
+| PVC stays `Pending`, and its events say it is waiting for the first consumer | Normal with `WaitForFirstConsumer`. The disk is made when a pod uses the claim | Create the pod. If the pod is Pending too, read its events |
+| Pod stays `Pending`, and its events mention a volume node affinity conflict | The disk lives in one zone and no node in that zone has room | Add capacity in that zone |
+| Pod is stuck in `ContainerCreating`, and its events mention a Multi-Attach error | An RWO disk is still attached to a node where an old pod ran | Make sure the old pod is gone, then wait for the detach |
+| Data disappeared after a cleanup | Someone deleted the PVC, and the reclaim policy was `Delete` | Restore from a backup. Use `Retain` for data you cannot lose |
+
+## Words to know
+
+<Terms ids={['persistent-volume', 'persistent-volume-claim', 'storage-class', 'access-mode']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'restart-data',
+      question: '`shop-db-0` writes data to `/tmp` inside its container with no volume. The pod is rescheduled to another node. What happens to the data?',
+      options: [
+        'It moves with the pod',
+        'It is lost, because the container filesystem goes with the old pod',
+        'It is copied to the new node by the kubelet',
+        'It moves into a PersistentVolume',
+      ],
+      answer: 1,
+      explanation: 'Only a mounted volume outlives the pod. The container filesystem is created fresh for each container.',
+    },
+    {
+      id: 'rwx-need',
+      question: 'Five `shop-web` pods on different nodes must all write uploaded images to one shared folder. Which access mode do they need?',
+      options: ['ReadWriteOnce', 'ReadWriteOncePod', 'ReadOnlyMany', 'ReadWriteMany'],
+      answer: 3,
+      explanation: 'Writing from many nodes at once needs ReadWriteMany, which a shared file system such as EFS, Filestore or Azure Files provides.',
+    },
+    {
+      id: 'reclaim-delete',
+      question: 'You delete a PVC to clean up a namespace. Its StorageClass has `reclaimPolicy: Delete`. What happens to the cloud disk?',
+      options: [
+        'It is kept for 30 days',
+        'It is deleted with the claim',
+        'It is moved to another namespace',
+        'Nothing, PVs are never deleted',
+      ],
+      answer: 1,
+      explanation: 'With Delete, removing the claim removes the volume and its disk.',
+    },
+    {
+      id: 'zone-binding',
+      question: 'Why does `WaitForFirstConsumer` help in a cluster that spans three zones?',
+      options: [
+        'It makes disks faster',
+        'It creates the disk in the zone where the pod is placed, so the pod can attach it',
+        'It copies the disk to all three zones',
+        'It lets many pods write at once',
+      ],
+      answer: 1,
+      explanation: 'A cloud disk usually attaches only to machines in its own zone. Waiting for the pod lets the disk follow the pod.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Persistent Volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/) covers binding, access modes and reclaim policies.
+- [Storage Classes](https://kubernetes.io/docs/concepts/storage/storage-classes/) explains provisioners, defaults and binding modes.
+- [Dynamic Volume Provisioning](https://kubernetes.io/docs/concepts/storage/dynamic-provisioning/) shows how claims create disks on demand.

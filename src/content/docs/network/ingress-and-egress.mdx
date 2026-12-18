@@ -1,0 +1,201 @@
+---
+title: Ingress and egress
+description: The two directions of traffic, and why every firewall, cluster and cloud asks you which one you mean.
+sidebar:
+  order: 9
+interchange: [kubernetes, security]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="ingress-traffic">Ingress</Term> is traffic coming into a place. <Term id="egress-traffic">Egress</Term> is traffic going out of it. You meet the two words in firewall screens, in Kubernetes and on your cloud bill, usually right after a call that worked on your laptop times out from a server.
+
+<FrontendTerms to="Content Security Policy">
+  The `connect-src` directive of a Content Security Policy lists the hosts your page may send `fetch()` calls to. That is an egress rule for the page. The browser refuses any call that leaves for a host not on the list.
+
+  **Where it stops being true.** CSP runs inside one browser tab and matches URLs. A network egress rule runs on a machine or a network, covers every program there, and matches only addresses, ports and protocols. It never sees a URL.
+</FrontendTerms>
+
+## How it works
+
+A direction only makes sense against a boundary. A boundary is the edge of something: a laptop, a home network, a cloud network, a cluster, a single pod. Traffic that crosses the edge toward the inside is ingress. Traffic that crosses it toward the outside is egress.
+
+So the same request is egress and ingress at once, depending on whose edge you stand at. Follow one call from a browser to a shop's API, and from that API to a payment partner.
+
+<Flow
+  title="One request crossing three boundaries"
+  caption="Each dashed border is a boundary. The call is egress where it leaves a border and ingress where it enters the next one."
+  nodes={[
+    { id: 'browser', label: 'Your browser', detail: '192.168.1.20' },
+    { id: 'lb', label: 'Load balancer', detail: '203.0.113.50' },
+    { id: 'api', label: 'shop-api', detail: '10.0.2.15', highlight: true },
+    { id: 'partner', label: 'payments-partner', detail: '198.51.100.30' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'lb', label: 'egress from home, ingress to the cloud' },
+    { from: 'lb', to: 'api', label: 'stays inside' },
+    { from: 'api', to: 'partner', label: 'egress from the cloud' },
+  ]}
+  boundaries={[
+    { id: 'home', label: 'Home network', nodes: ['browser'] },
+    { id: 'vpc', label: 'Cloud network, 10.0.0.0/16', nodes: ['lb', 'api'] },
+  ]}
+/>
+
+The direction belongs to the connection, and the side that opens the connection decides it. When `shop-api` calls the partner, that is egress for `shop-api`, even though most of the bytes, the partner's answer, flow back in. You write an <Term id="outbound-rule">outbound rule</Term> for a call your machine starts. You write an <Term id="inbound-rule">inbound rule</Term> for a call someone else starts toward you.
+
+Most firewalls are stateful, which means they remember each open connection and let its replies through without a rule of their own. That is why you add one outbound rule for the partner call and no inbound rule for the answer. The [firewalls lesson](/security/firewalls/) covers stateful and stateless rules in full.
+
+Two more words describe direction inside a data centre. <Term id="north-south-traffic">North-south traffic</Term> crosses the edge between your network and the outside world. <Term id="east-west-traffic">East-west traffic</Term> stays inside, such as `shop-web` calling `shop-api`. Many teams lock down north-south first and leave east-west open, which is why one broken service can reach every other one.
+
+### The defaults differ by product
+
+Each product picks a different starting point. Know the default before you add a rule, because the default decides what happens to traffic no rule matches.
+
+| Product | What it calls a direction | Default inbound | Default outbound |
+|---|---|---|---|
+| AWS security group | Inbound and outbound rules | Nothing allowed | Everything allowed |
+| Google Cloud VPC firewall rule | Ingress and egress direction | Denied by an implied rule | Allowed by an implied rule |
+| Azure network security group | Inbound and outbound security rules | Allowed only from the same virtual network and the Azure load balancer | Allowed to the same virtual network and the internet |
+| Kubernetes NetworkPolicy | `Ingress` and `Egress` in `policyTypes` | Everything allowed until a policy selects the pod | Everything allowed until a policy selects the pod |
+
+### One word, several meanings
+
+"Ingress" also names things. In Kubernetes, an Ingress is an object that routes inbound HTTP requests to Services, covered in the [Ingress lesson](/kubernetes/ingress/). An "egress gateway" is a fixed exit point for outbound traffic. On a cloud bill, "data transfer out" or egress is the data that leaves the cloud, and providers usually charge for it while incoming data is free. When someone says "ingress", ask whether they mean the direction or the thing.
+
+The address the outside world sees on your egress traffic is rarely your server's own. A router or a NAT gateway swaps your <Term id="private-address">private address</Term> for a public one on the way out, which is <Term id="nat">NAT</Term>. That public address is what a partner puts on an <Term id="allowlist">allowlist</Term>.
+
+## See it yourself
+
+On a Linux server, `ss` lists TCP connections. Each line shows which side is local and which side is the peer.
+
+```sh frame="terminal" title="List TCP connections"
+ss -tan
+```
+
+```text
+State   Recv-Q  Send-Q   Local Address:Port      Peer Address:Port   Process
+LISTEN  0       511            0.0.0.0:443            0.0.0.0:*
+ESTAB   0       0            10.0.2.15:443      198.51.100.7:52114
+ESTAB   0       0            10.0.2.15:48312   198.51.100.30:443
+```
+
+Look at where the well-known port sits. In the second line, `443` is the local port, so someone connected to this server. That is ingress. In the third line, `443` is the peer port and the local port is a high random number, so this server opened the call. That is egress.
+
+Next, find the public address your egress traffic leaves from. Run it on your laptop, then inside a pod, and compare.
+
+```sh frame="terminal" title="Your egress address, from a laptop and from a pod"
+curl -s https://checkip.amazonaws.com
+kubectl exec deploy/shop-api -- curl -s https://checkip.amazonaws.com
+```
+
+```text
+203.0.113.7
+198.51.100.200
+```
+
+The two answers differ because each call leaves through a different exit. The second one is the address a partner must allow. The pod's image needs `curl` for the second command to work.
+
+Last, read a security group's rules in both directions.
+
+```sh frame="terminal" title="Inbound and outbound rules of a security group"
+aws ec2 describe-security-groups --group-ids <group-id> \
+  --query 'SecurityGroups[0].{inbound: IpPermissions[].{port: FromPort, from: IpRanges[].CidrIp}, outbound: IpPermissionsEgress[].{protocol: IpProtocol, to: IpRanges[].CidrIp}}'
+```
+
+```json
+{
+    "inbound": [
+        {
+            "port": 443,
+            "from": ["0.0.0.0/0"]
+        }
+    ],
+    "outbound": [
+        {
+            "protocol": "-1",
+            "to": ["0.0.0.0/0"]
+        }
+    ]
+}
+```
+
+Anyone may open a connection to port 443. Outbound, protocol `-1` means every protocol, so the server may call anywhere. That is the AWS default.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A partner says their webhook calls to you time out | No inbound rule allows their addresses on your port | The inbound rules of the firewall or security group in front of your server |
+| Your server's call to a partner API times out, but the same `curl` works from your laptop | An outbound rule blocks the call, or the partner's allowlist lacks your egress address | Run `curl -v` from the server, then compare its egress address with what the partner allows |
+| Every outbound call from a pod fails right after someone added a NetworkPolicy | The policy lists `Egress` in `policyTypes` and does not allow DNS on port 53 | `kubectl get networkpolicy -n <namespace> -o yaml` and look for an egress rule to the cluster DNS |
+| Inbound port 443 is open, yet clients still hang | A stateless rule list, such as a cloud network ACL, also needs an outbound rule for the replies | The network ACL on the subnet, both directions |
+
+## Words to know
+
+<Terms ids={['ingress-traffic', 'egress-traffic', 'inbound-rule', 'outbound-rule', 'north-south-traffic', 'east-west-traffic', 'nat', 'allowlist']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'reply-direction',
+      question: 'Your server calls a partner API and gets a 2 MB response. From your server\'s point of view, is that call ingress or egress?',
+      options: [
+        'Ingress, because most bytes come in',
+        'Egress, because your server opened the connection',
+        'Both, so it needs an inbound and an outbound rule',
+        'Neither, because responses are not traffic',
+      ],
+      answer: 1,
+      explanation: 'The side that opens the connection decides the direction. A stateful firewall lets the replies back in with no extra rule.',
+    },
+    {
+      id: 'same-request',
+      question: 'A browser at home calls `shop-api` in the cloud. Which statement is true?',
+      options: [
+        'It is ingress everywhere, because requests always go in',
+        'It is egress for the home network and ingress for the cloud network',
+        'It is egress for the cloud network and ingress for the home network',
+        'Direction only exists inside Kubernetes',
+      ],
+      answer: 1,
+      explanation: 'Direction depends on the boundary. The request leaves the home network and enters the cloud network.',
+    },
+    {
+      id: 'k8s-default',
+      question: 'A namespace has no NetworkPolicy at all. Can its pods call the internet?',
+      options: [
+        'No, Kubernetes denies egress by default',
+        'Only on port 443',
+        'Yes, until a policy that lists Egress selects them',
+        'Only if an Ingress object exists',
+      ],
+      answer: 2,
+      explanation: 'Pods are open in both directions until a NetworkPolicy selects them for that direction. Other layers, such as a cloud firewall, may still block the call.',
+    },
+    {
+      id: 'ss-read',
+      question: '`ss -tan` shows `10.0.2.15:51022` as local and `203.0.113.80:5432` as peer. What is happening?',
+      options: [
+        'A database client connected to this server',
+        'This server opened a connection to a database on another machine',
+        'This server listens on port 51022',
+        'The connection is UDP',
+      ],
+      answer: 1,
+      explanation: 'The well-known port 5432 is on the peer side and the local port is a high random one, so this machine started the call. That is egress.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Network Policies, Kubernetes documentation](https://kubernetes.io/docs/concepts/services-networking/network-policies/) explains ingress and egress isolation for pods.
+- [Security group rules, Amazon VPC](https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html) lists the inbound and outbound defaults.
+- [VPC firewall rules, Google Cloud](https://docs.cloud.google.com/firewall/docs/firewalls) defines the ingress and egress directions and the implied rules.
+- [Network security groups overview, Azure](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview) shows the default inbound and outbound rules.

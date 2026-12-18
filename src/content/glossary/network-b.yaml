@@ -1,0 +1,220 @@
+- id: ingress-traffic
+  term: Ingress
+  short: Traffic that enters a boundary, such as a server, a network or a cluster. Also called inbound traffic.
+  lesson: /network/ingress-and-egress/
+- id: egress-traffic
+  term: Egress
+  short: Traffic that leaves a boundary, such as a server, a network or a cluster. Also called outbound traffic.
+  lesson: /network/ingress-and-egress/
+- id: inbound-rule
+  term: Inbound rule
+  short: A firewall rule for connections that others open toward you. It names who may connect and on which port.
+  lesson: /network/ingress-and-egress/
+- id: outbound-rule
+  term: Outbound rule
+  short: A firewall rule for connections your machine opens toward others. It names where you may connect and on which port.
+  lesson: /network/ingress-and-egress/
+- id: north-south-traffic
+  term: North-south traffic
+  short: Traffic that crosses the edge between your network and the outside world.
+  lesson: /network/ingress-and-egress/
+- id: east-west-traffic
+  term: East-west traffic
+  short: Traffic that stays inside your network, such as one service calling another.
+  lesson: /network/ingress-and-egress/
+- id: http
+  term: HTTP
+  short: The Hypertext Transfer Protocol. The request and response format browsers and servers use for pages, files and API calls.
+  lesson: /network/http/
+- id: http-method
+  term: HTTP method
+  short: The verb at the start of a request, such as GET, POST or DELETE, that says what the client wants done.
+  lesson: /network/http/
+- id: idempotent-method
+  term: Idempotent method
+  short: An HTTP method that has the same effect whether it runs once or many times, such as GET, PUT or DELETE. Safe to resend.
+  lesson: /network/http/
+- id: status-code
+  term: Status code
+  short: The three-digit number in a response that says how the request went. The first digit gives the family, such as 2xx for success.
+  lesson: /network/http/
+- id: http-header
+  term: HTTP header
+  short: One name and value pair of metadata on a request or response, such as Host or Content-Type.
+  lesson: /network/http/
+- id: keep-alive
+  term: Keep-alive
+  short: Leaving a connection open after a response so the next request can reuse it instead of opening a new one.
+  lesson: /network/http/
+- id: head-of-line-blocking
+  term: Head-of-line blocking
+  short: When the first item in a queue is slow and everything behind it has to wait, such as requests on one HTTP/1.1 connection.
+  lesson: /network/http/
+- id: multiplexing
+  term: Multiplexing
+  short: Sending many requests and responses at once over one connection by splitting them into small interleaved frames.
+  lesson: /network/http/
+- id: http-2
+  term: HTTP/2
+  short: The second major HTTP version. It sends many requests at once over one TCP connection using binary frames.
+  lesson: /network/http/
+- id: http-3
+  term: HTTP/3
+  short: The third major HTTP version. It runs over QUIC on UDP, so a lost packet only delays its own request.
+  lesson: /network/http/
+- id: tls
+  term: TLS
+  short: Transport Layer Security. It encrypts a connection and lets the client check the server's identity with a certificate.
+  lesson: /network/tls-and-certificates/
+- id: https
+  term: HTTPS
+  short: HTTP sent inside a TLS connection, so it is encrypted and the server is authenticated.
+  lesson: /network/tls-and-certificates/
+- id: certificate
+  term: Certificate
+  short: A signed file that ties one or more domain names to a public key for a fixed period of time.
+  lesson: /network/tls-and-certificates/
+- id: certificate-authority
+  term: Certificate authority
+  short: An organisation or service that signs certificates and that browsers and operating systems agree to trust. Shortened to CA.
+  lesson: /network/tls-and-certificates/
+- id: certificate-chain
+  term: Certificate chain
+  short: The links from a site's certificate through one or more intermediates up to a root certificate the client trusts.
+  lesson: /network/tls-and-certificates/
+- id: trust-store
+  term: Trust store
+  short: The list of root certificates a client trusts. Operating systems, some browsers, Node.js and Java each keep their own.
+  lesson: /network/tls-and-certificates/
+- id: tls-handshake
+  term: TLS handshake
+  short: The first messages of a TLS connection, where the two sides agree on keys and the server proves its identity.
+  lesson: /network/tls-and-certificates/
+- id: sni
+  term: SNI
+  short: Server Name Indication. The site name a client sends in the first TLS message so the server can pick the right certificate.
+  lesson: /network/tls-and-certificates/
+- id: acme
+  term: ACME
+  short: The protocol a server uses to prove it controls a domain and get certificates from a CA such as Let's Encrypt automatically.
+  lesson: /network/tls-and-certificates/
+- id: forward-proxy
+  term: Forward proxy
+  short: A proxy that works for clients. Programs are set up to send their outbound traffic through it, as in an office web proxy.
+  lesson: /network/proxies/
+- id: reverse-proxy
+  term: Reverse proxy
+  short: A proxy that works for servers. It receives requests for a site and passes them to the right backend, as load balancers and CDNs do.
+  lesson: /network/proxies/
+- id: host-header
+  term: Host header
+  short: The request header that names the site being asked for, so one address can serve many sites.
+  lesson: /network/proxies/
+- id: x-forwarded-for
+  term: X-Forwarded-For
+  short: A request header where each proxy appends the address it received the request from. Only entries added by your own proxies can be trusted.
+  lesson: /network/proxies/
+- id: x-forwarded-host
+  term: X-Forwarded-Host
+  short: A request header that carries the Host the client originally sent, for when a proxy changes the Host header.
+  lesson: /network/proxies/
+- id: cdn
+  term: CDN
+  short: Content delivery network. Servers in many cities that keep copies of a site's files close to users and pass the rest to the origin.
+  lesson: /network/cdn/
+- id: point-of-presence
+  term: Point of presence
+  short: One of a CDN's data centres in a particular city, where its edge servers answer nearby users. Shortened to PoP.
+  lesson: /network/cdn/
+- id: origin-server
+  term: Origin
+  short: The real server behind a CDN that holds the original content. The CDN calls it when its cache has no usable copy.
+  lesson: /network/cdn/
+- id: cache-hit
+  term: Cache hit
+  short: A request a cache answers from its stored copy. A cache miss has to go on to the origin.
+  lesson: /network/cdn/
+- id: cache-key
+  term: Cache key
+  short: The parts of a request a cache uses to decide whether two requests are the same, usually the host, path and query string.
+  lesson: /network/cdn/
+- id: cache-control
+  term: Cache-Control
+  short: The HTTP header that says who may store a response and for how long, with directives such as max-age, private and no-store.
+  lesson: /network/cdn/
+- id: cache-purge
+  term: Purge
+  short: Telling a CDN to drop its stored copies of some paths before they expire. Also called an invalidation.
+  lesson: /network/cdn/
+- id: load-balancer
+  term: Load balancer
+  short: A service that takes traffic for one address and spreads it across several backend servers, skipping unhealthy ones.
+  lesson: /network/load-balancers/
+- id: health-check
+  term: Health check
+  short: A small request a load balancer sends to each backend on a timer to decide whether it should get traffic.
+  lesson: /network/load-balancers/
+- id: sticky-session
+  term: Sticky session
+  short: A load balancer setting that sends one user to the same backend every time, usually with a cookie. Also called session affinity.
+  lesson: /network/load-balancers/
+- id: tls-termination
+  term: TLS termination
+  short: Decrypting TLS at a load balancer, CDN or proxy, which then passes the request on as plain HTTP or over a new TLS connection.
+  lesson: /network/load-balancers/
+- id: tunnel
+  term: Tunnel
+  short: A connection that carries one network's packets wrapped inside another, so they can cross a network that would not carry them directly.
+  lesson: /network/vpn-and-tunnels/
+- id: vpn
+  term: VPN
+  short: Virtual private network. An encrypted tunnel that joins a device or a whole network to a private network across the internet.
+  lesson: /network/vpn-and-tunnels/
+- id: client-vpn
+  term: Client VPN
+  short: A VPN that connects one device, such as a laptop running a VPN app, to a private network.
+  lesson: /network/vpn-and-tunnels/
+- id: site-to-site-vpn
+  term: Site-to-site VPN
+  short: A VPN between gateways at two networks, such as an office and a cloud network, so machines on both sides reach each other with no app.
+  lesson: /network/vpn-and-tunnels/
+- id: full-tunnel
+  term: Full tunnel
+  short: A VPN setting that sends all of a device's traffic through the tunnel, so websites see the company's address.
+  lesson: /network/vpn-and-tunnels/
+- id: split-tunnel
+  term: Split tunnel
+  short: A VPN setting that sends only traffic for listed private ranges through the tunnel. Everything else leaves the normal way.
+  lesson: /network/vpn-and-tunnels/
+- id: wireguard
+  term: WireGuard
+  short: A small, modern VPN protocol that runs over UDP and uses key pairs for each peer.
+  lesson: /network/vpn-and-tunnels/
+- id: ssh
+  term: SSH
+  short: The Secure Shell. An encrypted protocol for logging in to another machine, which also carries git, file copies and forwarded ports.
+  lesson: /network/ssh/
+- id: ssh-key-pair
+  term: SSH key pair
+  short: A private key that stays on your machine and a public key you give to servers. Signing with the private key proves who you are.
+  lesson: /network/ssh/
+- id: host-key
+  term: Host key
+  short: The key pair an SSH server uses to prove its identity to clients.
+  lesson: /network/ssh/
+- id: known-hosts
+  term: known_hosts
+  short: The file, ~/.ssh/known_hosts, where SSH saves the host keys you have accepted, so it can warn you if one ever changes.
+  lesson: /network/ssh/
+- id: ssh-config
+  term: SSH config file
+  short: The file ~/.ssh/config, which gives hosts short names and settings such as user, key, jump host and forwarded ports.
+  lesson: /network/ssh/
+- id: jump-host
+  term: Jump host
+  short: A machine that accepts SSH from outside so you can hop through it to private machines. Also called a bastion.
+  lesson: /network/ssh/
+- id: local-port-forwarding
+  term: Local port forwarding
+  short: An SSH feature that opens a port on your machine and carries its traffic through SSH to an address reachable from the far side.
+  lesson: /network/ssh/

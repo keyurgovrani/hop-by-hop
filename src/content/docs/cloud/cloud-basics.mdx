@@ -1,0 +1,188 @@
+---
+title: Cloud basics
+description: What renting computers through an API means, who secures which part, and how you talk to a cloud provider.
+sidebar:
+  order: 1
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Figure from '@components/Figure.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A cloud provider rents you computers, storage and networks by the minute, and you ask for them through an API instead of buying hardware. As a frontend engineer you meet the cloud when your site's API runs on it, when a runbook links to a console page, or when a deploy fails with a permissions error.
+
+<FrontendTerms to="npm packages">
+  You do not write your own date library. You run `npm install`, read the docs and call the functions. A cloud service works the same way: you do not build a data center, you call an API and get a virtual machine or a database back.
+
+  **Where it stops being true.** An npm package runs on your machine and costs nothing per call. A cloud service runs on the provider's machines, bills you for every hour or request, and each call is a network request that a permission check can refuse.
+</FrontendTerms>
+
+## How it works
+
+Providers sell three levels of service. The level decides how much of the stack you run yourself.
+
+- <Term id="iaas">IaaS</Term>, infrastructure as a service, rents you virtual machines, disks and networks. You install and patch the operating system and everything above it.
+- <Term id="paas">PaaS</Term>, platform as a service, takes your code or container and runs it. The provider looks after the servers and the operating system.
+- <Term id="saas">SaaS</Term>, software as a service, is a finished application you sign in to, such as a hosted issue tracker or email.
+
+<Figure title="Who runs each layer under IaaS, PaaS and SaaS" caption="Shaded cells are yours. In every model, your data and who can access it stay your job.">
+  <svg viewBox="0 0 600 270" width="600" height="270">
+    <g>
+      <text class="hbh-text" x="250" y="22" text-anchor="middle">IaaS</text>
+      <text class="hbh-text" x="390" y="22" text-anchor="middle">PaaS</text>
+      <text class="hbh-text" x="530" y="22" text-anchor="middle">SaaS</text>
+
+      <text class="hbh-text--muted" x="10" y="56">Data and access</text>
+      <text class="hbh-text--muted" x="10" y="100">Application code</text>
+      <text class="hbh-text--muted" x="10" y="144">Runtime</text>
+      <text class="hbh-text--muted" x="10" y="188">Operating system</text>
+      <text class="hbh-text--muted" x="10" y="232">Servers, data center</text>
+
+      <rect class="hbh-box hbh-box--accent" x="190" y="36" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="250" y="57" text-anchor="middle">You</text>
+      <rect class="hbh-box hbh-box--accent" x="190" y="80" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="250" y="101" text-anchor="middle">You</text>
+      <rect class="hbh-box hbh-box--accent" x="190" y="124" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="250" y="145" text-anchor="middle">You</text>
+      <rect class="hbh-box hbh-box--accent" x="190" y="168" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="250" y="189" text-anchor="middle">You</text>
+      <rect class="hbh-box" x="190" y="212" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="250" y="233" text-anchor="middle">Provider</text>
+
+      <rect class="hbh-box hbh-box--accent" x="330" y="36" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="390" y="57" text-anchor="middle">You</text>
+      <rect class="hbh-box hbh-box--accent" x="330" y="80" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="390" y="101" text-anchor="middle">You</text>
+      <rect class="hbh-box" x="330" y="124" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="390" y="145" text-anchor="middle">Provider</text>
+      <rect class="hbh-box" x="330" y="168" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="390" y="189" text-anchor="middle">Provider</text>
+      <rect class="hbh-box" x="330" y="212" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="390" y="233" text-anchor="middle">Provider</text>
+
+      <rect class="hbh-box hbh-box--accent" x="470" y="36" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="530" y="57" text-anchor="middle">You</text>
+      <rect class="hbh-box" x="470" y="80" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="530" y="101" text-anchor="middle">Provider</text>
+      <rect class="hbh-box" x="470" y="124" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="530" y="145" text-anchor="middle">Provider</text>
+      <rect class="hbh-box" x="470" y="168" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="530" y="189" text-anchor="middle">Provider</text>
+      <rect class="hbh-box" x="470" y="212" width="120" height="32" rx="4" />
+      <text class="hbh-text" x="530" y="233" text-anchor="middle">Provider</text>
+    </g>
+  </svg>
+</Figure>
+
+Most of what a team uses sits between these levels as a <Term id="managed-service">managed service</Term>. A managed database is one example. The provider installs it, patches it, backs it up and fails it over. You pick a size, set the options and connect to it.
+
+The bill follows what you use. A virtual machine costs money for every hour it runs, even when no request reaches it. A managed service bills by size, by request or by stored data. Providers also charge for data that leaves their network for the internet. That is why teams switch off idle test machines, and why a chatty service that calls across regions shows up on the bill.
+
+That split of work has a name: the <Term id="shared-responsibility-model">shared responsibility model</Term>. AWS phrases it as security "of" the cloud and security "in" the cloud. The provider secures the buildings, the hardware and the software that runs its services. You secure what you build on top: who can sign in, which ports are open, what data you store and how it is encrypted. A database left open to the internet is your problem, even on a managed service.
+
+### Consoles, CLIs and APIs
+
+Every cloud action is an HTTPS call to the provider's API. The web console is a frontend for that API, the same way your React app is a frontend for yours. The command-line interface, or CLI, the SDKs and tools such as Terraform call the same API with the same permission checks.
+
+<Flow
+  title="Every tool calls the same cloud API"
+  caption="The console, the CLI and an SDK all send signed requests to one API, which checks permissions before it creates anything."
+  nodes={[
+    { id: 'console', label: 'Web console' },
+    { id: 'cli', label: 'CLI', detail: 'aws, gcloud, az' },
+    { id: 'sdk', label: 'SDK in your code' },
+    { id: 'api', label: 'Cloud API', detail: 'checks who you are', highlight: true },
+    { id: 'vm', label: 'Virtual machine' },
+  ]}
+  edges={[
+    { from: 'console', to: 'api' },
+    { from: 'cli', to: 'api' },
+    { from: 'sdk', to: 'api' },
+    { from: 'api', to: 'vm', label: 'creates' },
+  ]}
+/>
+
+So a button you can click in the console is also a command you can script. A permission error in the CLI means the console would refuse the same identity too.
+
+The three big providers use different words for the same basics.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| The container that holds your resources and bills | Account | Project | Subscription |
+| Web console | AWS Management Console | Google Cloud console | Azure portal |
+| Command-line tool | `aws` | `gcloud` | `az` |
+
+## See it yourself
+
+Before you run anything against a cloud, check who the CLI thinks you are. This call needs no permissions, so it works even when everything else is refused.
+
+```sh frame="terminal" title="Ask AWS who you are"
+aws sts get-caller-identity
+```
+
+```json
+{
+    "UserId": "AIDASAMPLEUSERID",
+    "Account": "123456789012",
+    "Arn": "arn:aws:iam::123456789012:user/dev-user"
+}
+```
+
+`Account` is the AWS account the call went to. `Arn` is the identity that signed it. If the account number is not the one you expected, every later command acts on the wrong account. The CLI keeps its settings in a folder named `.aws` in your home directory, in two files named `config` and `credentials`.
+
+The other providers have one command each for the same check: `gcloud config list` shows the active account and project, and `az account show` shows the current subscription.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| The CLI says it cannot find credentials | No profile is set up on this machine, or the shell does not have the profile's name | Run `aws sts get-caller-identity` and check the `AWS_PROFILE` variable |
+| A resource you can see in the console is missing from the CLI | The CLI is pointed at a different account or region | Compare `Account` from `get-caller-identity` and the region in your profile with the console |
+| An error that the security token has expired | Your sign-in was short-lived and has run out | Sign in again, for example with `aws sso login` if your team uses single sign-on |
+| An access denied error on one action | Your identity has no permission for that action | Read the action name in the error, then ask for that one permission. The [cloud IAM lesson](/cloud/cloud-iam/) covers this |
+
+## Words to know
+
+<Terms ids={['iaas', 'paas', 'saas', 'managed-service', 'shared-responsibility-model']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'patch-os',
+      question: 'Your team runs an app on virtual machines you created yourself. A critical bug is found in the operating system. Who installs the patch?',
+      options: ['The cloud provider', 'Your team', 'Nobody, the cloud patches itself', 'The operating system vendor, remotely'],
+      answer: 1,
+      explanation: 'Virtual machines are IaaS. The provider runs the hardware, and the operating system on top is yours to patch.',
+    },
+    {
+      id: 'open-database',
+      question: 'A managed database is reachable from the whole internet because its firewall allows `0.0.0.0/0`. Under the shared responsibility model, whose mistake is it?',
+      options: ['The provider, since the database is managed', 'Yours, since network access is configuration you control', 'Nobody, managed databases are safe by default', 'The internet service provider'],
+      answer: 1,
+      explanation: 'The provider runs the database software. Who may connect to it is your configuration, so it is your side of the model.',
+    },
+    {
+      id: 'console-vs-cli',
+      question: 'You can create a bucket in the web console but the CLI says access denied for the same action. What is the most likely cause?',
+      options: [
+        'The CLI uses a different API from the console',
+        'The CLI is signed in as a different identity or account',
+        'The console skips permission checks',
+        'Buckets can only be made in the console',
+      ],
+      answer: 1,
+      explanation: 'Both call the same API with the same checks. A different result means a different identity, so start with `get-caller-identity`.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [NIST SP 800-145, The NIST definition of cloud computing](https://csrc.nist.gov/pubs/sp/800/145/final) is the short standard that named the three service models.
+- [Shared responsibility model, AWS](https://aws.amazon.com/compliance/shared-responsibility-model/) explains security of the cloud and security in the cloud.
+- [Shared responsibility in the cloud, Microsoft Learn](https://learn.microsoft.com/en-us/azure/security/fundamentals/shared-responsibility) shows how the split moves between IaaS, PaaS and SaaS.
+- [Configuration and credential file settings, AWS CLI User Guide](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html) describes the `config` and `credentials` files.

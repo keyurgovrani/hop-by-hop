@@ -1,0 +1,221 @@
+---
+title: kubectl and kubeconfig
+description: The command-line tool that talks to a cluster, the file that tells it which cluster, and the commands you will use every day.
+sidebar:
+  order: 3
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="kubectl">kubectl</Term> is the command-line tool that talks to a Kubernetes cluster. Every command you type becomes an HTTPS request to the cluster's <Term id="api-server">API server</Term>. You use it to see whether your backend is running, read its logs, and reach it from your laptop while you build the frontend.
+
+<FrontendTerms to="fetch() against a REST API">
+  kubectl is a REST client. `kubectl get pods -n shop` sends a GET request to a URL such as `/api/v1/namespaces/shop/pods` and prints the JSON it gets back as a table. Add `-v=6` to any command and kubectl prints the URLs it called.
+
+  **Where it stops being true.** kubectl reads the server address and your credentials from a config file, so you never paste a token into a request. And some commands, such as `logs -f`, `exec` and `port-forward`, hold a connection open and stream data both ways, which a single `fetch()` call does not.
+</FrontendTerms>
+
+## How it works
+
+kubectl finds its cluster in a <Term id="kubeconfig">kubeconfig</Term> file. By default that is `~/.kube/config`. The `KUBECONFIG` environment variable can list other files, and kubectl merges them. A kubeconfig holds three lists.
+
+- **Clusters.** Each has a name, the API server's URL and the certificate authority to trust.
+- **Users.** Each has a name and a way to prove who you are, such as a token or a command that fetches a short-lived token.
+- **Contexts.** Each <Term id="kubeconfig-context">context</Term> pairs one cluster with one user and a default namespace.
+
+```yaml title="~/.kube/config"
+apiVersion: v1
+kind: Config
+clusters:
+  - name: staging
+    cluster:
+      server: https://203.0.113.10:6443
+      certificate-authority-data: <base64-ca-certificate>
+  - name: production
+    cluster:
+      server: https://203.0.113.20:6443
+      certificate-authority-data: <base64-ca-certificate>
+users:
+  - name: dev-user
+    user:
+      token: <token>
+contexts:
+  - name: staging
+    context:
+      cluster: staging
+      user: dev-user
+      namespace: shop
+  - name: production
+    context:
+      cluster: production
+      user: dev-user
+      namespace: shop
+current-context: staging
+```
+
+`current-context` decides where every command goes. Change it and the same command hits a different cluster. That is the most common way to run something against production by mistake. Cloud providers write the `users` entry for you, usually as a command that fetches a fresh token each time, so you rarely edit this file by hand.
+
+<Flow
+  title="One kubectl, two clusters"
+  caption="The current context picks which API server receives the request. Nothing else in the command changes."
+  nodes={[
+    { id: 'kubectl', label: 'kubectl', detail: 'reads ~/.kube/config' },
+    { id: 'staging', label: 'Staging API server', detail: '203.0.113.10:6443', highlight: true },
+    { id: 'production', label: 'Production API server', detail: '203.0.113.20:6443' },
+  ]}
+  edges={[
+    { from: 'kubectl', to: 'staging', label: 'context staging, current' },
+    { from: 'kubectl', to: 'production', label: 'context production' },
+  ]}
+  boundaries={[
+    { id: 'laptop', label: 'Your laptop', nodes: ['kubectl'] },
+  ]}
+/>
+
+Most objects live in a namespace, a named group inside the cluster. kubectl uses the context's namespace unless you pass `-n <namespace>`. `-A` means every namespace. The [Namespaces](/kubernetes/namespaces/) lesson covers them in full.
+
+These commands cover most days.
+
+| Command | What it does |
+|---|---|
+| `kubectl get pods` | Lists objects of one kind as a table |
+| `kubectl describe pod <pod-name>` | Shows one object in detail, with recent events at the bottom |
+| `kubectl logs <pod-name>` | Prints what the container wrote to stdout and stderr. `-f` follows, `--previous` shows the last crashed run, `-c` picks a container |
+| `kubectl exec -it <pod-name> -- sh` | Opens a shell inside a running container |
+| `kubectl apply -f shop-api.yaml` | Sends a manifest. Creates the object, or updates it to match the file |
+| `kubectl port-forward svc/shop-api 8080:80` | Opens `localhost:8080` and tunnels it to the Service's port 80 |
+| `kubectl delete pod <pod-name>` | Deletes an object |
+
+Every `get` takes `-o` to change the output format.
+
+| Flag | Prints |
+|---|---|
+| `-o wide` | The table plus extra columns, such as the pod IP and node |
+| `-o yaml` or `-o json` | The full object as stored, both `spec` and `status` |
+| `-o name` | Only `kind/name`, handy in scripts |
+| `-o jsonpath='...'` | Only the fields you pick |
+
+A <Term id="port-forward">port forward</Term> deserves a closer look, because it is how you point a local frontend at a backend in the cluster. kubectl opens a port on your laptop and tunnels each connection through the API server to one pod. Your dev server can then proxy `/api` to `localhost:8080` as if the backend ran on your machine. The tunnel goes to a single pod, so it does not spread load, and it closes when you stop the command.
+
+## See it yourself
+
+Check where you are before anything else.
+
+```sh frame="terminal" title="List contexts"
+kubectl config get-contexts
+```
+
+```text
+CURRENT   NAME         CLUSTER      AUTHINFO   NAMESPACE
+*         staging      staging      dev-user   shop
+          production   production   dev-user   shop
+```
+
+The `*` marks the current context. `AUTHINFO` is the user. `kubectl config use-context production` would switch, and `kubectl config set-context --current --namespace=shop` changes the default namespace of the current one.
+
+List pods with their IPs and nodes, then pull just the IPs.
+
+```sh frame="terminal" title="Two output formats"
+kubectl get pods -n shop -o wide
+kubectl get pods -n shop -o jsonpath='{.items[*].status.podIP}'
+```
+
+```text
+NAME                        READY   STATUS    RESTARTS   AGE   IP            NODE     NOMINATED NODE   READINESS GATES
+shop-api-7c9d8b6f5d-9wz4m   1/1     Running   0          2d    10.244.1.17   node-1   <none>           <none>
+shop-web-5f6d7c8b9a-k2lmn   1/1     Running   0          2d    10.244.2.9    node-2   <none>           <none>
+10.244.1.17 10.244.2.9
+```
+
+Read the last lines a pod wrote. Naming the Deployment saves you from copying a pod name.
+
+```sh frame="terminal" title="Read logs"
+kubectl logs -n shop deploy/shop-api --tail=2
+```
+
+```text
+Found 3 pods, using pod/shop-api-7c9d8b6f5d-9wz4m
+{"level":"info","msg":"GET /api/cart 200","ms":12}
+{"level":"info","msg":"GET /api/products 200","ms":31}
+```
+
+kubectl picked one of the three pods, so the other two pods' logs are not here.
+
+Reach the backend from your laptop.
+
+```sh frame="terminal" title="Port forward to a Service"
+kubectl port-forward -n shop svc/shop-api 8080:80
+```
+
+```text
+Forwarding from 127.0.0.1:8080 -> 8080
+Forwarding from [::1]:8080 -> 8080
+```
+
+The left side is your laptop. The right side is the port on the pod. kubectl looked up the Service's port 80, found that it maps to port 8080 on the pod, and forwarded there. Leave it running and call `http://localhost:8080/api/cart` from another terminal or your dev server.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `Error from server (NotFound): pods "shop-api-7c9d8b6f5d-9wz4m" not found`, though you just saw it | You are in a different namespace from the one the pod is in | Add `-n shop`, or check `kubectl config get-contexts` for the default namespace |
+| `error: You must be logged in to the server (Unauthorized)` | The token in your kubeconfig expired or is wrong | Log in again with your cloud provider's CLI, which rewrites the user entry |
+| `Error from server (Forbidden): pods is forbidden: User "dev-user" cannot list resource "pods" in API group "" in the namespace "shop"` | You are logged in, but your user has no permission for that action | `kubectl auth can-i list pods -n shop`, then see the [RBAC](/kubernetes/rbac/) lesson |
+| A command changed production when you meant staging | The current context was production | Run `kubectl config current-context` before `apply` or `delete`, and show the context in your shell prompt |
+| `error: unable to listen on any of the requested ports: [{8080 8080}]` | Something on your laptop already uses port 8080 | Pick another local port, such as `8081:80` |
+
+## Words to know
+
+<Terms ids={['kubectl', 'kubeconfig', 'kubeconfig-context', 'port-forward']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'same-command-other-cluster',
+      question: 'You run `kubectl get pods` twice and get two different lists, with no change to the cluster. What changed?',
+      options: [
+        'The output format',
+        'The current context, which points at another cluster or namespace',
+        'The kubelet restarted',
+        'The pods moved to other nodes',
+      ],
+      answer: 1,
+      explanation: 'The context picks the cluster, the user and the default namespace. Switch it and the same command reads somewhere else.',
+    },
+    {
+      id: 'forbidden-vs-unauthorized',
+      question: 'One command returns `Unauthorized`, another returns `Forbidden`. What is the difference?',
+      options: [
+        'They mean the same thing',
+        '`Unauthorized` means the cluster does not know who you are. `Forbidden` means it knows and says no',
+        '`Forbidden` means the API server is down',
+        '`Unauthorized` means the object does not exist',
+      ],
+      answer: 1,
+      explanation: 'The cluster first checks who you are, then what you may do. A bad token fails the first check. A missing permission fails the second.',
+    },
+    {
+      id: 'port-forward-load',
+      question: 'You port-forward to `svc/shop-api`, which has three pods. Where do your local requests go?',
+      options: [
+        'Spread across all three pods',
+        'To one pod that kubectl picked',
+        'To the ingress controller',
+        'To every pod at once',
+      ],
+      answer: 1,
+      explanation: 'A port forward tunnels to a single pod. It is a debugging tool, not a load balancer.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Command line tool (kubectl), Kubernetes docs](https://kubernetes.io/docs/reference/kubectl/) explains the command syntax and how kubectl finds its config.
+- [Organizing Cluster Access Using kubeconfig Files, Kubernetes docs](https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/) covers clusters, users, contexts and the `KUBECONFIG` variable.
+- [kubectl Quick Reference, Kubernetes docs](https://kubernetes.io/docs/reference/kubectl/quick-reference/) lists common commands and every output format.

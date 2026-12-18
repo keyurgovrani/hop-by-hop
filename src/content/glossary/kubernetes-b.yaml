@@ -1,0 +1,184 @@
+- id: configmap
+  term: ConfigMap
+  short: A Kubernetes object that holds plain settings as key and value pairs, which pods read as environment variables or files.
+  lesson: /kubernetes/config-and-secrets/
+- id: kubernetes-secret
+  term: Secret (Kubernetes)
+  short: A Kubernetes object for private values such as passwords. Values are base64 encoded and are not encrypted unless the cluster turns that on.
+  lesson: /kubernetes/config-and-secrets/
+- id: base64
+  term: Base64
+  short: A way to write any bytes as letters, digits, plus and slash. Anyone can decode it, so it hides nothing.
+  lesson: /kubernetes/config-and-secrets/
+- id: secrets-store-csi-driver
+  term: Secrets Store CSI Driver
+  short: A Kubernetes add-on that mounts values from an external secret store into a pod as files.
+  lesson: /kubernetes/config-and-secrets/
+- id: probe
+  term: Probe
+  short: A check the kubelet runs against a container on a timer, such as an HTTP GET to a health path.
+  lesson: /kubernetes/health-and-resources/
+- id: liveness-probe
+  term: Liveness probe
+  short: A probe that asks whether a container is stuck. When it fails, the kubelet restarts the container.
+  lesson: /kubernetes/health-and-resources/
+- id: readiness-probe
+  term: Readiness probe
+  short: A probe that asks whether a pod can take traffic now. When it fails, the pod is removed from its Services but keeps running.
+  lesson: /kubernetes/health-and-resources/
+- id: startup-probe
+  term: Startup probe
+  short: A probe that holds back the other probes until a slow app has finished starting.
+  lesson: /kubernetes/health-and-resources/
+- id: resource-request
+  term: Resource request
+  short: The CPU and memory a container is promised. The scheduler uses it to pick a node with enough room.
+  lesson: /kubernetes/health-and-resources/
+- id: resource-limit
+  term: Resource limit
+  short: The most CPU or memory a container may use. Over the CPU limit it is slowed down. Over the memory limit it can be killed.
+  lesson: /kubernetes/health-and-resources/
+- id: oomkilled
+  term: OOMKilled
+  short: Out of memory killed. The reason Kubernetes shows when a container went over its memory limit, with exit code 137.
+  lesson: /kubernetes/health-and-resources/
+- id: hpa
+  term: Horizontal Pod Autoscaler
+  short: HPA. A Kubernetes object that raises or lowers a Deployment's replica count to keep a metric, such as CPU use, near a target.
+  lesson: /kubernetes/scaling/
+- id: metrics-server
+  term: metrics-server
+  short: A cluster add-on that collects CPU and memory use from every node. kubectl top and the HPA read from it.
+  lesson: /kubernetes/scaling/
+- id: node-autoscaler
+  term: Node autoscaler
+  short: A program, such as Cluster Autoscaler or Karpenter, that adds nodes when pods cannot be placed and removes nodes that sit mostly empty.
+  lesson: /kubernetes/scaling/
+- id: statefulset
+  term: StatefulSet
+  short: A workload kind whose pods keep fixed names, such as shop-db-0, and their own disks across restarts. Used for databases.
+  lesson: /kubernetes/workload-types/
+- id: daemonset
+  term: DaemonSet
+  short: A workload kind that runs one pod on every node, or on every node that matches a rule. Used for per-machine agents.
+  lesson: /kubernetes/workload-types/
+- id: job
+  term: Job
+  short: A workload kind that runs pods until a set number finish with success, retrying failures up to a limit.
+  lesson: /kubernetes/workload-types/
+- id: cronjob
+  term: CronJob
+  short: A workload kind that creates a Job on a schedule written in cron format, such as 0 3 * * * for 03:00 every day.
+  lesson: /kubernetes/workload-types/
+- id: headless-service
+  term: Headless Service
+  short: A Service with clusterIP set to None. Its DNS name returns the addresses of its pods instead of one shared address.
+  lesson: /kubernetes/workload-types/
+- id: persistent-volume
+  term: PersistentVolume
+  short: PV. A piece of real storage, such as one cloud disk, described as a cluster object that outlives any pod.
+  lesson: /kubernetes/storage/
+- id: persistent-volume-claim
+  term: PersistentVolumeClaim
+  short: PVC. An app's request for storage of a given size and access mode. Kubernetes binds it to one PersistentVolume.
+  lesson: /kubernetes/storage/
+- id: storage-class
+  term: StorageClass
+  short: A recipe for creating PersistentVolumes on demand. It names the disk driver, the disk settings and the reclaim policy.
+  lesson: /kubernetes/storage/
+- id: access-mode
+  term: Access mode
+  short: The rule for who may mount a volume at once, such as ReadWriteOnce for one node or ReadWriteMany for many nodes.
+  lesson: /kubernetes/storage/
+- id: cni
+  term: CNI
+  short: Container Network Interface. The standard the kubelet uses to ask a network plugin, such as Calico or Cilium, to give each pod an address.
+  lesson: /kubernetes/pod-networking/
+- id: pod-cidr
+  term: Pod CIDR
+  short: The range of addresses set aside for pods. Many network plugins give each node its own slice of it.
+  lesson: /kubernetes/pod-networking/
+- id: overlay-network
+  term: Overlay network
+  short: A network built on top of another by wrapping each packet inside a packet between real machine addresses.
+  lesson: /kubernetes/pod-networking/
+- id: kube-proxy
+  term: kube-proxy
+  short: An agent on every node that writes kernel rules to send traffic for a Service address to one of its pods.
+  lesson: /kubernetes/pod-networking/
+- id: network-policy
+  term: NetworkPolicy
+  short: A Kubernetes object that picks pods by label and lists which traffic may reach them and which traffic they may send.
+  lesson: /kubernetes/network-policies/
+- id: namespace-selector
+  term: namespaceSelector
+  short: The part of a network policy rule that picks whole namespaces by their labels.
+  lesson: /kubernetes/network-policies/
+- id: ip-block
+  term: ipBlock
+  short: The part of a network policy rule that picks an address range in CIDR form, used for traffic to or from outside the cluster.
+  lesson: /kubernetes/network-policies/
+- id: kubernetes-role
+  term: Role (Kubernetes)
+  short: A list of rules, each a set of verbs on a set of resources, that applies inside one namespace. It grants nothing until a RoleBinding uses it.
+  lesson: /kubernetes/rbac/
+- id: clusterrole
+  term: ClusterRole
+  short: A Role that is not tied to one namespace. It can cover cluster-wide resources or be reused in many namespaces.
+  lesson: /kubernetes/rbac/
+- id: rolebinding
+  term: RoleBinding
+  short: Grants a Role or ClusterRole to users, groups or ServiceAccounts, only inside the binding's own namespace.
+  lesson: /kubernetes/rbac/
+- id: clusterrolebinding
+  term: ClusterRoleBinding
+  short: Grants a ClusterRole to users, groups or ServiceAccounts in every namespace of the cluster.
+  lesson: /kubernetes/rbac/
+- id: serviceaccount
+  term: ServiceAccount
+  short: A Kubernetes account for a program. Each pod runs as one and gets a short-lived token for it to call the API.
+  lesson: /kubernetes/rbac/
+- id: helm-chart
+  term: Helm chart
+  short: A versioned package of Kubernetes manifest templates plus default values, installed with Helm.
+  lesson: /kubernetes/helm/
+- id: helm-values
+  term: Helm values
+  short: The settings that fill the gaps in a chart's templates. Defaults come from values.yaml, and your own files and --set flags override them.
+  lesson: /kubernetes/helm/
+- id: helm-release
+  term: Helm release
+  short: One installed copy of a chart in a namespace, under a name you choose.
+  lesson: /kubernetes/helm/
+- id: helm-revision
+  term: Helm revision
+  short: A numbered snapshot of a release. Each install, upgrade or rollback adds one, and Helm can roll back to any of them.
+  lesson: /kubernetes/helm/
+- id: service-mesh
+  term: Service mesh
+  short: A layer of proxies, run next to every pod or node, that encrypts, measures and controls calls between services without app changes. Istio and Linkerd are examples.
+  lesson: /kubernetes/service-mesh/
+- id: sidecar-proxy
+  term: Sidecar proxy
+  short: An extra container in a pod that every connection in or out passes through. Meshes use it to add mutual TLS, metrics and retries.
+  lesson: /kubernetes/service-mesh/
+- id: ambient-mode
+  term: Ambient mode
+  short: An Istio mode with no sidecars. A proxy on each node handles encryption, and an optional proxy per namespace adds HTTP features.
+  lesson: /kubernetes/service-mesh/
+- id: crashloopbackoff
+  term: CrashLoopBackOff
+  short: The status of a pod whose container keeps exiting. Kubernetes restarts it with a growing wait, from 10 seconds up to 5 minutes.
+  lesson: /kubernetes/troubleshooting-pods/
+- id: imagepullbackoff
+  term: ImagePullBackOff
+  short: The status of a pod whose image could not be downloaded. Kubernetes retries with a growing wait, up to 5 minutes.
+  lesson: /kubernetes/troubleshooting-pods/
+- id: kubernetes-event
+  term: Event (Kubernetes)
+  short: A short record of something that happened to an object, such as a failed image pull. Shown by kubectl describe and kubectl events, and kept for about an hour by default.
+  lesson: /kubernetes/troubleshooting-pods/
+- id: ephemeral-container
+  term: Ephemeral container
+  short: A temporary container that kubectl debug adds to a running pod, so you can use tools the app image does not have.
+  lesson: /kubernetes/troubleshooting-pods/

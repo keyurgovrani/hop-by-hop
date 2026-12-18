@@ -1,0 +1,192 @@
+---
+title: The metadata service
+description: The address every cloud machine can ask about itself, the credentials it hands out, and why it sits behind extra guards.
+sidebar:
+  order: 12
+interchange: [security]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+Every virtual machine in a cloud can ask a built-in service about itself: its ID, its region, its network, and short-lived credentials for the role attached to it. That is the <Term id="instance-metadata-service">instance metadata service</Term>, and it answers at the address `169.254.169.254`. You meet it when an SDK finds credentials "by magic" on a server, and when a security review asks whether your app could be tricked into calling that address.
+
+<FrontendTerms to="a same-origin API that reads your cookies">
+  On a page at `example.com`, a `fetch('/api/me')` works because the browser attaches your session cookie. The metadata service is the server's version of `/api/me`. Any code on the machine can call it, and it answers with who the machine is and a key to act as it.
+
+  **Where it stops being true.** The browser protects your cookie with the same-origin policy. The metadata service only checks that the request comes from the machine itself. Any code that can make the server send an HTTP request can reach it.
+</FrontendTerms>
+
+## How it works
+
+`169.254.169.254` is a <Term id="link-local-address">link-local address</Term>. Addresses in `169.254.0.0/16` only work on the local link and are never routed, so no packet from the internet can reach this one. Each machine talks to its own copy of the service, which the cloud provides at the virtualization layer. Two machines that call the same address get different answers.
+
+The answers include the role the machine runs as. On AWS, that role reaches the machine through an <Term id="instance-profile">instance profile</Term>, a small wrapper that attaches one [IAM role](/cloud/cloud-iam/) to one instance. The service hands out temporary credentials for that role and replaces them before they expire. AWS SDKs and the `aws` CLI look there automatically when they find no other credentials, which is why code on a server works with no key in sight.
+
+That convenience is also the danger. If an attacker can make your server fetch a URL they choose, they can point it at `http://169.254.169.254/` and read the credentials. That attack is [server-side request forgery](/security/ssrf/), or SSRF. A URL preview feature, a webhook tester or an image proxy can all be tricked this way.
+
+The first version of the AWS service answered a plain `GET`. <Term id="imdsv2">IMDSv2</Term>, the second version, adds three guards:
+
+1. A caller must first send a `PUT` with an `X-aws-ec2-metadata-token-ttl-seconds` header to get a session token. Most SSRF bugs let an attacker choose the URL but not the method or the headers.
+2. The service rejects a `PUT` that carries an `X-Forwarded-For` header, which proxies add. This stops a misconfigured reverse proxy from relaying the request.
+3. The token reply leaves with a <Term id="hop-limit">hop limit</Term> of 1 by default, so it dies after one network hop and cannot travel past the machine.
+
+Google Cloud and Azure use one guard instead. They require a custom header, `Metadata-Flavor: Google` or `Metadata: true`, that a forged request usually cannot add. Azure also rejects requests with `X-Forwarded-For`.
+
+<Sequence
+  client:visible
+  title="An app on an EC2 instance gets credentials through IMDSv2"
+  caption="A PUT gets a session token. A GET with that token returns temporary credentials for the attached role."
+  actors={[
+    { id: 'app', label: 'shop-api' },
+    { id: 'imds', label: '169.254.169.254' },
+  ]}
+  messages={[
+    { from: 'app', to: 'imds', label: 'PUT /latest/api/token', note: 'The request carries X-aws-ec2-metadata-token-ttl-seconds: 21600, the session length in seconds. Six hours is the maximum.' },
+    { from: 'imds', to: 'app', label: 'Session token', note: 'The reply has an IP hop limit of 1 by default, so it cannot reach a caller one network hop away.' },
+    { from: 'app', to: 'imds', label: 'GET .../iam/security-credentials/shop-api-role', note: 'The token goes in the X-aws-ec2-metadata-token header. Without it, an instance that requires IMDSv2 answers 401.' },
+    { from: 'imds', to: 'app', label: 'AccessKeyId, SecretAccessKey, Token', note: 'Temporary credentials for the role. The service rotates them before they expire.' },
+  ]}
+/>
+
+Containers add a twist. A container on a bridge network is one hop further from the service than the machine itself. With a hop limit of 1, its SDK never receives the token. AWS suggests a hop limit of 2 for containers. That fix also means every container on the machine can act as the machine's role. On Kubernetes, give each pod its own identity through [workload identity](/identity/workload-identity/) and keep pods away from the metadata address.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Service name | Instance Metadata Service (IMDS) | Metadata server | Azure Instance Metadata Service (IMDS) |
+| Address | `169.254.169.254` | `metadata.google.internal`, also `169.254.169.254` | `169.254.169.254` |
+| Guard | Session token from a `PUT` | `Metadata-Flavor: Google` header | `Metadata: true` header |
+| Identity it hands out | The role in the instance profile | The attached service account | The managed identity |
+
+## See it yourself
+
+These commands only work from inside a cloud machine. From your laptop the address goes nowhere.
+
+```sh frame="terminal" title="Get role credentials with IMDSv2"
+TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" \
+  -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")
+curl -s -H "X-aws-ec2-metadata-token: $TOKEN" \
+  http://169.254.169.254/latest/meta-data/iam/security-credentials/shop-api-role
+```
+
+```json
+{
+  "Code" : "Success",
+  "LastUpdated" : "2026-12-19T09:12:44Z",
+  "Type" : "AWS-HMAC",
+  "AccessKeyId" : "ASIAIOSFODNN7EXAMPLE",
+  "SecretAccessKey" : "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+  "Token" : "IQoJb3JpZ2luX2VjEXAMPLETOKEN",
+  "Expiration" : "2026-12-19T15:37:09Z"
+}
+```
+
+A key that starts with `ASIA` is temporary. `Expiration` says when it stops working. Treat this output like a password, because anyone holding all three values can act as the role until then.
+
+On Google Cloud the same idea is one request with a header.
+
+```sh frame="terminal" title="Google Cloud"
+curl -s -H "Metadata-Flavor: Google" \
+  "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+```
+
+On Azure, `curl -s -H Metadata:true "http://169.254.169.254/metadata/instance?api-version=<version>"` returns the instance details.
+
+Last, make IMDSv2 mandatory on an instance so plain `GET` requests stop working.
+
+```sh frame="terminal" title="Require tokens"
+aws ec2 modify-instance-metadata-options \
+  --instance-id i-0abcd1234example --http-tokens required --http-endpoint enabled
+```
+
+```json
+{
+    "InstanceId": "i-0abcd1234example",
+    "InstanceMetadataOptions": {
+        "State": "pending",
+        "HttpTokens": "required",
+        "HttpPutResponseHopLimit": 1,
+        "HttpEndpoint": "enabled"
+    }
+}
+```
+
+`HttpTokens: required` means only IMDSv2 works. `HttpPutResponseHopLimit` is the hop limit from the guards above.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `curl` to `169.254.169.254` times out from your laptop | The address only exists inside a cloud machine | Run the command on the instance, for example over SSH or a session manager |
+| The metadata service answers `401 Unauthorized` | The instance requires IMDSv2 and the request had no token, or an expired one | Send the `PUT` for a token first, then pass it in the header |
+| An SDK inside a container says `Unable to locate credentials` | The hop limit of 1 stops the token reply from reaching the container | `HttpPutResponseHopLimit` on the instance. Prefer a per-pod identity over raising it |
+| A Google Cloud request to the metadata server is refused | The `Metadata-Flavor: Google` header is missing | Add the header. Code that fetches user-supplied URLs should never add it |
+| A security scan flags "IMDSv1 enabled" | A plain `GET` still returns credentials, so any SSRF bug leaks them | Set `--http-tokens required` after checking that your SDKs support IMDSv2 |
+
+## Words to know
+
+<Terms ids={['instance-metadata-service', 'link-local-address', 'instance-profile', 'imdsv2', 'hop-limit', 'iam-role']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'why-ssrf',
+      question: 'Your server has a "preview this URL" feature. Why does the metadata service make it risky?',
+      options: [
+        'It makes the preview slower',
+        'An attacker can ask it to fetch `169.254.169.254` and read the credentials of the role',
+        'It changes the public IP of the server',
+        'It blocks outbound HTTPS',
+      ],
+      answer: 1,
+      explanation: 'The service trusts any request from the machine itself. A server that fetches attacker-chosen URLs can be pointed straight at it.',
+    },
+    {
+      id: 'imdsv2-put',
+      question: 'Why does IMDSv2 start with a `PUT` and a custom header?',
+      options: [
+        'PUT requests are faster than GET',
+        'Most SSRF bugs let an attacker pick the URL but not the method or headers',
+        'The metadata service cannot read GET requests',
+        'Browsers require it',
+      ],
+      answer: 1,
+      explanation: 'Requiring a method and a header that a forged request usually cannot set turns many SSRF bugs into dead ends.',
+    },
+    {
+      id: 'hop-limit',
+      question: 'An app works on the instance but its container copy cannot find credentials. What is the likely cause?',
+      options: [
+        'The role was deleted',
+        'The token reply has a hop limit of 1 and the container is one hop further away',
+        'Containers cannot make HTTP requests',
+        'The region is wrong',
+      ],
+      answer: 1,
+      explanation: 'The reply that carries the session token dies after one hop. The bridge network adds a second.',
+    },
+    {
+      id: 'laptop',
+      question: 'You run `curl http://169.254.169.254/` from your laptop and it times out. What does that tell you?',
+      options: [
+        'The metadata service is down for everyone',
+        'Nothing is wrong, since the address only works from inside a cloud machine',
+        'Your laptop needs IMDSv2',
+        'The DNS server is broken',
+      ],
+      answer: 1,
+      explanation: 'Link-local addresses are never routed. Each cloud machine reaches its own service, and nothing outside can.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Use the Instance Metadata Service to access instance metadata](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-metadata-v2-how-it-works.html) explains the IMDSv2 token, its headers and the hop limit.
+- [Retrieve security credentials from instance metadata](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-metadata-security-credentials.html) shows the credentials path and its output.
+- [Query VM metadata](https://docs.cloud.google.com/compute/docs/metadata/querying-metadata) covers the Google Cloud metadata server and its required header.
+- [Azure Instance Metadata Service](https://learn.microsoft.com/en-us/azure/virtual-machines/instance-metadata-service) lists Azure's endpoint and the headers it requires and rejects.

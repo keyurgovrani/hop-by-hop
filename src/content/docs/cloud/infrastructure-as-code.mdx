@@ -1,0 +1,230 @@
+---
+title: Infrastructure as code
+description: Describing cloud resources in files, how Terraform plans and applies changes, what its state file is for, and how drift creeps in.
+sidebar:
+  order: 14
+interchange: [delivery]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="infrastructure-as-code">Infrastructure as code</Term> means you describe cloud resources in text files, keep the files in git, and let a tool create and change the real resources to match. Terraform is the most common tool, and it works with every big cloud. You meet it when a pull request adds a bucket or a DNS record in a `.tf` file, or when a reviewer asks you to paste the plan.
+
+<FrontendTerms to="package.json and the lockfile">
+  `package.json` says what you want. The lockfile records exactly what got installed. Terraform has the same pair. The `.tf` files say what you want, and the state file records which real resource each line created.
+
+  **Where it stops being true.** `npm install` only touches `node_modules` on your machine. `terraform apply` changes shared, billed resources that other people depend on. A lost or wrong state file can make Terraform create duplicates or delete something in production.
+</FrontendTerms>
+
+## How it works
+
+You write configuration in HCL, Terraform's own language. A provider is a plugin that knows one cloud's API, such as `hashicorp/aws`. A resource block describes one thing to create.
+
+```hcl title="main.tf"
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+}
+
+provider "aws" {
+  region = "us-east-1"
+}
+
+resource "aws_s3_bucket" "assets" {
+  bucket = "example-shop-assets"
+}
+
+resource "aws_s3_bucket_public_access_block" "assets" {
+  bucket = aws_s3_bucket.assets.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+```
+
+`aws_s3_bucket.assets.id` points one resource at another, so Terraform knows to create the bucket first. The [object storage](/cloud/object-storage/) lesson explains the four switches.
+
+### State
+
+Terraform keeps a <Term id="terraform-state">state</Term> file. It maps each resource address, such as `aws_s3_bucket.assets`, to the real thing it created, and remembers the values it last saw. Without state, Terraform could not tell "this bucket is mine" from "this bucket belongs to someone else".
+
+On a team, state lives in a remote backend, such as an S3 bucket, so everyone reads the same copy. The backend also holds a <Term id="state-lock">state lock</Term> while one person runs Terraform, so two runs cannot change the same resources at once. For the S3 backend you turn this on with `use_lockfile = true`. Older setups used a DynamoDB table, which Terraform now marks as deprecated.
+
+State can hold secrets, such as a database password Terraform set. Protect the state bucket as tightly as the secrets themselves.
+
+### Plan and apply
+
+`terraform plan` reads your files, reads the state, and asks the cloud what exists now. It prints a <Term id="terraform-plan">plan</Term>: the list of changes it would make. `+` means create, `~` means change in place, `-` means destroy, and `-/+` means destroy and create again. `terraform apply` makes those changes and updates the state.
+
+<Flow
+  title="How a Terraform change reaches the cloud"
+  caption="Plan compares the files, the state and the real resources. Apply makes the changes and writes the new state."
+  nodes={[
+    { id: 'files', label: '.tf files in git', detail: 'what you want' },
+    { id: 'terraform', label: 'terraform plan, apply', detail: 'CI job or laptop', highlight: true },
+    { id: 'state', label: 'State backend', detail: 'S3 bucket with a lock' },
+    { id: 'cloud', label: 'Cloud API', detail: 'real resources' },
+  ]}
+  edges={[
+    { from: 'files', to: 'terraform', label: 'read' },
+    { from: 'terraform', to: 'state', label: 'lock, read, write' },
+    { from: 'terraform', to: 'cloud', label: 'create, update, delete' },
+  ]}
+/>
+
+### Drift
+
+<Term id="configuration-drift">Drift</Term> is any difference between what the files say and what really exists. It appears when someone changes a resource by hand in the console, or another tool touches it. The next plan then tries to undo that change, which surprises whoever made it. `terraform plan -refresh-only` shows drift without proposing any fix, so you can decide whether the files or the console change should win.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Provider for Terraform | `hashicorp/aws` | `hashicorp/google` | `hashicorp/azurerm` |
+| The cloud's own IaC tool | CloudFormation | Infrastructure Manager | Bicep |
+
+Terraform also has an open-source fork, OpenTofu, that reads the same files.
+
+## See it yourself
+
+`terraform init` downloads the providers and connects to the backend. Then ask for a plan.
+
+```sh frame="terminal" title="Plan a change"
+terraform init
+terraform plan
+```
+
+```text
+Terraform used the selected providers to generate the following execution plan.
+Resource actions are indicated with the following symbols:
+  + create
+
+Terraform will perform the following actions:
+
+  # aws_s3_bucket.assets will be created
+  + resource "aws_s3_bucket" "assets" {
+      + arn    = (known after apply)
+      + bucket = "example-shop-assets"
+      + id     = (known after apply)
+      ...
+    }
+
+  # aws_s3_bucket_public_access_block.assets will be created
+  + resource "aws_s3_bucket_public_access_block" "assets" {
+      + block_public_acls       = true
+      + block_public_policy     = true
+      + bucket                  = (known after apply)
+      + ignore_public_acls      = true
+      + restrict_public_buckets = true
+    }
+
+Plan: 2 to add, 0 to change, 0 to destroy.
+```
+
+Read the last line first. Any number in "to destroy" deserves a careful look before you apply. `(known after apply)` marks values the cloud picks, such as the ARN.
+
+Later, someone turns off one switch in the console. A refresh-only plan shows it.
+
+```sh frame="terminal" title="Look for drift"
+terraform plan -refresh-only
+```
+
+```text
+Note: Objects have changed outside of Terraform
+
+Terraform detected the following changes made outside of Terraform since the last "terraform apply":
+
+  # aws_s3_bucket_public_access_block.assets has changed
+  ~ resource "aws_s3_bucket_public_access_block" "assets" {
+      ~ block_public_policy     = true -> false
+        id                      = "example-shop-assets"
+        # (3 unchanged attributes hidden)
+    }
+
+This is a refresh-only plan, so Terraform will not take any actions to undo these.
+```
+
+`true -> false` is the change made by hand. A normal `terraform apply` would set it back to `true`. The [audit logs](/cloud/audit-logs/) lesson shows how to find who changed it.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `Error acquiring the state lock` | Another plan or apply is running, or a crashed run left its lock behind | Who holds the lock, from the lock info in the message. Use `terraform force-unlock` only when you know that run is dead |
+| The plan shows `-/+` and `# forces replacement` on a resource | You changed an argument the cloud cannot update in place, so Terraform will delete and recreate it | Whether losing that resource is acceptable, such as a bucket with data in it |
+| The plan shows changes nobody made in the files | Drift from a manual change | `terraform plan -refresh-only`, then decide which side should win |
+| `BucketAlreadyExists` on apply | S3 bucket names are global across every account | Pick a more specific name |
+| `apply` works on a laptop but fails in CI with `AccessDenied` | The CI role has fewer permissions than your own login | Read the error part by part as in [Cloud IAM](/cloud/cloud-iam/) |
+
+## Words to know
+
+<Terms ids={['infrastructure-as-code', 'terraform-state', 'state-lock', 'terraform-plan', 'configuration-drift']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'state-lost',
+      question: 'The state file is deleted, but every resource still exists. What does the next `terraform plan` propose?',
+      options: [
+        'Nothing, because the resources already exist',
+        'Creating every resource again, since Terraform no longer knows they are its own',
+        'Deleting every resource',
+        'Rebuilding the state automatically from git',
+      ],
+      answer: 1,
+      explanation: 'State is how Terraform links a block in your files to a real resource. Without it, every block looks new.',
+    },
+    {
+      id: 'console-change',
+      question: 'Someone fixed a setting by hand in the console. What happens on the next normal `terraform apply`?',
+      options: [
+        'Terraform keeps the manual change',
+        'Terraform sets the value back to what the files say',
+        'Terraform refuses to run',
+        'Terraform deletes the resource',
+      ],
+      answer: 1,
+      explanation: 'The files are the source of truth. To keep a manual change, put it in the files too.',
+    },
+    {
+      id: 'lock-why',
+      question: 'Why does a shared backend lock the state while a run is going?',
+      options: [
+        'To make plans faster',
+        'So two runs cannot change the same resources and write conflicting state',
+        'To hide the state from other people',
+        'Because the cloud API allows one caller at a time',
+      ],
+      answer: 1,
+      explanation: 'Two applies at once could each act on stale state and overwrite each other. The lock makes runs take turns.',
+    },
+    {
+      id: 'read-plan',
+      question: 'A plan ends with `Plan: 0 to add, 1 to change, 1 to destroy.` What should you do before applying?',
+      options: [
+        'Apply at once, since changes are normal',
+        'Find the resource marked for destruction and confirm that losing it is intended',
+        'Delete the state file',
+        'Run `terraform init` again',
+      ],
+      answer: 1,
+      explanation: 'A destroy cannot be undone by Terraform. Read which resource it is and why before you apply.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [terraform plan command](https://developer.hashicorp.com/terraform/cli/commands/plan) explains plan modes, including refresh-only.
+- [Manage resource drift](https://developer.hashicorp.com/terraform/tutorials/state/resource-drift) walks through finding and fixing drift.
+- [S3 backend](https://developer.hashicorp.com/terraform/language/backend/s3) shows remote state in a bucket and state locking.
+- [State](https://developer.hashicorp.com/terraform/language/state) explains what state is for and why it must be protected.

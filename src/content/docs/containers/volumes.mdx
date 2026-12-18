@@ -1,0 +1,162 @@
+---
+title: Volumes and storage
+description: Why files written inside a container disappear, and how named volumes and bind mounts keep them.
+sidebar:
+  order: 7
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A container can write files, but by default those files die with the container. A database that loses its data on every redeploy is the classic surprise. Volumes and bind mounts are how you keep files outside the container, and they are also how your editor's changes reach a container during development.
+
+<FrontendTerms to="sessionStorage and localStorage">
+  `sessionStorage` is thrown away when the tab closes, and `localStorage` survives. A container's own files are like `sessionStorage`. A named volume is like `localStorage`, kept apart from the container and still there when a new one starts.
+
+  **Where it stops being true.** The browser picks where storage lives and clears it on its own rules. With Docker, you choose where each path is stored, and nothing is cleared unless someone runs a command that deletes it.
+</FrontendTerms>
+
+## How it works
+
+### The writable layer
+
+An image is read-only. When a container starts, Docker puts a thin <Term id="writable-layer">writable layer</Term> on top of it, as the [images and layers lesson](/containers/images-and-layers/) showed. Every file the app creates or changes lands there.
+
+The writable layer belongs to one container. `docker rm` deletes it. A redeploy usually removes the old container and starts a new one from the image, so the new container starts with an empty writable layer. Anything written there is gone. That is the whole answer to "why did my data vanish". Restarting a container keeps the layer. Removing it does not.
+
+To keep files, you mount storage from outside the container onto a path inside it. Writes to that path skip the writable layer. Docker offers two common kinds.
+
+### Named volumes
+
+A <Term id="named-volume">named volume</Term> is storage that Docker creates and manages. You give it a name and a path in the container, such as `-v shop-db-data:/var/lib/postgresql`. Docker keeps the files in its own folder on the host. On Docker Desktop that folder is inside the Linux VM, so you will not find it on your Mac's disk.
+
+A volume lives on after the container is removed. Start a new container with the same `-v` and it sees the same files. That is what you want for a database. If the volume is new and empty, Docker first copies in whatever the image already had at that path.
+
+### Bind mounts
+
+A <Term id="bind-mount">bind mount</Term> puts a folder from the host into the container, such as `-v "$(pwd)/src":/app/src`. Both sides see the same files at the same time. Save a file in your editor and the dev server in the container sees the change at once. That is why bind mounts are the usual choice for development, and named volumes for data.
+
+A bind mount hides whatever the image had at that path. Mount your whole project at `/app` and the `node_modules` folder that the image installed disappears behind your laptop's copy, or behind nothing.
+
+<Flow
+  title="Where a container's writes go"
+  caption="Writes to a mounted path go to the volume or the host folder. All other writes go to the writable layer, which is deleted with the container."
+  direction="column"
+  nodes={[
+    { id: 'app', label: 'postgres in shop-db', detail: 'writes files' },
+    { id: 'volume', label: 'Named volume shop-db-data', detail: 'mounted at /var/lib/postgresql', highlight: true },
+    { id: 'layer', label: 'Writable layer', detail: 'every other path, deleted on docker rm' },
+  ]}
+  edges={[
+    { from: 'app', to: 'volume', label: 'database files' },
+    { from: 'app', to: 'layer', label: 'temp files, logs' },
+  ]}
+  boundaries={[{ id: 'host', label: 'Docker host', nodes: ['app', 'volume', 'layer'] }]}
+/>
+
+| | Named volume | Bind mount |
+|---|---|---|
+| Who picks the place on disk | Docker | You, by host path |
+| Typical use | Database files, uploads | Source code during development |
+| Survives `docker rm` | Yes | Yes, the files are on your host |
+| Removed by | `docker volume rm`, `docker compose down -v` | Deleting the folder yourself |
+
+Docker also has tmpfs mounts, which live in memory and vanish when the container stops. They suit secrets or scratch files that must never touch the disk.
+
+### Why data vanishes
+
+Most lost data comes from one of four moves:
+
+- The app wrote to a path with nothing mounted on it, so the files sat in the writable layer.
+- The volume is mounted at a different path from the one the app writes to. Images can move their data folder between versions. The official `postgres` image moved it to `/var/lib/postgresql` in version 18.
+- Someone ran `docker compose down -v` or `docker volume rm`, which delete volumes on purpose.
+- The container ran with `--rm` and an anonymous volume, a volume with no name, which `--rm` deletes with the container.
+
+## See it yourself
+
+Run Postgres with a named volume, remove the container, and start a new one. Postgres needs a few seconds to start, so wait after each `docker run` before you call `psql`.
+
+```sh frame="terminal" title="Data that survives the container"
+docker volume create shop-db-data
+docker run -d --name shop-db -e POSTGRES_PASSWORD=devpassword -v shop-db-data:/var/lib/postgresql postgres:18
+docker exec shop-db psql -U postgres -c "CREATE TABLE orders (id int);"
+docker rm -f shop-db
+docker run -d --name shop-db -e POSTGRES_PASSWORD=devpassword -v shop-db-data:/var/lib/postgresql postgres:18
+docker exec shop-db psql -U postgres -c "\dt"
+```
+
+```text
+          List of tables
+ Schema |  Name  | Type  |  Owner
+--------+--------+-------+----------
+ public | orders | table | postgres
+(1 row)
+```
+
+The second container found the `orders` table, because it lived in the volume. Run the same steps without `-v` and the last command prints `Did not find any relations.`
+
+```sh frame="terminal" title="List and inspect volumes"
+docker volume ls
+docker volume inspect --format '{{.Mountpoint}}' shop-db-data
+```
+
+```text
+DRIVER    VOLUME NAME
+local     shop-db-data
+/var/lib/docker/volumes/shop-db-data/_data
+```
+
+`Mountpoint` is where Docker keeps the files on the host, or inside the VM on Docker Desktop. For development, mount only your source folder, so the image's `node_modules` stays visible.
+
+```sh frame="terminal" title="Bind mount for live reload"
+docker run --rm -p 5173:5173 -v "$(pwd)/src":/app/src shop-web-dev
+```
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| The database is empty after a redeploy | Nothing was mounted at the data path, or the path is wrong for that image version | `docker inspect --format '{{json .Mounts}}' <name>` and the image's docs for its data path |
+| `Error: Cannot find module 'express'` with a bind mount | The mount hides the `node_modules` the image installed | Mount only the source folder, not the whole project |
+| `EACCES: permission denied` writing to a mounted path | The container user does not own the host folder or volume | `docker exec <name> id` and `ls -ln` on the mounted path |
+| The disk on the host fills up | Old volumes from removed containers are still there | `docker volume ls`, then remove the ones you know are unused |
+
+## Words to know
+
+<Terms ids={['writable-layer', 'named-volume', 'bind-mount', 'image-layer']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'restart-versus-remove',
+      question: 'An app writes uploads to `/app/uploads` with nothing mounted. After which action are the uploads gone?',
+      options: ['`docker restart`', '`docker stop` then `docker start`', '`docker rm` and a new `docker run`', 'Reading the logs'],
+      answer: 2,
+      explanation: 'Restart and stop keep the writable layer. Removing the container deletes it, and a new container starts empty.',
+    },
+    {
+      id: 'dev-choice',
+      question: 'You want the dev server in a container to reload when you save a file in your editor. Which mount fits?',
+      options: ['A named volume', 'A bind mount of your source folder', 'A tmpfs mount', 'No mount, rebuild each time'],
+      answer: 1,
+      explanation: 'A bind mount shares a host folder, so the container sees your edits at once.',
+    },
+    {
+      id: 'down-v',
+      question: 'Which command deletes a Compose app\'s database volume?',
+      options: ['`docker compose down`', '`docker compose down -v`', '`docker compose stop`', '`docker compose restart`'],
+      answer: 1,
+      explanation: '`down` removes containers and networks but keeps named volumes. `-v` deletes the volumes too.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Storage, Docker docs](https://docs.docker.com/engine/storage/) explains the writable layer and each kind of mount.
+- [Volumes, Docker docs](https://docs.docker.com/engine/storage/volumes/) covers creating, mounting and removing volumes.
+- [Bind mounts, Docker docs](https://docs.docker.com/engine/storage/bind-mounts/) covers bind mount syntax and how a mount hides existing files.

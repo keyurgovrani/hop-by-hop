@@ -1,0 +1,188 @@
+---
+title: Audit logs
+description: The record a cloud keeps of every change made through its API, how long it lasts, and how to use it to answer who did what and when.
+sidebar:
+  order: 15
+interchange: [operations]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="cloud-audit-log">cloud audit log</Term> is the record a cloud keeps of calls made to its own API. Each entry says who made the call, what they did, to which resource, when, and from where. You reach for it when a bucket turns public overnight, a database disappears, or a security team asks whether a leaked key was used.
+
+<FrontendTerms to="git log and git blame">
+  `git blame` tells you who changed a line and in which commit. An audit log does the same for cloud resources. It tells you who changed a bucket policy, when, and with which credentials.
+
+  **Where it stops being true.** Git keeps history forever, and anyone with push rights can rewrite an unprotected branch. A cloud audit log keeps entries for a fixed number of days, and nobody can edit an entry. Many reads are not recorded unless someone turns that on in advance.
+</FrontendTerms>
+
+## How it works
+
+Every console click, CLI command and SDK call becomes an API request. The cloud's API layer writes an entry for each request. So a change made by a person in the console and a change made by Terraform in CI land in the same log, with the same fields.
+
+<Flow
+  title="Where an audit entry comes from"
+  caption="Every caller goes through the cloud API, which writes the entry. The free history is short, so long-term copies go to storage you control."
+  nodes={[
+    { id: 'caller', label: 'Caller', detail: 'console, CLI, Terraform, app' },
+    { id: 'api', label: 'Cloud API', detail: 'does the change', highlight: true },
+    { id: 'history', label: 'Built-in history', detail: 'short, read-only' },
+    { id: 'archive', label: 'Archive bucket or log tool', detail: 'kept for years' },
+  ]}
+  edges={[
+    { from: 'caller', to: 'api', label: 'signed request' },
+    { from: 'api', to: 'history', label: 'audit entry' },
+    { from: 'api', to: 'archive', label: 'copy, if set up' },
+  ]}
+/>
+
+Clouds split entries into two kinds. A <Term id="management-event">management event</Term> changes or reads the setup of a resource, such as creating a bucket or editing a role. A <Term id="data-event">data event</Term> touches what is inside a resource, such as reading one object from a bucket. Management events are recorded by default. Data events are usually off by default, because a busy app makes millions of them.
+
+That default matters in an investigation. If a leaked key downloaded files, the log only shows it if someone turned on data events before the leak.
+
+How long entries last is called <Term id="log-retention">log retention</Term>, and each cloud has its own numbers.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| The service | CloudTrail | Cloud Audit Logs | Activity Log |
+| Changes to setup | Management events, on by default | Admin Activity, always written | Management operations |
+| Reads and data access | Data events, off by default | Data Access, off by default except BigQuery | Resource logs, off by default |
+| Free history | 90 days of management events, per Region | Admin Activity kept 400 days, Data Access 30 days by default | 90 days |
+| Keep it longer | A trail or an event data store | A sink to a log bucket you choose | A diagnostic setting |
+| CLI lookup | `aws cloudtrail lookup-events` | `gcloud logging read` | `az monitor activity-log list` |
+
+On AWS, the built-in history covers one Region at a time. A change made in `eu-west-1` does not show up when your CLI points at `us-east-1`. A <Term id="cloudtrail-trail">trail</Term> created in the console copies events from every Region into one bucket and keeps them as long as the bucket does.
+
+An audit log is evidence. Keep the long-term copy in an account that the people and roles under investigation cannot change. The [incident response](/security/incident-response/) lesson covers what to do with the evidence once you have it.
+
+## See it yourself
+
+Someone made the `example-shop-assets` bucket readable by everyone. Ask CloudTrail who changed its policy.
+
+```sh frame="terminal" title="Who changed a bucket policy"
+aws cloudtrail lookup-events \
+  --region us-east-1 \
+  --lookup-attributes AttributeKey=EventName,AttributeValue=PutBucketPolicy \
+  --max-results 1
+```
+
+```json
+{
+    "Events": [
+        {
+            "EventId": "a1b2c3d4-5678-90ab-cdef-EXAMPLE11111",
+            "EventName": "PutBucketPolicy",
+            "ReadOnly": "false",
+            "AccessKeyId": "ASIAIOSFODNN7EXAMPLE",
+            "EventTime": "2026-12-18T22:14:05+00:00",
+            "EventSource": "s3.amazonaws.com",
+            "Resources": [
+                {
+                    "ResourceType": "AWS::S3::Bucket",
+                    "ResourceName": "example-shop-assets"
+                }
+            ],
+            "CloudTrailEvent": "{\"userIdentity\":{\"type\":\"AssumedRole\", ...}, ...}"
+        }
+    ]
+}
+```
+
+The `CloudTrailEvent` field is the full entry, packed into one JSON string. Its `userIdentity` block names the caller.
+
+```json
+"userIdentity": {
+    "type": "AssumedRole",
+    "principalId": "AROAEXAMPLEROLEID:ci-deploy",
+    "arn": "arn:aws:sts::123456789012:assumed-role/deploy-role/ci-deploy",
+    "accountId": "123456789012",
+    "accessKeyId": "ASIAIOSFODNN7EXAMPLE",
+    "sessionContext": {
+        "sessionIssuer": {
+            "type": "Role",
+            "arn": "arn:aws:iam::123456789012:role/deploy-role",
+            "userName": "deploy-role"
+        }
+    }
+}
+```
+
+Read it like the `User:` line of an AccessDenied error from the [Cloud IAM](/cloud/cloud-iam/) lesson. `AssumedRole` means temporary credentials. `sessionIssuer` names the role, `deploy-role`. The part after the colon in `principalId`, `ci-deploy`, is the session name the caller chose. So the change came from the CI pipeline, and the next step is the pipeline run at that time.
+
+`lookup-events` takes one filter at a time. The allowed keys are `EventId`, `EventName`, `ReadOnly`, `Username`, `ResourceType`, `ResourceName`, `EventSource` and `AccessKeyId`. To follow a leaked key, filter on `AccessKeyId` and read every call it made.
+
+The other clouds have the same lookup.
+
+```sh frame="terminal" title="Google Cloud and Azure"
+gcloud logging read "logName : projects/PROJECT_ID/logs/cloudaudit.googleapis.com" --project=PROJECT_ID
+az monitor activity-log list --offset 14d
+```
+
+To search audit entries next to your app logs, send them to the same tool. The [logging](/operations/logging/) lesson shows how.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `lookup-events` returns nothing for a change you know happened | The CLI points at a different Region from the change | `--region`, and repeat the search in each Region you use |
+| Nothing shows who read the files in a bucket | Data events were off, so reads were never recorded | Turn on data events for sensitive buckets now, before the next incident |
+| The change is older than 90 days and history is empty | The built-in history has expired and no trail existed | Whether a trail or export copies events to a bucket |
+| The caller is an assumed role, not a person | Someone or something assumed a role and used its temporary credentials | `sessionIssuer` for the role, then who is allowed to assume it |
+| A refused Azure request is missing from the Activity Log | Requests rejected during sign-in or permission checks never create an entry | Microsoft Entra ID sign-in logs |
+
+## Words to know
+
+<Terms ids={['cloud-audit-log', 'management-event', 'data-event', 'log-retention', 'cloudtrail-trail', 'iam-role']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'data-events-off',
+      question: 'A leaked key may have downloaded objects from a bucket last week. Data events were never turned on. What does CloudTrail show about those downloads?',
+      options: [
+        'Every download, with the key that made it',
+        'Nothing, because object reads are data events and were not recorded',
+        'Only the downloads that failed',
+        'The downloads, but without times',
+      ],
+      answer: 1,
+      explanation: 'Reading an object is a data event. Data events are off by default, so the log has no record of them unless someone turned them on in advance.',
+    },
+    {
+      id: 'wrong-region',
+      question: 'You search `lookup-events` for a security group change and get no results, although the group changed yesterday. What do you check first?',
+      options: [
+        'Whether the audit log was deleted',
+        'Whether the CLI points at the Region where the change happened',
+        'Whether the change was a data event',
+        'Whether you need to wait 90 days',
+      ],
+      answer: 1,
+      explanation: 'Event history covers one Region at a time. A search in the wrong Region returns an empty list.',
+    },
+    {
+      id: 'assumed-role',
+      question: 'An audit entry shows `type` of `AssumedRole` and a session issuer of `deploy-role`. What does that tell you?',
+      options: [
+        'A person logged in with a password as deploy-role',
+        'Someone used temporary credentials from deploy-role, so you next check who may assume it',
+        'AWS made the change by itself',
+        'The entry is fake',
+      ],
+      answer: 1,
+      explanation: 'Nobody logs in as a role. A principal assumed it and received temporary credentials, so the trust policy tells you who that could have been.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Working with CloudTrail event history](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html) explains the 90-day history and its limits.
+- [aws cloudtrail lookup-events](https://docs.aws.amazon.com/cli/latest/reference/cloudtrail/lookup-events.html) lists every lookup key and the output fields.
+- [Cloud Audit Logs overview](https://docs.cloud.google.com/logging/docs/audit) describes the four Google Cloud audit log types and which ones are on by default.
+- [Azure Monitor activity log](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log) covers what the Activity Log records and how to keep it longer.

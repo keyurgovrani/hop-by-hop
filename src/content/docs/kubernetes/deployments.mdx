@@ -1,0 +1,205 @@
+---
+title: Deployments
+description: How a Deployment keeps copies of your app running, swaps them for a new version a few at a time, and rolls back.
+sidebar:
+  order: 5
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="kubernetes-deployment">Deployment</Term> keeps a set number of identical pods running and replaces them a few at a time when you ship a new version. When your team releases `shop-web` or `shop-api` to a cluster, the release is almost always a change to a Deployment. Knowing how it swaps pods explains the short window when two versions serve users at once.
+
+<FrontendTerms to="Vercel or Netlify deploys">
+  Each push to Vercel or Netlify builds a new version, and earlier versions stay around so you can promote one back in a click. A Deployment keeps old versions the same way, and `kubectl rollout undo` is that click.
+
+  **Where it stops being true.** Vercel switches all traffic to the new version at once. A Deployment's default rolling update runs old and new pods side by side for a while, so some users get the old version and some get the new one until the rollout ends.
+</FrontendTerms>
+
+## How it works
+
+A Deployment does not manage pods directly. It creates a <Term id="replicaset">ReplicaSet</Term>, an object whose only job is to keep N copies of one pod running. The Deployment's <Term id="pod-template">pod template</Term> says what each pod looks like. Each different template gets its own ReplicaSet.
+
+```yaml title="shop-api-deployment.yaml"
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop-api
+  namespace: shop
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: shop-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+  template:
+    metadata:
+      labels:
+        app: shop-api
+    spec:
+      containers:
+        - name: shop-api
+          image: registry.example.com/shop/shop-api:1.4.0
+          ports:
+            - containerPort: 8080
+```
+
+- `replicas` is how many pods you want.
+- `selector` tells the Deployment which pods are its own. It must match the labels in `template`.
+- `template` is the pod template. Every pod is created from it.
+- `strategy` says how to swap old pods for new ones. The values shown are the defaults.
+
+Only a change to `template` starts a rollout, such as a new image tag or a new environment variable. Changing `replicas` just adds or removes pods. Each rollout gets a new <Term id="rollout-revision">revision</Term> number, and the Deployment keeps the old ReplicaSets, scaled to zero, so you can go back. By default it keeps the last 10.
+
+### The rolling update
+
+`maxSurge` is how many extra pods may exist above `replicas` during a rollout. `maxUnavailable` is how many pods may be missing below it. Percentages are of `replicas`. Kubernetes rounds `maxSurge` up and `maxUnavailable` down, so with 3 replicas you get 1 extra pod and 0 missing. The cluster may run up to 4 pods, and at least 3 must be ready at every moment. Step through a release from `1.4.0` to `1.5.0`.
+
+<Sequence
+  client:visible
+  title="A rolling update from 1.4.0 to 1.5.0 with 3 replicas"
+  caption="With maxSurge 1 and maxUnavailable 0, a new pod must be ready before an old one goes."
+  actors={[
+    { id: 'you', label: 'You' },
+    { id: 'deploy', label: 'Deployment controller' },
+    { id: 'new', label: 'New ReplicaSet, 1.5.0' },
+    { id: 'old', label: 'Old ReplicaSet, 1.4.0' },
+  ]}
+  messages={[
+    { from: 'you', to: 'deploy', label: 'Template: image 1.5.0', note: 'You change the image tag. That is a change to the pod template, so a new revision starts and a new ReplicaSet is created.' },
+    { from: 'deploy', to: 'new', label: 'Scale to 1', note: 'One surge pod is allowed, so the cluster now runs 3 old pods and 1 new pod. No old pod may go yet.' },
+    { from: 'new', to: 'deploy', label: '1 pod ready', note: 'The new pod passes its readiness check. Until it does, the rollout waits here.' },
+    { from: 'deploy', to: 'old', label: 'Scale to 2', note: 'With a new pod ready, one old pod can be removed while 3 stay ready. From now on, users may hit either version.' },
+    { from: 'deploy', to: 'new', label: 'Scale to 2, then 3', note: 'The controller repeats the same step. It adds a new pod, waits for it to be ready, then removes an old one.' },
+    { from: 'deploy', to: 'old', label: 'Scale to 0', note: 'The last old pod goes. The old ReplicaSet stays at 0 pods, kept as revision 1 for a rollback.' },
+  ]}
+/>
+
+"Ready" comes from the pod's readiness probe, a check the kubelet runs against your container. The [Probes, requests and limits](/kubernetes/health-and-resources/) lesson covers it. Without a probe, a pod counts as ready as soon as its container starts, even if your server is still loading.
+
+The other strategy is `Recreate`. It stops every old pod before it starts any new one. Users get errors during the gap, but two versions never run together. Canary and blue-green releases need more than a Deployment alone, as the [Rollout strategies](/delivery/rollout-strategies/) lesson explains.
+
+If new pods never become ready, the rollout stops. Old pods keep serving, because they are only removed after new ones are ready. After 600 seconds with no progress, the Deployment marks itself as failed. It does not roll back on its own.
+
+## See it yourself
+
+Start a rollout by changing the image, then watch it. In real work you would edit the manifest and apply it. `set image` is a quick way to try it.
+
+```sh frame="terminal" title="Ship 1.5.0 and watch"
+kubectl set image deployment/shop-api -n shop shop-api=registry.example.com/shop/shop-api:1.5.0
+kubectl rollout status deployment/shop-api -n shop
+```
+
+```text
+deployment.apps/shop-api image updated
+Waiting for deployment "shop-api" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "shop-api" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "shop-api" rollout to finish: 1 old replicas are pending termination...
+deployment "shop-api" successfully rolled out
+```
+
+`rollout status` blocks until the rollout ends, which makes it a good last step in a deploy pipeline. It exits with an error if the rollout fails.
+
+Look at the ReplicaSets.
+
+```sh frame="terminal" title="Old and new ReplicaSets"
+kubectl get rs -n shop -l app=shop-api
+```
+
+```text
+NAME                  DESIRED   CURRENT   READY   AGE
+shop-api-6b8f9c7d4e   3         3         3       48s
+shop-api-7c9d8b6f5d   0         0         0       2d
+```
+
+The suffix is a hash of the pod template, and each pod's name starts with it. The old ReplicaSet sits at 0, ready for a rollback. List the revisions and go back.
+
+```sh frame="terminal" title="History and rollback"
+kubectl rollout history deployment/shop-api -n shop
+kubectl rollout undo deployment/shop-api -n shop
+```
+
+```text
+deployment.apps/shop-api
+REVISION  CHANGE-CAUSE
+1         <none>
+2         <none>
+deployment.apps/shop-api rolled back
+```
+
+`undo` goes to the previous revision. `--to-revision=1` picks a specific one. A rollback is a rollout too, so it swaps pods with the same rolling steps. `CHANGE-CAUSE` stays empty unless you set the `kubernetes.io/change-cause` annotation yourself.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `rollout status` waits, then prints `error: deployment "shop-api" exceeded its progress deadline` | The new pods never became ready. Often a crash, a bad image tag or a failing readiness probe | `kubectl get pods -n shop -l app=shop-api` and describe a pod from the new ReplicaSet |
+| During a `shop-web` release, some users get 404 for a hashed file such as `/assets/index-3f9a2c.js` | The page came from a new pod, and the request for its asset reached an old pod that never had that file | Serve built assets from a CDN or bucket that keeps old and new files, as the [CDN](/network/cdn/) lesson describes |
+| You changed a ConfigMap and the app still uses old values | Environment variables are read when a container starts, and a ConfigMap change is not a template change | `kubectl rollout restart deployment/shop-api -n shop`, and see [ConfigMaps and Secrets](/kubernetes/config-and-secrets/) |
+| `rollout undo` went to another broken version | `undo` goes back one revision, which may be a bad release too | `kubectl rollout history`, then `undo --to-revision=<number>` |
+| The replica count snaps back after `kubectl scale` | An autoscaler or a GitOps tool owns that field and resets it | See the [Scaling](/kubernetes/scaling/) lesson |
+
+## Words to know
+
+<Terms ids={['kubernetes-deployment', 'replicaset', 'pod-template', 'rollout-revision', 'readiness-probe']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'what-triggers-rollout',
+      question: 'Which change to a Deployment starts a new rollout?',
+      options: [
+        'Raising `replicas` from 3 to 5',
+        'Changing the container image tag in `template`',
+        'Adding a label to the Deployment itself',
+        'Running `kubectl get deployment`',
+      ],
+      answer: 1,
+      explanation: 'Only a change to the pod template creates a new ReplicaSet and revision. Scaling just changes how many pods exist.',
+    },
+    {
+      id: 'surge-math',
+      question: 'A Deployment has 4 replicas and the default 25% surge and 25% unavailable. What is the most pods it can run during a rollout?',
+      options: ['4', '5', '6', '8'],
+      answer: 1,
+      explanation: '25% of 4 is 1, so 1 extra pod may exist. At most 5 run, and at least 3 must be available.',
+    },
+    {
+      id: 'broken-release',
+      question: 'Version 1.5.0 crashes on start. What happens to users during the rollout?',
+      options: [
+        'All users get errors at once',
+        'Old pods keep serving, because they are only removed after new pods become ready',
+        'Kubernetes rolls back on its own straight away',
+        'The cluster stops all pods',
+      ],
+      answer: 1,
+      explanation: 'The rolling update waits for new pods to be ready. If they never are, it stalls with the old pods still running, and you roll back yourself.',
+    },
+    {
+      id: 'two-versions',
+      question: 'Why can a rolling update of `shop-web` cause 404s for JavaScript files?',
+      options: [
+        'Kubernetes deletes files during a rollout',
+        'Old and new pods serve at the same time, and each only has its own build',
+        'The Service caches old files',
+        'Rollouts change the domain name',
+      ],
+      answer: 1,
+      explanation: 'A page from a new pod may ask for an asset that only new pods have, and the request can land on an old pod.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Deployments, Kubernetes docs](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) covers rollouts, rollbacks, strategies and status.
+- [ReplicaSet, Kubernetes docs](https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/) explains the object a Deployment manages, and why you use a Deployment instead.

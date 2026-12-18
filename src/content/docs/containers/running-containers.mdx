@@ -1,0 +1,200 @@
+---
+title: Running containers
+description: Start a container, pass it settings, read its logs, open a shell inside it, and learn what its exit code says.
+sidebar:
+  order: 5
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+`docker run` turns an image into a running container. A handful of other commands let you watch it, step inside it and find out why it stopped. These are the commands you reach for when "it works locally" and the container on the server does not.
+
+<FrontendTerms to="npm run start and the browser console">
+  `npm run start` starts your app in a terminal, `.env` gives it settings, and the terminal shows what it prints. `docker run` does all three for a container. The `-e` flag replaces `.env`, and `docker logs` replaces the terminal output.
+
+  **Where it stops being true.** When you close the terminal, `npm run start` stops. A container started with `-d` keeps running in the background, and Docker can start it again after a crash or a reboot, which your terminal never does.
+</FrontendTerms>
+
+## How it works
+
+### Starting a container
+
+`docker run` creates a container from an image and starts the image's `CMD`. The flags you will use most:
+
+| Flag | What it does |
+|---|---|
+| `-d` | Runs in the background and prints the container ID |
+| `--name shop-web` | Gives the container a name, so later commands can use it instead of the ID |
+| `-p 8080:3000` | Publishes port 3000 in the container on port 8080 of the host. [Container networking](/containers/container-networking/) explains it |
+| `-e LOG_LEVEL=debug` | Sets one environment variable inside the container |
+| `--env-file .env.production` | Reads environment variables from a file, one `NAME=value` per line |
+| `--restart unless-stopped` | Sets the restart policy, described below |
+| `--rm` | Deletes the container when it stops. Good for one-off commands |
+
+Environment variables are how you pass settings into a container without rebuilding the image. The same image gets `DATABASE_URL` pointing at a test database in staging and the real one in production. They are not a safe place for secrets on their own, because `docker inspect` shows them to anyone who can run Docker on that machine.
+
+### Logs, exec and stop
+
+Docker captures everything the app writes to standard output and standard error, the two text streams behind `console.log` and `console.error`. `docker logs` reads them back. If your app writes logs to a file instead, `docker logs` shows nothing.
+
+`docker exec` starts a second process inside a running container. `docker exec -it shop-web sh` opens a shell there, so you can look at files and environment variables as the app sees them. It only works while the main process is running.
+
+`docker stop` asks the main process to finish. It sends the signal `SIGTERM`, waits 10 seconds, then sends `SIGKILL`, which ends the process at once. Step through one container's life.
+
+<Sequence
+  client:visible
+  title="One container from start to stop"
+  caption="You talk to Docker. Docker starts the app, collects its output and passes on the stop signal."
+  actors={[
+    { id: 'you', label: 'You' },
+    { id: 'docker', label: 'Docker Engine' },
+    { id: 'app', label: 'node in shop-web' },
+  ]}
+  messages={[
+    { from: 'you', to: 'docker', label: 'docker run -d -e LOG_LEVEL=debug', note: 'Docker creates the container, adds a writable layer and the environment variables, and starts the CMD from the image.' },
+    { from: 'app', to: 'docker', label: 'stdout: listening on 3000', note: 'Everything the app prints goes to Docker, which stores it. docker logs reads it back.' },
+    { from: 'you', to: 'docker', label: 'docker exec -it shop-web sh', note: 'Docker starts a shell as a second process in the same container. The app keeps running.' },
+    { from: 'you', to: 'docker', label: 'docker stop shop-web', note: 'You ask for a clean stop.' },
+    { from: 'docker', to: 'app', label: 'SIGTERM', note: 'The app has 10 seconds to close connections and exit. Node.js only does that if your code listens for SIGTERM, as the Dockerfile lesson explains. If it is still running after 10 seconds, Docker sends SIGKILL.' },
+    { from: 'app', to: 'docker', label: 'exit code 0', note: 'The app closed cleanly. The restart policy now decides whether Docker starts it again.' },
+  ]}
+/>
+
+### Exit codes
+
+When the main process ends, its <Term id="exit-code">exit code</Term> becomes the container's. `0` means success. Any other number means something went wrong, and the number tells you what.
+
+| Exit code | What it means |
+|---|---|
+| `0` | The app finished normally |
+| `1` | The app failed, such as an uncaught exception in Node.js |
+| `125` | Docker itself failed, such as an unknown flag |
+| `126` | The command in the image exists but cannot be run |
+| `127` | The command in the image was not found |
+| `137` | `128 + 9`. The process got `SIGKILL`, from running out of memory, `docker kill` or a stop that timed out |
+| `143` | `128 + 15`. The process got `SIGTERM` and let the default action end it |
+
+Codes above 128 follow one rule. Subtract 128 and you get the number of the signal that ended the process.
+
+### Restart policies
+
+A <Term id="restart-policy">restart policy</Term> tells Docker what to do when the container stops.
+
+| Policy | What Docker does |
+|---|---|
+| `no` | Never restarts it. The default |
+| `on-failure[:max-retries]` | Restarts after a non-zero exit code, up to the optional limit |
+| `always` | Restarts whenever it stops. If you stopped it by hand, it starts again when Docker restarts |
+| `unless-stopped` | Like `always`, but a container you stopped stays stopped |
+
+Docker waits longer before each new restart, so an app that keeps crashing restarts more and more slowly. On a cluster, Kubernetes takes over this job, covered in [pods](/kubernetes/pods/).
+
+## See it yourself
+
+Start the app in the background with two settings and a restart policy.
+
+```sh frame="terminal" title="Start shop-web"
+docker run -d --name shop-web -p 8080:3000 -e LOG_LEVEL=debug --restart unless-stopped shop-web:1.4.0
+docker ps
+```
+
+```text
+c4f1a9e27b3d8f6e0a5c2d9b7e4f1a3c6b8d0e2f4a6c8e0b2d4f6a8c0e2b4d6f
+CONTAINER ID   IMAGE            COMMAND                  CREATED         STATUS         PORTS                                         NAMES
+c4f1a9e27b3d   shop-web:1.4.0   "docker-entrypoint.s…"   3 seconds ago   Up 2 seconds   0.0.0.0:8080->3000/tcp, [::]:8080->3000/tcp   shop-web
+```
+
+`STATUS` says `Up`, so the process is running. `PORTS` shows host port 8080 sent to container port 3000.
+
+Read the logs and look inside.
+
+```sh frame="terminal" title="Logs and a shell"
+docker logs --tail 3 shop-web
+docker exec shop-web printenv NODE_ENV LOG_LEVEL
+```
+
+```text
+{"level":"info","msg":"connecting to database"}
+{"level":"debug","msg":"pool size 10"}
+{"level":"info","msg":"listening on 3000"}
+production
+debug
+```
+
+`NODE_ENV` came from the image and `LOG_LEVEL` from the `-e` flag. Add `-f` to `docker logs` to keep following new lines.
+
+Now suppose a test copy called `shop-web-test` ran with `-m 256m`, a 256 MB memory limit, and no restart policy, and it stopped under load. Ask Docker why.
+
+```sh frame="terminal" title="Why did it stop?"
+docker ps -a --filter name=shop-web-test
+docker inspect --format '{{.State.ExitCode}} {{.State.OOMKilled}}' shop-web-test
+```
+
+```text
+CONTAINER ID   IMAGE            COMMAND                  CREATED          STATUS                       PORTS   NAMES
+e81b3d5f7a92   shop-web:1.4.0   "docker-entrypoint.s…"   12 minutes ago   Exited (137) 5 seconds ago           shop-web-test
+137 true
+```
+
+`-a` includes stopped containers. Exit code 137 with `OOMKilled` set to `true` means the kernel killed the app for going over its memory limit.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| The container is `Exited (1)` seconds after start | The app threw on start-up, often a missing environment variable | `docker logs <name>` for the stack trace |
+| `Exited (137)` | The process was killed, often for using too much memory | `docker inspect --format '{{.State.OOMKilled}}' <name>` |
+| `STATUS` shows `Restarting (1)` again and again | The app crashes every time and the restart policy keeps starting it | `docker logs <name>` for the error before each restart |
+| `docker logs` is empty but the app is running | The app writes logs to a file, not to standard output | Change the logger to write to standard output |
+
+## Words to know
+
+<Terms ids={['exit-code', 'restart-policy', 'writable-layer']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'code-137',
+      question: 'A container shows `Exited (137)`. What happened to the process?',
+      options: [
+        'It returned 137 from `process.exit`',
+        'It received `SIGKILL`, because 137 is 128 plus signal 9',
+        'Docker could not find the command',
+        'It finished normally',
+      ],
+      answer: 1,
+      explanation: 'Codes above 128 mean a signal ended the process. 137 minus 128 is 9, which is SIGKILL, often from running out of memory.',
+    },
+    {
+      id: 'unless-stopped',
+      question: 'You stop a container by hand, then reboot the machine. With which policy does it stay stopped?',
+      options: ['`always`', '`unless-stopped`', 'Both', 'Neither'],
+      answer: 1,
+      explanation: '`always` starts a stopped container again when Docker restarts. `unless-stopped` respects your manual stop.',
+    },
+    {
+      id: 'config-without-rebuild',
+      question: 'Staging and production need different database addresses. What is the usual way to give the same image both?',
+      options: [
+        'Build one image per environment',
+        'Pass `DATABASE_URL` as an environment variable when you start the container',
+        'Edit the file with `docker exec` after start',
+        'Use a different tag for each database',
+      ],
+      answer: 1,
+      explanation: 'Environment variables set at run time let one image run everywhere with different settings.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [docker container run, Docker docs](https://docs.docker.com/reference/cli/docker/container/run/) lists every flag of `docker run`.
+- [Start containers automatically, Docker docs](https://docs.docker.com/engine/containers/start-containers-automatically/) explains each restart policy.
+- [Running containers, Docker docs](https://docs.docker.com/engine/containers/run/) covers exit codes 125, 126 and 127 and memory limits.
+- [docker container logs, Docker docs](https://docs.docker.com/reference/cli/docker/container/logs/) covers `--follow`, `--tail` and `--since`.

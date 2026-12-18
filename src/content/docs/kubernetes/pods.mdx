@@ -1,0 +1,215 @@
+---
+title: Pods
+description: The smallest thing Kubernetes runs, how it gets an IP address, the phases it moves through, and how labels pick it out.
+sidebar:
+  order: 4
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="pod">pod</Term> is the smallest thing Kubernetes runs. It wraps one or more <Term id="container">containers</Term> that share one IP address and can share files. Your `shop-api` container never runs on its own in a cluster. It runs inside a pod, so when you read logs, open a shell or chase a crash, you are looking at a pod.
+
+<FrontendTerms to="localhost on your laptop">
+  On your laptop, the dev server on `localhost:3000` can call a mock API on `localhost:8080` because both run on one machine. Containers in one pod work the same way. They share a network, so one container reaches another on `localhost`.
+
+  **Where it stops being true.** Two containers in one pod cannot both listen on the same port, because they share one set of ports. And unlike your laptop's `localhost`, the pod's own address is reachable from every other pod in the cluster.
+</FrontendTerms>
+
+## How it works
+
+Most pods hold one container. Some add a helper container next to the main one, often called a sidecar, such as a proxy that handles TLS or an agent that ships logs. The helper and the main container start together, run on the same node and share one network.
+
+<Flow
+  title="A pod with a proxy container in front of the app"
+  caption="The two containers share one pod IP. The proxy reaches the app on localhost."
+  nodes={[
+    { id: 'web', label: 'shop-web pod', detail: '10.244.2.9' },
+    { id: 'proxy', label: 'proxy container', detail: 'port 8443' },
+    { id: 'app', label: 'shop-api container', detail: 'port 8080', highlight: true },
+  ]}
+  edges={[
+    { from: 'web', to: 'proxy', label: '10.244.1.17:8443' },
+    { from: 'proxy', to: 'app', label: 'localhost:8080' },
+  ]}
+  boundaries={[{ id: 'pod', label: 'Pod shop-api, IP 10.244.1.17', nodes: ['proxy', 'app'] }]}
+/>
+
+You rarely write a pod by hand. A Deployment creates pods from a template, as the [Deployments](/kubernetes/deployments/) lesson shows. A bare pod still helps you read one.
+
+```yaml title="shop-api-pod.yaml"
+apiVersion: v1
+kind: Pod
+metadata:
+  name: shop-api
+  namespace: shop
+  labels:
+    app: shop-api
+    tier: backend
+spec:
+  containers:
+    - name: shop-api
+      image: registry.example.com/shop/shop-api:1.4.0
+      ports:
+        - containerPort: 8080
+```
+
+### The pod IP
+
+Every pod gets its own <Term id="pod-ip">pod IP</Term>, a <Term id="private-address">private address</Term> from a range the cluster sets aside, such as `10.244.0.0/16`. Any pod can call any other pod at that address. The [Pod networking](/kubernetes/pod-networking/) lesson shows how.
+
+Pods are disposable. Kubernetes never moves a pod to another node. When a node fails or a release replaces a pod, a new pod with a new name and a new IP takes its place. So never hard-code a pod IP. Call a [Service](/kubernetes/services/) instead, which keeps one address while the pods behind it change.
+
+### Lifecycle and phases
+
+A pod's <Term id="pod-phase">phase</Term> is a one-word summary of where it is in its life. It lives in `status.phase`.
+
+| Phase | What it means |
+|---|---|
+| `Pending` | The cluster accepted the pod, but at least one container is not running yet. It may be waiting for a node or still pulling its image |
+| `Running` | The pod is on a node, all containers were created, and at least one is running or restarting |
+| `Succeeded` | Every container exited with success and will not restart. Typical for a one-off job |
+| `Failed` | Every container has stopped, and at least one exited with an error |
+| `Unknown` | The cluster cannot get the pod's state, usually because it lost contact with the node |
+
+The `STATUS` column of `kubectl get pods` is more detailed than the phase. It shows reasons such as `ContainerCreating`, `CrashLoopBackOff` or `Completed`. `CrashLoopBackOff` is not a phase. It means a container keeps exiting, and the kubelet waits longer before each restart. The pod's phase meanwhile still reads `Running`.
+
+By default the kubelet restarts a container that exits. The `RESTARTS` column counts those restarts. A high number means the container keeps dying.
+
+### Labels and selectors
+
+A <Term id="label">label</Term> is a key and value on an object, such as `app: shop-api`. Labels do not have to be unique. Many pods carry the same label, and that is the point. A <Term id="label-selector">label selector</Term> is a query on labels. Deployments use one to find their pods, and Services use one to decide which pods get traffic.
+
+| Selector | Picks pods where |
+|---|---|
+| `app=shop-api` | `app` is `shop-api` |
+| `app=shop-api,tier=backend` | Both are true. A comma means AND |
+| `tier!=frontend` | `tier` is anything except `frontend` |
+| `tier in (backend, worker)` | `tier` is one of the listed values |
+
+A typo in a label breaks the link without an error. A Service that selects `app: shop-api` sends nothing to pods labelled `app: shop_api`.
+
+## See it yourself
+
+List the pods with their labels.
+
+```sh frame="terminal" title="Show labels"
+kubectl get pods -n shop --show-labels
+```
+
+```text
+NAME                        READY   STATUS    RESTARTS   AGE   LABELS
+shop-api-7c9d8b6f5d-9wz4m   1/1     Running   0          2d    app=shop-api,pod-template-hash=7c9d8b6f5d
+shop-web-5f6d7c8b9a-k2lmn   1/1     Running   0          2d    app=shop-web,pod-template-hash=5f6d7c8b9a
+```
+
+`READY 1/1` means the pod's one container is ready to take traffic. The Deployment added `pod-template-hash` itself. Now select by label and print only the phase.
+
+```sh frame="terminal" title="Select by label, read the phase"
+kubectl get pods -n shop -l app=shop-api -o jsonpath='{.items[0].status.phase}{"\n"}'
+```
+
+```text
+Running
+```
+
+Last, describe the pod. This output is trimmed.
+
+```sh frame="terminal" title="Describe one pod"
+kubectl describe pod shop-api-7c9d8b6f5d-9wz4m -n shop
+```
+
+```text
+Name:             shop-api-7c9d8b6f5d-9wz4m
+Namespace:        shop
+Node:             node-1/10.0.1.11
+Labels:           app=shop-api
+                  pod-template-hash=7c9d8b6f5d
+Status:           Running
+IP:               10.244.1.17
+Containers:
+  shop-api:
+    Image:          registry.example.com/shop/shop-api:1.4.0
+    Port:           8080/TCP
+    State:          Running
+      Started:      Wed, 16 Dec 2026 09:14:02 +0000
+    Ready:          True
+    Restart Count:  0
+Events:           <none>
+```
+
+`Node` shows which machine runs the pod and that machine's address. `IP` is the pod IP. `Events` is where problems show up first, such as a failed image pull or a failed health check.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `STATUS` stays `Pending` | No node has room for the pod, or the image is still downloading | The Events section of `kubectl describe pod <pod-name>` |
+| `CrashLoopBackOff` and a rising `RESTARTS` count | The container starts and exits again and again | `kubectl logs <pod-name> --previous` to read the run that crashed |
+| `ImagePullBackOff` | The image name or tag is wrong, or the node lacks credentials for the [registry](/containers/registries/) | The Events section names the image and the error |
+| A Service or Deployment matches no pods | The labels on the pods do not match the selector | `kubectl get pods --show-labels` and compare with the selector |
+| A call to a hard-coded pod IP stopped working | The pod was replaced and the new one has a new IP | Call the Service name instead |
+
+The [Troubleshooting pods](/kubernetes/troubleshooting-pods/) lesson walks through each of these step by step.
+
+## Words to know
+
+<Terms ids={['pod', 'pod-ip', 'pod-phase', 'label', 'label-selector', 'container']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'sidecar-localhost',
+      question: 'A proxy container and the `shop-api` container run in the same pod. How does the proxy reach the app?',
+      options: [
+        'Through the Service name',
+        'On `localhost`, because they share one network',
+        'Through the node IP',
+        'It cannot reach it without an Ingress',
+      ],
+      answer: 1,
+      explanation: 'Containers in one pod share an IP and a set of ports, so `localhost:8080` reaches the app.',
+    },
+    {
+      id: 'crashloop-phase',
+      question: 'A pod shows `CrashLoopBackOff`. What is its phase most likely to be?',
+      options: ['`Pending`', '`Running`', '`Failed`', '`CrashLoopBackOff`'],
+      answer: 1,
+      explanation: '`CrashLoopBackOff` is a waiting reason for one container, not a phase. The pod is on a node with containers created, so its phase is `Running`.',
+    },
+    {
+      id: 'pod-ip-changes',
+      question: 'Your config points at `10.244.1.17:8080`. After a release, calls fail. Why?',
+      options: [
+        'Releases change the port',
+        'The release replaced the pod, and the new pod has a new IP',
+        'Pod IPs expire every hour',
+        'The node changed its IP',
+      ],
+      answer: 1,
+      explanation: 'Pods are replaced, not moved. A replacement gets a new IP, which is why you call a Service name instead.',
+    },
+    {
+      id: 'selector-typo',
+      question: 'A Service selects `app: shop-api`. The pods are labelled `app: shopapi`. What happens?',
+      options: [
+        'Kubernetes rejects the Service',
+        'The Service sends traffic to no pods, with no error',
+        'Kubernetes fixes the label',
+        'The Service picks the closest match',
+      ],
+      answer: 1,
+      explanation: 'A selector is an exact match. Nothing checks that it matches anything, so the Service just has no pods behind it.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Pods, Kubernetes docs](https://kubernetes.io/docs/concepts/workloads/pods/) defines pods and shows a sample manifest.
+- [Pod Lifecycle, Kubernetes docs](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/) details phases, container states and restarts.
+- [Labels and Selectors, Kubernetes docs](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/) covers both kinds of selector.

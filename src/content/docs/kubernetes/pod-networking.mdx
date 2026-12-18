@@ -1,0 +1,195 @@
+---
+title: Pod networking
+description: How every pod gets its own IP address, and how a packet sent to a Service address ends up at one pod.
+sidebar:
+  order: 16
+interchange: [network]
+express: 7
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+This is the last hop of the request. The Ingress has picked a [Service](/kubernetes/services/), and now a packet addressed to that Service has to reach one real `shop-api` pod, maybe on another machine. Two pieces make that work: a network plugin that gives every pod an address, and kube-proxy, which turns a Service address into a pod address.
+
+<FrontendTerms to="the dev server proxy">
+  In development, your app calls `/api/products` and the dev server proxy forwards it to `localhost:8080`. The browser never learns the real address. A Service works the same way. Callers use one stable address, and something forwards each call to a pod.
+
+  **Where it stops being true.** The dev proxy is a running program that reads HTTP. A Service address has no program behind it. Rules in the kernel of every node rewrite the destination of each packet as it leaves. They never read the URL, and they pick a pod once per connection, not once per request.
+</FrontendTerms>
+
+## How it works
+
+### Every pod gets an address
+
+Kubernetes sets three rules for the network. Each pod gets its own IP address, unique in the cluster. All containers in a pod share that address, so they reach each other on `localhost`. Any pod can reach any other pod by its address directly, on the same node or another one, with no address translation in between.
+
+Kubernetes does not build that network itself. A <Term id="cni">CNI plugin</Term> does. CNI, the Container Network Interface, is the standard that lets the kubelet ask a plugin to wire up each new pod. Calico, Cilium and Flannel are common plugins, and each cloud ships its own.
+
+Most plugins give each node a slice of addresses, its <Term id="pod-cidr">pod CIDR</Term>, and hand one address to each pod scheduled there. To carry traffic between nodes, a plugin either uses addresses the underlying network already routes, or wraps each pod packet inside a normal packet between node addresses. That wrapping is an <Term id="overlay-network">overlay network</Term>.
+
+| Idea | AWS (EKS) | Google Cloud (GKE) | Azure (AKS) |
+|---|---|---|---|
+| Default plugin | Amazon VPC CNI, pods get addresses from the VPC, the cloud's private network | VPC-native networking with alias IP ranges | Azure CNI, overlay or with addresses from a subnet |
+
+### A Service address is a set of rules
+
+A Service of type ClusterIP gets a virtual address such as `10.96.0.20`. No machine owns it. Instead, <Term id="kube-proxy">kube-proxy</Term>, an agent that runs on every node, watches the API for Services and their endpoints, the list of ready pod addresses behind each one. It writes kernel rules on its node. When a packet leaves a pod with destination `10.96.0.20:80`, the rules swap it for one pod, such as `10.0.2.15:8080`. That swap is destination <Term id="nat">NAT</Term>, network address translation, explained in the [NAT](/network/nat/) lesson.
+
+kube-proxy can write those rules with iptables, or with nftables, the newer replacement. A third mode, IPVS, which uses the Linux kernel's built-in load balancer, is deprecated. Some plugins, such as Cilium, can replace kube-proxy and do the same job themselves.
+
+<Flow
+  title="A request from the ingress controller to a shop-api pod"
+  caption="The ingress controller sends to the Service address. Rules on node 1 rewrite it to a pod address on node 2, and the CNI plugin carries it there."
+  nodes={[
+    { id: 'ingress', label: 'Ingress controller pod', detail: '10.0.1.8' },
+    { id: 'rules', label: 'kube-proxy rules', detail: 'Service 10.96.0.20:80' },
+    { id: 'pod', label: 'shop-api pod', detail: '10.0.2.15:8080', highlight: true },
+  ]}
+  edges={[
+    { from: 'ingress', to: 'rules', label: 'to 10.96.0.20:80' },
+    { from: 'rules', to: 'pod', label: 'to 10.0.2.15:8080' },
+  ]}
+  boundaries={[
+    { id: 'node1', label: 'Node 1, pods 10.0.1.0/24', nodes: ['ingress', 'rules'] },
+    { id: 'node2', label: 'Node 2, pods 10.0.2.0/24', nodes: ['pod'] },
+  ]}
+/>
+
+Step through the same request one packet at a time.
+
+<Sequence
+  client:visible
+  title="One connection from shop-web to shop-api"
+  caption="DNS gives the Service address. Node rules pick a pod. The reply is rewritten on the way back."
+  actors={[
+    { id: 'web', label: 'shop-web pod' },
+    { id: 'node1', label: 'Node 1 rules' },
+    { id: 'api', label: 'shop-api pod' },
+  ]}
+  messages={[
+    { from: 'web', to: 'node1', label: 'SYN to 10.96.0.20:80', note: 'shop-web looked up shop-api in cluster DNS and got the Service address. SYN is the first packet of a new TCP connection, and it leaves the pod toward that address.' },
+    { from: 'node1', to: 'api', label: 'SYN to 10.0.2.15:8080', note: 'The rules on node 1 pick one ready pod and rewrite the destination. The CNI plugin carries the packet to node 2.' },
+    { from: 'api', to: 'node1', label: 'SYN-ACK from 10.0.2.15', note: 'shop-api sees the real shop-web address, 10.0.1.23, as the source, so it replies straight to it. SYN-ACK is the answer that accepts the connection.' },
+    { from: 'node1', to: 'web', label: 'SYN-ACK from 10.96.0.20', note: 'Node 1 remembers the connection and rewrites the source back, so shop-web sees an answer from the address it called. Every later packet of this connection goes to the same pod.' },
+  ]}
+/>
+
+The name `shop-api` turned into `10.96.0.20` through cluster <Term id="dns">DNS</Term>, covered in [Cluster DNS](/kubernetes/cluster-dns/).
+
+## See it yourself
+
+See each pod's address and node.
+
+```sh frame="terminal" title="Pod addresses"
+kubectl get pods -n shop -o wide
+```
+
+```text
+NAME                        READY   STATUS    RESTARTS   AGE   IP          NODE     NOMINATED NODE   READINESS GATES
+shop-api-7d9c6b8f5d-4xk2p   1/1     Running   0          2d    10.0.2.15   node-2   <none>           <none>
+shop-api-7d9c6b8f5d-q8m2n   1/1     Running   0          2d    10.0.3.11   node-3   <none>           <none>
+shop-web-5f6b7c9d8e-j7v4t   1/1     Running   0          2d    10.0.1.23   node-1   <none>           <none>
+```
+
+Each address sits in its node's slice. Now compare with the Service and the endpoints behind it.
+
+```sh frame="terminal" title="Service address and endpoints"
+kubectl get service shop-api -n shop
+kubectl get endpointslices -n shop -l kubernetes.io/service-name=shop-api
+```
+
+```text
+NAME       TYPE        CLUSTER-IP   EXTERNAL-IP   PORT(S)   AGE
+shop-api   ClusterIP   10.96.0.20   <none>        80/TCP    30d
+NAME             ADDRESSTYPE   PORTS   ENDPOINTS             AGE
+shop-api-x7k2m   IPv4          8080    10.0.2.15,10.0.3.11   30d
+```
+
+The endpoints are the two pod addresses from the first command. If the list is empty, the Service has nowhere to send traffic. Last, call the Service from inside another pod.
+
+```sh frame="terminal" title="Call a Service from a pod"
+kubectl exec -n shop deploy/shop-web -- wget -qO- http://shop-api/healthz
+```
+
+```text
+{"status":"ok"}
+```
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `connection refused` on the Service address, at once | The Service has no endpoints, often because its selector matches no ready pod. kube-proxy rejects the call | `kubectl get endpointslices -n shop -l kubernetes.io/service-name=<name>` |
+| `connection refused` and the endpoints list is not empty | `targetPort` does not match the port the app listens on | Compare `targetPort` with the port in the container's start command |
+| `ping 10.96.0.20` gets no reply, yet HTTP works | Service rules only cover the ports the Service lists, so `ping` has nothing to match | Test with the real port, using `wget` or `curl` |
+| Pods on one node cannot reach pods on another | The CNI plugin is broken on a node, or a cloud firewall blocks traffic between nodes | The CNI plugin's pods in `kube-system`, then the node firewall rules |
+| New pods stay in `ContainerCreating` with a `FailedCreatePodSandBox` event | The CNI plugin could not give the pod an address, often because the node's slice is full | The CNI plugin's logs, then free addresses in the subnet |
+
+## Words to know
+
+<Terms ids={['cni', 'pod-cidr', 'overlay-network', 'kube-proxy']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'who-owns-clusterip',
+      question: 'Which machine answers for the Service address `10.96.0.20`?',
+      options: [
+        'The control plane node',
+        'No machine. Rules on each node rewrite packets sent to it',
+        'The first pod behind the Service',
+        'The ingress controller',
+      ],
+      answer: 1,
+      explanation: 'A ClusterIP is virtual. kube-proxy rules on the sending node swap it for a pod address.',
+    },
+    {
+      id: 'same-pod',
+      question: '`shop-web` keeps one HTTP keep-alive connection to `shop-api` open. Two new `shop-api` pods start. Why does `shop-web` still send every request to the old pod?',
+      options: [
+        'New pods are never added to a Service',
+        'The rules pick a pod once per connection, and the open connection stays on its pod',
+        'DNS caches the pod name',
+        'The CNI plugin blocks new pods for one hour',
+      ],
+      answer: 1,
+      explanation: 'kube-proxy works on connections, not HTTP requests. A long-lived connection stays on one pod until it closes.',
+    },
+    {
+      id: 'empty-endpoints',
+      question: 'The Service exists, but `ENDPOINTS` shows `<none>`. What is the most likely cause?',
+      options: [
+        'The Service selector matches no ready pod',
+        'The CNI plugin is missing',
+        'The Service has the wrong ClusterIP',
+        'Pods cannot have IP addresses',
+      ],
+      answer: 0,
+      explanation: 'Endpoints list ready pods whose labels match the selector. Check the labels and the readiness probes.',
+    },
+    {
+      id: 'pod-to-pod',
+      question: 'Pod A on node 1 calls pod B on node 2 by pod address. What does pod B see as the source address?',
+      options: [
+        'The address of node 1',
+        'The address of pod A',
+        'The Service address',
+        'The address of the ingress controller',
+      ],
+      answer: 1,
+      explanation: 'The Kubernetes network model says pods reach each other with no address translation, so B sees A.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Services, load balancing and networking](https://kubernetes.io/docs/concepts/services-networking/) sets out the Kubernetes network model.
+- [Virtual IPs and Service proxies](https://kubernetes.io/docs/reference/networking/virtual-ips/) explains each kube-proxy mode.
+- [Network plugins](https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/) describes how CNI plugins attach to the kubelet.

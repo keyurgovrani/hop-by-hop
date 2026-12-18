@@ -1,0 +1,182 @@
+---
+title: Registries
+description: Where images live between the build and the server, how push and pull work, and how to read a full image name.
+sidebar:
+  order: 4
+interchange: [delivery]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="container-registry">container registry</Term> is a server that stores images. Your build pushes an image to it, and every server that runs the app pulls the image from it. You meet registries when a deploy fails with "pull access denied", or when someone asks which registry the image came from.
+
+<FrontendTerms to="the npm registry">
+  `npm publish` uploads a package to the npm registry, and `npm install` downloads it on any machine. `docker push` and `docker pull` do the same for images. A private registry with a login works like a private npm scope with an auth token in `.npmrc`.
+
+  **Where it stops being true.** npm resolves a version range to one exact version and records it in your lockfile. Docker has no lockfile. A tag is resolved again on every pull, so the same command can fetch a different image tomorrow.
+</FrontendTerms>
+
+## How it works
+
+### The full name of an image
+
+You usually type short names such as `node:24-slim`, and Docker fills in the rest. Here is a full name, split into its parts in the table below.
+
+```text
+registry.example.com:5000/shop/shop-web:1.4.0
+```
+
+| Part | Example | When you leave it out |
+|---|---|---|
+| Registry host and port | `registry.example.com:5000` | Docker uses Docker Hub, `docker.io` |
+| Namespace | `shop` | On Docker Hub, `library`, which holds the official images |
+| Repository | `shop-web` | Required |
+| Tag | `1.4.0` | `latest` |
+| Digest | `@sha256:...` | Optional. If present, it wins over the tag |
+
+So `node:24-slim` is really `docker.io/library/node:24-slim`. An <Term id="image-repository">image repository</Term>, such as `shop/shop-web`, is one named collection of images inside a registry, usually one per app. It holds many tags, one per release.
+
+The host part also tells Docker where to send the image. To push to your own registry, you tag the image with that registry's host first.
+
+### Push and pull
+
+An image is uploaded as separate layers plus a small file called a manifest, which lists the layers by digest. That split saves time in both directions. A push skips layers the registry already has, and a pull skips layers the machine already has. Step through a push from CI, short for continuous integration, the system that builds and tests each commit, and then a pull on a server.
+
+<Sequence
+  client:visible
+  title="Pushing an image from CI and pulling it on a server"
+  caption="The registry stores layers and a manifest. Push and pull both skip layers the other side already has."
+  actors={[
+    { id: 'ci', label: 'CI job' },
+    { id: 'registry', label: 'registry.example.com' },
+    { id: 'server', label: 'Server' },
+  ]}
+  messages={[
+    { from: 'ci', to: 'registry', label: 'Log in with a token', note: 'The registry checks the token and returns a short-lived session. Without it, a private registry refuses both push and pull.' },
+    { from: 'ci', to: 'registry', label: 'Do you have these layers?', note: 'Docker asks about each layer by digest. The base image layers are usually already there.' },
+    { from: 'ci', to: 'registry', label: 'Upload new layers', note: 'Only the layers that changed are uploaded, often just the app code.' },
+    { from: 'ci', to: 'registry', label: 'Upload manifest as shop-web:1.4.0', note: 'The manifest lists every layer. The registry stores it, computes its digest and points the tag at it.' },
+    { from: 'server', to: 'registry', label: 'Get manifest for shop-web:1.4.0', note: 'The server logs in the same way, then asks what the tag points at right now.' },
+    { from: 'registry', to: 'server', label: 'Manifest, digest sha256:...', note: 'The answer names every layer. The server compares the list with what it already has on disk.' },
+    { from: 'server', to: 'registry', label: 'Download missing layers', note: 'Only the missing layers come down. The server can now start a container from the image.' },
+  ]}
+/>
+
+### Public and private registries
+
+Docker Hub is the default public registry, and the official images such as `node` and `postgres` live there. Anyone can pull a public image. Your company's images belong in a private registry, where every pull and push needs a login. Each cloud provider sells one, and it sits close to the servers that pull from it.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Private image registry | Amazon Elastic Container Registry, ECR | Artifact Registry | Azure Container Registry |
+
+GitHub also runs one at `ghcr.io`, and you can host your own.
+
+### Logging in
+
+`docker login <host>` asks for a user name and a password or token, then stores the credential. Docker Desktop keeps it in your operating system's keychain. Without a credential store, Docker writes it into `~/.docker/config.json` in base64, which is an encoding, not encryption. Anyone who can read that file can use your login. In CI, pass a short-lived token on standard input with `--password-stdin`, so it never appears in the command line or the logs. The [delivery line](/delivery/building-images-in-ci/) builds that CI job.
+
+## See it yourself
+
+Log in, tag the image with the registry host, and push it.
+
+```sh frame="terminal" title="Log in, tag and push"
+echo "$REGISTRY_TOKEN" | docker login registry.example.com -u ci-bot --password-stdin
+docker tag shop-web:1.4.0 registry.example.com/shop/shop-web:1.4.0
+docker push registry.example.com/shop/shop-web:1.4.0
+```
+
+```text
+Login Succeeded
+The push refers to repository [registry.example.com/shop/shop-web]
+8c1e5b7a2f93: Pushed
+4d2a9f6c1e08: Pushed
+a3b5c80a4eba: Layer already exists
+1.4.0: digest: sha256:7e2b4c9d1a6f3e8b0c5d2a7f9e1b4c6d8a3f5e7b9c1d2e4f6a8b0c3d5e7f9a1b size: 1789
+```
+
+`Pushed` layers were new. `Layer already exists` was skipped. The last line is the digest the tag points at. Record it in your deploy log, because the tag can move later and the digest cannot.
+
+On the server, pull by tag or by that digest.
+
+```sh frame="terminal" title="Pull on the server"
+docker pull registry.example.com/shop/shop-web@sha256:7e2b4c9d1a6f3e8b0c5d2a7f9e1b4c6d8a3f5e7b9c1d2e4f6a8b0c3d5e7f9a1b
+```
+
+```text
+sha256:7e2b4c9d1a6f3e8b0c5d2a7f9e1b4c6d8a3f5e7b9c1d2e4f6a8b0c3d5e7f9a1b: Pulling from shop/shop-web
+2b1c7e4f9a05: Already exists
+a3b5c80a4eba: Already exists
+4d2a9f6c1e08: Pull complete
+8c1e5b7a2f93: Pull complete
+Digest: sha256:7e2b4c9d1a6f3e8b0c5d2a7f9e1b4c6d8a3f5e7b9c1d2e4f6a8b0c3d5e7f9a1b
+Status: Downloaded newer image for registry.example.com/shop/shop-web@sha256:7e2b4c9d1a6f3e8b0c5d2a7f9e1b4c6d8a3f5e7b9c1d2e4f6a8b0c3d5e7f9a1b
+registry.example.com/shop/shop-web@sha256:7e2b4c9d1a6f3e8b0c5d2a7f9e1b4c6d8a3f5e7b9c1d2e4f6a8b0c3d5e7f9a1b
+```
+
+`Already exists` marks base layers the server had from an earlier pull. Only the two new layers came down.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `pull access denied for shop-web, repository does not exist or may require 'docker login'` | The name has no registry host, so Docker looked on Docker Hub, or you are not logged in | Write the full name with the host, then run `docker login <host>` |
+| `manifest for ... not found: manifest unknown` | The repository exists but that tag does not | List the tags in the registry's web page or CLI, and check for a typo |
+| `denied: requested access to the resource is denied` on push | Your login can read but not write, or the namespace belongs to someone else | The token's permissions and the namespace in the image name |
+| `toomanyrequests: You have reached your pull rate limit` | Docker Hub limits pulls without a login, and many servers share one public address | Log in to Docker Hub, or copy the base images into your own registry |
+
+## Words to know
+
+<Terms ids={['container-registry', 'image-repository', 'image-tag', 'image-digest']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'short-name',
+      question: 'You run `docker pull shop-web:1.4.0` on a server and get "pull access denied". The image is in `registry.example.com`. Why?',
+      options: [
+        'The tag is wrong',
+        'Without a host in the name, Docker looked on Docker Hub',
+        'The server has no internet',
+        'Registries only accept digests',
+      ],
+      answer: 1,
+      explanation: 'A name with no host means Docker Hub. Use `registry.example.com/shop/shop-web:1.4.0`.',
+    },
+    {
+      id: 'layer-exists',
+      question: 'A push prints `Layer already exists` for most layers. What does that tell you?',
+      options: [
+        'The push failed',
+        'The registry already had those layers, so Docker skipped uploading them',
+        'Someone else pushed the same tag',
+        'The image has no new code',
+      ],
+      answer: 1,
+      explanation: 'Layers are named by digest. The registry only needs the ones it does not have, usually your code layers.',
+    },
+    {
+      id: 'config-json',
+      question: 'Why is a registry password in `~/.docker/config.json` a risk on a shared build machine?',
+      options: [
+        'The file is uploaded with every image',
+        'Without a credential store it is only base64, which anyone who reads the file can decode',
+        'Docker deletes it after one push',
+        'It disables pulls from Docker Hub',
+      ],
+      answer: 1,
+      explanation: 'Base64 is an encoding, not encryption. Use a credential store, or short-lived tokens in CI.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [docker image tag, Docker docs](https://docs.docker.com/reference/cli/docker/image/tag/) gives the full image name format and its defaults.
+- [docker login, Docker docs](https://docs.docker.com/reference/cli/docker/login/) covers `--password-stdin` and where credentials are stored.
+- [docker image pull, Docker docs](https://docs.docker.com/reference/cli/docker/image/pull/) shows pulling by tag and by digest.

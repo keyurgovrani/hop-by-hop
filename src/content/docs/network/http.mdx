@@ -1,0 +1,222 @@
+---
+title: HTTP
+description: The request and response format under every fetch() call, and how its three versions use connections.
+sidebar:
+  order: 10
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="http">HTTP</Term>, the Hypertext Transfer Protocol, is the format a browser and a server use to ask for things and answer. Every `fetch()` call, every image and every script tag becomes an HTTP request. You already read HTTP in the DevTools Network panel. This lesson covers the part DevTools hides, which is how requests share connections.
+
+<FrontendTerms to="fetch()">
+  `fetch(url, { method, headers, body })` maps straight onto an HTTP request: a method, a path, headers and a body. `response.status` and `response.headers` are the first parts of the HTTP response.
+
+  **Where it stops being true.** `fetch()` hides the connection. The browser decides how many connections to open, which HTTP version to speak and when to reuse a connection. It also sets some headers itself, such as `Host` and `Connection`, and your code cannot change them.
+</FrontendTerms>
+
+## How it works
+
+An HTTP/1.1 request is plain text. The first line holds the method, the path and the version. Header lines follow, then a blank line, then an optional body.
+
+```http title="A request"
+POST /api/cart HTTP/1.1
+Host: shop.example.com
+Content-Type: application/json
+Content-Length: 24
+
+{"sku":"tea-42","qty":1}
+```
+
+The response has the same shape. Its first line holds the version and a <Term id="status-code">status code</Term>, a three-digit number that says how the request went.
+
+```http title="The response"
+HTTP/1.1 201 Created
+Content-Type: application/json
+Cache-Control: no-store
+
+{"cartId":"c-7781"}
+```
+
+### Methods
+
+The <Term id="http-method">method</Term> says what the client wants done. Two properties matter for the network. A safe method only reads. An <Term id="idempotent-method">idempotent method</Term> has the same effect whether it runs once or five times. Proxies, load balancers and browsers may resend an idempotent request after a dropped connection. They should never resend a `POST` on their own, because a second `POST` can place a second order.
+
+| Method | Usual use | Safe | Idempotent |
+|---|---|---|---|
+| `GET` | Read a resource | Yes | Yes |
+| `HEAD` | Read only the headers | Yes | Yes |
+| `OPTIONS` | Ask what is allowed, as in a CORS preflight | Yes | Yes |
+| `POST` | Create something or run an action | No | No |
+| `PUT` | Replace a resource | No | Yes |
+| `PATCH` | Change part of a resource | No | No |
+| `DELETE` | Remove a resource | No | Yes |
+
+### Status code families
+
+The first digit of a status code gives its family.
+
+| Family | Meaning | Examples |
+|---|---|---|
+| `1xx` | Informational, keep going | `101 Switching Protocols` for WebSockets |
+| `2xx` | Success | `200 OK`, `201 Created`, `204 No Content` |
+| `3xx` | Redirect, look elsewhere | `301`, `302`, `304 Not Modified`, `308` |
+| `4xx` | The request was wrong | `400`, `401`, `403`, `404`, `429` |
+| `5xx` | The server, or something in front of it, failed | `500`, `502`, `503`, `504` |
+
+A `5xx` does not always come from your app. A proxy or load balancer in the path can answer on the app's behalf, as the [reading HTTP errors lesson](/operations/reading-http-errors/) shows.
+
+### Headers
+
+An <Term id="http-header">HTTP header</Term> is one name and value pair of metadata. `Host` names the site, so one server can host many sites on one address. `Content-Type` says what the body is. `Cache-Control` says who may store the response. Header names are case-insensitive, and HTTP/2 sends them in lowercase.
+
+### Connections and versions
+
+HTTP rides on a TCP connection, covered in the [TCP and UDP lesson](/network/tcp-and-udp/). Opening one costs a round trip, and setting up <Term id="tls">TLS</Term> on top costs another. So reuse matters. With <Term id="keep-alive">keep-alive</Term>, the connection stays open after a response and carries the next request. HTTP/1.1 does this by default.
+
+Step through two requests on one HTTP/1.1 connection.
+
+<Sequence
+  client:visible
+  title="Two requests on one HTTP/1.1 connection"
+  caption="The connection is reused, but the second request waits for the first response."
+  actors={[
+    { id: 'browser', label: 'Browser' },
+    { id: 'server', label: 'shop-web' },
+  ]}
+  messages={[
+    { from: 'browser', to: 'server', label: 'Open TCP and TLS', note: 'The browser pays the setup round trips once for this connection.' },
+    { from: 'browser', to: 'server', label: 'GET /app.js', note: 'The first request goes out on the new connection.' },
+    { from: 'server', to: 'browser', label: '200, 180 KB of script', note: 'Until this whole response arrives, nothing else can use the connection.' },
+    { from: 'browser', to: 'server', label: 'GET /app.css', note: 'Keep-alive lets the second request reuse the open connection, so there is no new setup cost.' },
+    { from: 'server', to: 'browser', label: '200, 40 KB of styles', note: 'One request at a time per connection is the HTTP/1.1 limit.' },
+  ]}
+/>
+
+That limit is <Term id="head-of-line-blocking">head-of-line blocking</Term>. A slow response at the front holds up everything behind it. Browsers work around it by opening several connections per host, commonly 6. A page that needs 40 files from one host over HTTP/1.1 sends 6 at a time, and the rest wait. DevTools shows the wait as "Queueing" or "Stalled".
+
+<Term id="http-2">HTTP/2</Term> fixes this with <Term id="multiplexing">multiplexing</Term>. It splits every request and response into small binary frames and interleaves many of them on one connection. Browsers speak HTTP/2 only over TLS, and the two sides agree on the version during the TLS handshake. HTTP/2 still runs on TCP, though, and TCP delivers bytes in order. One lost packet stalls every stream on the connection until it is resent.
+
+<Term id="http-3">HTTP/3</Term> moves to QUIC, a transport that runs on UDP and handles each stream on its own. A lost packet now stalls only its own stream. A server announces HTTP/3 with an `alt-svc` header, and the browser tries QUIC on a later request.
+
+| Version | Runs on | Requests in flight per connection | Wire format |
+|---|---|---|---|
+| HTTP/1.1 | TCP | One | Text |
+| HTTP/2 | TCP, with TLS in browsers | Many | Binary frames |
+| HTTP/3 | QUIC over UDP | Many, each stalls on its own | Binary frames |
+
+Each hop picks its own version. Your browser may speak HTTP/2 to a load balancer that speaks HTTP/1.1 to your app. A corporate proxy that only speaks HTTP/1.1 brings the 6-connection limit back for everyone behind it.
+
+## See it yourself
+
+`curl -v` prints the request lines it sends with `>` and the response lines it gets with `<`.
+
+```sh frame="terminal" title="See the request and response headers"
+curl -sv -o /dev/null https://shop.example.com/ 2>&1 | grep -E '^[<>]'
+```
+
+```text
+> GET / HTTP/2
+> Host: shop.example.com
+> User-Agent: curl/8.7.1
+> Accept: */*
+>
+< HTTP/2 200
+< content-type: text/html; charset=utf-8
+< cache-control: no-cache
+< alt-svc: h3=":443"; ma=86400
+```
+
+The server agreed to HTTP/2, which is why the response headers are lowercase. The `alt-svc` line offers HTTP/3 on port 443 for the next 86400 seconds.
+
+Ask for each version and print only the version and status that came back.
+
+```sh frame="terminal" title="Compare versions"
+curl -s -o /dev/null -w '%{http_version} %{http_code}\n' --http1.1 https://shop.example.com/
+curl -s -o /dev/null -w '%{http_version} %{http_code}\n' https://shop.example.com/
+```
+
+```text
+1.1 200
+2 200
+```
+
+In the browser, open DevTools, go to the Network panel, right-click a column header and turn on "Protocol". Each row then shows `http/1.1`, `h2` or `h3`.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| Many requests sit in "Stalled" or "Queueing" in DevTools | They share HTTP/1.1 connections to one host, 6 at a time | The Protocol column. If it says `http/1.1`, find the hop that will not speak HTTP/2 |
+| `405 Method Not Allowed` | The route exists but does not accept that method | The method in your `fetch()` call and the `allow` response header |
+| `431 Request Header Fields Too Large` | The request headers grew past the server's limit, often from large cookies | The size of the `Cookie` header in DevTools |
+| A redirect loop, "too many redirects" | A proxy ends HTTPS and calls the app over HTTP, and the app redirects to HTTPS again | Whether the app reads `X-Forwarded-Proto`, covered in the [proxies lesson](/network/proxies/) |
+
+## Words to know
+
+<Terms ids={['http', 'http-method', 'idempotent-method', 'status-code', 'http-header', 'keep-alive', 'head-of-line-blocking', 'multiplexing', 'http-2', 'http-3']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'queueing',
+      question: 'A page loads 30 small images from one host over HTTP/1.1, and DevTools shows most of them waiting before they start. Why?',
+      options: [
+        'The images are too large for HTTP',
+        'The browser opens about 6 connections per host, and each carries one request at a time',
+        'DNS has to run once per image',
+        'HTTP/1.1 does not support keep-alive',
+      ],
+      answer: 1,
+      explanation: 'With HTTP/1.1, each connection handles one request at a time and the browser caps connections per host. HTTP/2 sends all 30 on one connection.',
+    },
+    {
+      id: 'retry-method',
+      question: 'A proxy loses the connection to the app halfway through a request. Which request could it safely send again on its own?',
+      options: [
+        '`POST /api/orders`',
+        '`PATCH /api/cart`',
+        '`PUT /api/profile` with the full profile',
+        'None, HTTP never allows a resend',
+      ],
+      answer: 2,
+      explanation: 'PUT is idempotent. Sending the same full profile twice leaves the same result. A second POST could create a second order.',
+    },
+    {
+      id: 'lossy-network',
+      question: 'On a phone with a weak signal, why can HTTP/3 feel faster than HTTP/2?',
+      options: [
+        'HTTP/3 compresses images',
+        'HTTP/3 skips encryption',
+        'A lost packet stalls only its own stream instead of every stream on the connection',
+        'HTTP/3 opens 6 connections per host',
+      ],
+      answer: 2,
+      explanation: 'HTTP/2 shares one in-order TCP connection, so one loss blocks all streams. QUIC handles each stream on its own.',
+    },
+    {
+      id: 'who-sent-5xx',
+      question: 'Your app logs show no request, but the browser got a `502`. What does that suggest?',
+      options: [
+        'The app crashed after logging',
+        'Something in front of the app, such as a proxy or load balancer, answered',
+        'The browser made up the status code',
+        'The request had a bad method',
+      ],
+      answer: 1,
+      explanation: 'A 502 often comes from a proxy that could not get a good answer from the app. If the app never logged the request, it never got it.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Overview of HTTP, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview) walks through requests, responses and the protocol's history.
+- [HTTP response status codes, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status) lists every code by family.
+- [Connection management in HTTP/1.x, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Connection_management_in_HTTP_1.x) explains keep-alive, pipelining and parallel connections.
+- [RFC 9110, HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) defines methods, status codes and headers for every HTTP version.

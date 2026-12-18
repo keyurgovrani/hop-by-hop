@@ -1,0 +1,215 @@
+---
+title: Writing a Dockerfile
+description: Build a small, cache-friendly image for a Node.js app, one instruction at a time, with a multi-stage build and a .dockerignore.
+sidebar:
+  order: 3
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="dockerfile">Dockerfile</Term> is a text file of instructions that tells Docker how to build an image. Docker reads it from top to bottom, and most instructions add one layer. You will write one the first time your app needs to run somewhere other than `npm run dev`.
+
+<FrontendTerms to="a CI build script">
+  A CI job checks out the repository, installs Node.js, runs `npm ci`, then runs `npm run build`. A Dockerfile is the same list of steps, written down once. The output is not a `dist` folder but an image that holds Node.js, the packages and the built app together.
+
+  **Where it stops being true.** A CI job starts on a machine that already has tools on it. A Dockerfile starts from the base image you name and nothing else. If a tool is not in that image and you do not install it, it does not exist.
+</FrontendTerms>
+
+## How it works
+
+Here is a complete Dockerfile for a Node.js web server called `shop-web`. The app compiles TypeScript into `dist/` with `npm run build`, and production starts it with `node dist/server.js`.
+
+```dockerfile title="Dockerfile"
+# Stage 1: install everything and build.
+FROM node:24-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+# Stage 2: only what production needs.
+FROM node:24-slim
+ENV NODE_ENV=production
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY --from=build /app/dist ./dist
+USER node
+EXPOSE 3000
+CMD ["node", "dist/server.js"]
+```
+
+### Each instruction
+
+| Instruction | What it does |
+|---|---|
+| `FROM node:24-slim AS build` | Starts from a <Term id="base-image">base image</Term> and names this stage `build` |
+| `WORKDIR /app` | Sets the folder later instructions run in. Docker creates it if it is missing |
+| `COPY package.json package-lock.json ./` | Copies files from your project into the image |
+| `RUN npm ci` | Runs a command while building and saves the result as a layer |
+| `ENV NODE_ENV=production` | Sets an environment variable for the build steps after it and for the running app |
+| `COPY --from=build /app/dist ./dist` | Copies files out of an earlier stage instead of from your project |
+| `USER node` | Runs everything after it, including the app, as the `node` user instead of root |
+| `EXPOSE 3000` | Documents the port the app listens on. It does not open or publish the port |
+| `CMD ["node", "dist/server.js"]` | The command the container runs when it starts |
+| `ENTRYPOINT` | Not in this file. Sets a program that always runs, and `CMD` becomes its arguments. The `node` image sets `docker-entrypoint.sh`, which then runs your `CMD` |
+| `ARG` | Not in this file. A variable for the build only, set with `docker build --build-arg`. It is not kept in the final image |
+
+Three details matter in that table.
+
+The order of the two `COPY` steps is on purpose. The package files go in first and `npm ci` runs, then the rest of the source. A code change only rebuilds from `COPY . .` down, and the install comes from the cache. The [images and layers lesson](/containers/images-and-layers/) explains why.
+
+`CMD` uses the exec form, a JSON list of strings. The shell form, `CMD node dist/server.js`, runs your app under `/bin/sh -c`, and the shell does not pass signals on. When Docker asks the app to stop, the app never hears it and gets killed after a timeout. The exec form also skips `npm start`, which adds an extra process between Docker and Node.js.
+
+The exec form makes your app process 1 inside the container. Linux treats process 1 specially. It ignores a stop signal unless the program listens for it, and Node.js does not listen by default. Either handle the signal in your code with `process.on('SIGTERM', ...)` and close the server, or start the container with `docker run --init`, which puts a tiny init program in front of Node.js to pass signals on.
+
+`EXPOSE` is a note for humans and tools. The port only becomes reachable when you publish it with `-p` at run time, covered in [container networking](/containers/container-networking/).
+
+### Choosing a base image
+
+The base image decides what your image contains before your first instruction. For Node.js the common choices are the full `node:24`, which includes compilers and many system packages, `node:24-slim`, a smaller Debian with only what Node.js needs, and `node:24-alpine`, smaller again and built on Alpine Linux. Alpine uses a different C library, called musl, so a package with native code can break on it. Start with `-slim` and move only when you have a reason.
+
+### Multi-stage builds
+
+A <Term id="multi-stage-build">multi-stage build</Term> uses more than one `FROM`. Each `FROM` starts a new stage from a clean base. The final image holds only the last stage. Everything in earlier stages, such as TypeScript, test tools and dev dependencies, stays behind unless you copy it forward with `COPY --from`.
+
+<Flow
+  title="Files moving through a two-stage build"
+  caption="The build stage turns source into dist. The runtime stage takes only dist and production packages. The build stage is thrown away."
+  nodes={[
+    { id: 'source', label: 'Your project', detail: 'src, package.json' },
+    { id: 'build', label: 'build stage', detail: 'all deps, tsc' },
+    { id: 'runtime', label: 'runtime stage', detail: 'prod deps only', highlight: true },
+    { id: 'image', label: 'shop-web:1.4.0', detail: 'final image' },
+  ]}
+  edges={[
+    { from: 'source', to: 'build', label: 'COPY . .' },
+    { from: 'build', to: 'runtime', label: 'COPY --from=build' },
+    { from: 'runtime', to: 'image' },
+  ]}
+/>
+
+### What gets sent to the build
+
+When you run `docker build .`, the dot is the <Term id="build-context">build context</Term>, the folder whose files Docker sends to the builder. `COPY` can only read from it. A <Term id="dockerignore">.dockerignore</Term> file in the root of the context lists paths to leave out.
+
+```text title=".dockerignore"
+node_modules
+dist
+.git
+.env
+npm-debug.log
+```
+
+Leaving out `node_modules` keeps your laptop's packages, which may be built for macOS, out of a Linux image. Leaving out `.env` keeps local secrets out of every layer.
+
+## See it yourself
+
+Build the image and give it a name and tag with `-t`.
+
+```sh frame="terminal" title="Build the image"
+docker build -t shop-web:1.4.0 .
+```
+
+```text
+[+] Building 21.4s (15/15) FINISHED
+ => [internal] load build definition from Dockerfile               0.0s
+ => [internal] load .dockerignore                                  0.0s
+ => [build 1/6] FROM docker.io/library/node:24-slim                2.1s
+ => [build 4/6] RUN npm ci                                        11.8s
+ => [build 6/6] RUN npm run build                                  4.2s
+ => [stage-1 4/5] RUN npm ci --omit=dev                            6.3s
+ => [stage-1 5/5] COPY --from=build /app/dist ./dist               0.1s
+ => exporting to image                                             0.4s
+ => => naming to docker.io/library/shop-web:1.4.0                  0.0s
+```
+
+Each line is one step. `build` and `stage-1` name the two stages, because the second `FROM` has no `AS`. Change one file in `src/` and build again.
+
+```text
+ => CACHED [build 4/6] RUN npm ci                                  0.0s
+ => [build 5/6] COPY . .                                           0.2s
+ => [build 6/6] RUN npm run build                                  4.0s
+ => CACHED [stage-1 4/5] RUN npm ci --omit=dev                     0.0s
+```
+
+`CACHED` means Docker reused the layer. Both installs were skipped, and only the copy and the build ran again.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `failed to compute cache key` with `not found` on a `COPY` step | The file is outside the folder you passed to `docker build`, or `.dockerignore` excludes it | The path after `docker build` and the lines in `.dockerignore` |
+| `docker stop` takes 10 seconds, then the app dies | The stop signal never reaches the app, because `CMD` uses the shell form or Node.js runs as process 1 with no handler | Use the exec form of `CMD`, then add a `SIGTERM` handler or run with `--init` |
+| `Error: Cannot find module` when the container starts | A file the app needs was built but never copied into the final stage | The `COPY --from` lines in the last stage |
+| `npm ci` fails on a native package only in the image | The image has a different C library or lacks build tools, often with `-alpine` | Try the `-slim` base, or install the build tools in the build stage |
+
+## Words to know
+
+<Terms ids={['dockerfile', 'base-image', 'multi-stage-build', 'build-context', 'dockerignore', 'build-cache']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'expose-publish',
+      question: 'Your Dockerfile has `EXPOSE 3000`. You run the container without `-p` and `curl localhost:3000` fails from your laptop. Why?',
+      options: [
+        '`EXPOSE` only documents the port. Publishing needs `-p` at run time',
+        'The app must listen on port 80',
+        '`EXPOSE` needs the `USER` instruction',
+        'Port 3000 is blocked inside every container',
+      ],
+      answer: 0,
+      explanation: '`EXPOSE` is a note. Only publishing with `-p` maps a host port to the container.',
+    },
+    {
+      id: 'shell-form',
+      question: 'With `CMD npm start`, `docker stop` always waits 10 seconds before the app dies. What is the first fix?',
+      options: [
+        'Add `EXPOSE`',
+        'Use the exec form, such as `CMD ["node", "dist/server.js"]`',
+        'Run the container with `-d`',
+        'Add `.env` to `.dockerignore`',
+      ],
+      answer: 1,
+      explanation: 'The shell form runs a shell that does not pass the stop signal on. The exec form makes Node.js the process that receives it. Node.js still needs a SIGTERM handler or `--init` to act on it.',
+    },
+    {
+      id: 'final-stage',
+      question: 'In a two-stage build, where does TypeScript end up?',
+      options: [
+        'In the final image, because every stage is merged',
+        'Only in the build stage, unless you copy it forward with `COPY --from`',
+        'In the base image',
+        'In the build context',
+      ],
+      answer: 1,
+      explanation: 'The final image is only the last stage. Earlier stages are discarded except for what you copy forward.',
+    },
+    {
+      id: 'dockerignore-modules',
+      question: 'Why put `node_modules` in `.dockerignore` when the image runs `npm ci` anyway?',
+      options: [
+        'Docker cannot copy folders',
+        'Your local packages may be built for another operating system, and sending them slows every build',
+        'npm refuses to run if `node_modules` exists',
+        'It makes the tag shorter',
+      ],
+      answer: 1,
+      explanation: 'The image should install its own Linux packages. Sending your laptop copy wastes time and can overwrite the right ones.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Dockerfile reference, Docker docs](https://docs.docker.com/reference/dockerfile/) defines every instruction and the exec and shell forms.
+- [Multi-stage builds, Docker docs](https://docs.docker.com/build/building/multi-stage/) shows `AS`, `COPY --from` and `--target`.
+- [Build context, Docker docs](https://docs.docker.com/build/concepts/context/) explains what gets sent to the builder and how `.dockerignore` works.
+- [Docker and Node.js best practices, Node.js Docker team](https://github.com/nodejs/docker-node/blob/main/docs/BestPractices.md) covers the `node` user, `NODE_ENV` and running Node.js directly.

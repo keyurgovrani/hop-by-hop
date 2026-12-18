@@ -1,0 +1,174 @@
+---
+title: Thinking about security
+description: What security protects, how to list what can go wrong, and why every system needs more than one wall.
+sidebar:
+  order: 1
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Security is the work of keeping a system doing what it should when someone tries to make it do something else. Every lesson on this line teaches one control, such as a firewall or a certificate. This lesson gives you the questions that decide which controls a system needs and where they go.
+
+<FrontendTerms to="form validation">
+  You validate a form in the browser so the user gets fast feedback. You validate it again on the server, because anyone can skip the browser and send the request with `curl`. That second check is the security mindset in small. You never trust one check, and you never trust input that came from outside.
+
+  **Where it stops being true.** Form validation guards one input. Security covers every way into the system, including the ones nobody built on purpose, such as an open port or a forgotten test page.
+</FrontendTerms>
+
+## How it works
+
+### What you protect
+
+Security protects three things, often called the <Term id="cia-triad">CIA triad</Term>.
+
+| Property | It means | It breaks when |
+|---|---|---|
+| Confidentiality | Only the right people read the data | A database backup sits in a public bucket |
+| Integrity | Nobody changes data without being noticed | A script on a third-party CDN gets replaced with a card skimmer |
+| Availability | The service answers when people need it | A flood of requests makes checkout time out |
+
+Name which property a control protects. A rate limit protects availability. Encryption protects confidentiality. A signature protects integrity. When a control protects none of the three for your system, you can drop it.
+
+### List what can go wrong
+
+A <Term id="threat-model">threat model</Term> is a short written answer to four questions:
+
+1. What are we working on?
+2. What can go wrong?
+3. What are we going to do about it?
+4. Did we do a good enough job?
+
+You do not need a special tool. Draw the request path, mark every place data crosses from one owner to another, and ask what an attacker could send at each crossing. Those crossings are called trust boundaries.
+
+### Count the doors
+
+The <Term id="attack-surface">attack surface</Term> is every place an outsider can send input: open ports, public URLs, login forms, file uploads, webhooks and the packages you install. Each one is a door. Close a door you do not use, and you never have to defend it.
+
+### Stack the walls
+
+<Term id="defence-in-depth">Defence in depth</Term> means several independent controls stand in a row. Each one assumes the one before it may fail. Follow a request to `shop-api` and count the checks it meets.
+
+<Flow
+  title="Controls along one request to shop-api"
+  caption="Each hop applies its own check. A bug in one layer still leaves the others standing."
+  nodes={[
+    { id: 'browser', label: 'Browser', detail: 'CSP, same-origin policy' },
+    { id: 'edge', label: 'CDN and WAF', detail: 'rate limits, attack rules' },
+    { id: 'lb', label: 'Load balancer', detail: 'TLS, port 443 only' },
+    { id: 'api', label: 'shop-api', detail: 'login, permission checks', highlight: true },
+    { id: 'db', label: 'Database', detail: 'private subnet, own password' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'edge', label: 'HTTPS' },
+    { from: 'edge', to: 'lb' },
+    { from: 'lb', to: 'api' },
+    { from: 'api', to: 'db', label: 'port 5432' },
+  ]}
+  boundaries={[{ id: 'vpc', label: 'Private network, 10.0.0.0/16', nodes: ['lb', 'api', 'db'] }]}
+/>
+
+If the WAF misses an injection attack, the app still uses parameterised queries. If the app has a bug, the database still has no public address. No single layer has to be perfect.
+
+### Give the least, limit the damage
+
+<Term id="least-privilege">Least privilege</Term> means each person and each program gets only the access its job needs. A build job that deploys the frontend needs to write one bucket, not to read every secret in the account.
+
+<Term id="blast-radius">Blast radius</Term> is how much an attacker can reach after one part fails. Least privilege shrinks it. So do separate accounts per environment, short-lived credentials and network rules that stop one service from calling every other. Before you grant access, ask what happens on the day that credential leaks.
+
+## See it yourself
+
+Start counting your own attack surface. `ss` lists the sockets on a Linux machine. `-t` shows TCP, `-l` shows only listening sockets, `-n` keeps numbers instead of names, and `-p` shows the process.
+
+```sh frame="terminal" title="What is listening on this machine"
+sudo ss -tlnp
+```
+
+```text
+State   Recv-Q  Send-Q   Local Address:Port   Peer Address:Port  Process
+LISTEN  0       511          127.0.0.1:5173        0.0.0.0:*      users:(("node",pid=4121,fd=23))
+LISTEN  0       4096           0.0.0.0:5432        0.0.0.0:*      users:(("postgres",pid=880,fd=6))
+LISTEN  0       128            0.0.0.0:22          0.0.0.0:*      users:(("sshd",pid=612,fd=3))
+```
+
+Read the `Local Address` column. `127.0.0.1:5173` is a dev server that only this machine can reach. `0.0.0.0:5432` means Postgres accepts connections on every network interface, so it is a door for anyone who can route to this machine. Bind it to `127.0.0.1` unless something else needs it.
+
+In a Kubernetes cluster, list the Services that got a public load balancer.
+
+```sh frame="terminal" title="Services exposed outside the cluster"
+kubectl get svc -A --field-selector spec.type=LoadBalancer
+```
+
+```text
+NAMESPACE    NAME        TYPE           CLUSTER-IP     EXTERNAL-IP     PORT(S)         AGE
+shop         shop-web    LoadBalancer   10.96.14.20    203.0.113.40    443:31443/TCP   41d
+monitoring   grafana     LoadBalancer   10.96.88.3     203.0.113.41    80:30080/TCP    3d
+```
+
+`shop-web` is meant to be public. `grafana` on plain port 80 is a dashboard on the internet, which the [admin tools lesson](/security/exposed-admin-tools/) covers.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A port answers from the internet that nobody remembers opening | The attack surface grew without a review | `ss -tlnp` on the host and the firewall rules in front of it |
+| One leaked token let someone read every environment | The token had far more access than its job needed | List the permissions the token had and the calls it actually made |
+| A single misconfigured rule exposed the database | There was only one layer between the internet and the data | Whether the database has a public address at all |
+| Nobody can say what a service is allowed to call | There is no threat model or diagram for it | Draw the request path and mark the trust boundaries |
+
+## Words to know
+
+<Terms ids={['cia-triad', 'threat-model', 'attack-surface', 'defence-in-depth', 'least-privilege', 'blast-radius']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'cia-skimmer',
+      question: 'An attacker swaps a script on a third-party CDN so it copies card numbers. Which property failed first?',
+      options: ['Availability', 'Integrity', 'Least privilege', 'Blast radius'],
+      answer: 1,
+      explanation: 'The script was changed without anyone noticing. That is an integrity failure, and the stolen card numbers then become a confidentiality failure.',
+    },
+    {
+      id: 'depth-waf',
+      question: 'The WAF blocks SQL injection, so a teammate wants to drop parameterised queries. What is the problem?',
+      options: [
+        'Parameterised queries are slower',
+        'The WAF only works on GET requests',
+        'One missed pattern in the WAF would then reach the database with nothing behind it',
+        'WAFs cannot read request bodies',
+      ],
+      answer: 2,
+      explanation: 'Defence in depth assumes each layer can fail. The WAF matches known patterns. The query code stops injection whatever the pattern looks like.',
+    },
+    {
+      id: 'blast-token',
+      question: 'A CI token that deploys the frontend can also delete databases. Which idea does this break?',
+      options: ['Least privilege', 'Availability', 'Threat modelling', 'Encryption at rest'],
+      answer: 0,
+      explanation: 'The token holds far more access than its job needs. If it leaks, the blast radius includes every database.',
+    },
+    {
+      id: 'surface-bind',
+      question: '`ss -tlnp` shows Redis on `0.0.0.0:6379`. What is the smallest fix if only the app on this machine uses it?',
+      options: [
+        'Add a WAF in front of Redis',
+        'Bind Redis to `127.0.0.1`',
+        'Move Redis to port 6380',
+        'Turn on TLS for Redis',
+      ],
+      answer: 1,
+      explanation: 'Binding to loopback closes the door to every other machine. Changing the port only hides it.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Threat Modeling Cheat Sheet, OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html) walks through the four questions and the STRIDE categories.
+- [Securing a Cluster, Kubernetes](https://kubernetes.io/docs/tasks/administer-cluster/securing-a-cluster/) applies least privilege and layered controls to a cluster.
+- [OWASP Top 10](https://owasp.org/www-project-top-ten/) lists the most common web application risks.

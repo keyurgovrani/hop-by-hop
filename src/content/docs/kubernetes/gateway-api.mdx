@@ -1,0 +1,252 @@
+---
+title: Gateway API
+description: The newer way to route traffic into a cluster, split into GatewayClass, Gateway and HTTPRoute, and how it differs from Ingress.
+sidebar:
+  order: 9
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="gateway-api">Gateway API</Term> is a newer set of Kubernetes objects for routing traffic into a cluster. The Kubernetes project recommends it over [Ingress](/kubernetes/ingress/). It splits what one Ingress did into separate objects, so the team that runs the entry point and the team that ships the app each own their own part. You will meet it in new clusters and in moves away from Ingress.
+
+<FrontendTerms to="a shared app shell with team-owned routes">
+  In a large frontend, a platform team often owns the app shell, the domain and the build config, and product teams add pages under their own folders. Gateway API splits ownership the same way. A platform team owns the Gateway, with its domain, ports and certificate. Each app team owns an HTTPRoute that adds its paths.
+
+  **Where it stops being true.** Adding a folder to a repo is enough to add a page. An HTTPRoute only attaches if the Gateway also allows routes from that team's namespace. Both sides have to agree.
+</FrontendTerms>
+
+## How it works
+
+Gateway API is not built into Kubernetes. Its objects are <Term id="custom-resource">custom resources</Term>, kinds added to a cluster by installing their definitions, called CRDs. A cluster also needs a controller that implements them, much like an ingress controller. Three kinds do most of the work.
+
+| Kind | Who usually owns it | What it says |
+|---|---|---|
+| <Term id="gateway-class">GatewayClass</Term> | The infrastructure provider or the controller's installer | Which controller runs Gateways of this class. Cluster-wide |
+| <Term id="gateway">Gateway</Term> | The cluster operator, often a platform team | An entry point with one or more <Term id="gateway-listener">listeners</Term>. Each listener has a port, a protocol, an optional host name, its TLS certificate and the namespaces it accepts routes from |
+| <Term id="httproute">HTTPRoute</Term> | The application developer | Rules that match HTTP requests and send them to Services, plus which Gateway to attach to |
+
+Here the Gateway lives in an `infra` namespace that the platform team owns, and the route lives with the app in `shop`.
+
+<Flow
+  title="A request through a Gateway to the shop Services"
+  caption="The platform team owns the Gateway in infra. The shop team's HTTPRoute supplies the path rules."
+  nodes={[
+    { id: 'browser', label: 'Browser', detail: 'shop.example.com' },
+    { id: 'gateway', label: 'Gateway shop-gateway', detail: 'listener https, port 443', highlight: true },
+    { id: 'api', label: 'Service shop-api', detail: 'port 80' },
+    { id: 'web', label: 'Service shop-web', detail: 'port 80' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'gateway', label: 'HTTPS 203.0.113.41' },
+    { from: 'gateway', to: 'api', label: '/api, HTTPRoute shop' },
+    { from: 'gateway', to: 'web', label: '/, HTTPRoute shop' },
+  ]}
+  boundaries={[
+    { id: 'infra', label: 'Namespace infra', nodes: ['gateway'] },
+    { id: 'shop', label: 'Namespace shop', nodes: ['api', 'web'] },
+  ]}
+/>
+
+The Gateway defines the listener, owns the certificate and says which namespaces may attach routes.
+
+```yaml title="shop-gateway.yaml"
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: shop-gateway
+  namespace: infra
+spec:
+  gatewayClassName: public
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: shop.example.com
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: shop-example-com-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: shop
+```
+
+`allowedRoutes` is the Gateway's half of the agreement. Without it, only routes in the Gateway's own namespace may attach. Kubernetes adds the label `kubernetes.io/metadata.name` to every namespace, so selecting on it names one namespace exactly.
+
+The HTTPRoute is the app team's half. `parentRefs` names the Gateway and listener to attach to.
+
+```yaml title="shop-route.yaml"
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  parentRefs:
+    - name: shop-gateway
+      namespace: infra
+      sectionName: https
+  hostnames:
+    - shop.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      backendRefs:
+        - name: shop-api
+          port: 80
+    - backendRefs:
+        - name: shop-web
+          port: 80
+```
+
+The second rule has no `matches`, which means a `PathPrefix` match on `/`, so it catches every other request. Path matches can be `Exact`, `PathPrefix` or `RegularExpression`, and a rule can also match headers, query parameters and the HTTP method.
+
+Many routes can attach to one Gateway. A docs team could add its own HTTPRoute in its own namespace for `shop.example.com/help`, and the shop team would never edit that file. Both share the Gateway's address and certificate, and each team edits only its own route.
+
+### How it differs from Ingress
+
+| Topic | Ingress | Gateway API |
+|---|---|---|
+| Ownership | One object holds the host, TLS and paths | Split across GatewayClass, Gateway and routes, so each team edits its own part |
+| TLS | In the Ingress, next to the paths | On the Gateway listener, owned by the platform team |
+| Matching | Host and path only | Host, path, headers, query parameters and method |
+| Traffic split | Controller-specific annotations | `weight` on each `backendRef`, such as 90 to one Service and 10 to another |
+| Rewrites and redirects | Controller-specific annotations | Filters defined in the spec |
+| Protocols | HTTP and HTTPS | HTTPRoute, plus other route kinds such as GRPCRoute |
+| Backends in other namespaces | Not allowed | Allowed when the target namespace has a <Term id="reference-grant">ReferenceGrant</Term> |
+| Status | Frozen, no new features | Active development |
+
+Most of what needed annotations in Ingress is part of the spec here, so a route moves between controllers with fewer changes. The ingress2gateway tool converts existing Ingress objects as a starting point, and its output still needs testing.
+
+## See it yourself
+
+Check that the cluster has the Gateway API kinds. This output is trimmed to the three kinds this lesson uses.
+
+```sh frame="terminal" title="Is Gateway API installed"
+kubectl api-resources --api-group=gateway.networking.k8s.io
+```
+
+```text
+NAME             SHORTNAMES   APIVERSION                     NAMESPACED   KIND
+gatewayclasses   gc           gateway.networking.k8s.io/v1   false        GatewayClass
+gateways         gtw          gateway.networking.k8s.io/v1   true         Gateway
+httproutes                    gateway.networking.k8s.io/v1   true         HTTPRoute
+```
+
+`NAMESPACED false` means a GatewayClass belongs to the whole cluster. If none of these kinds appear, the CRDs are not installed.
+
+List the class, the Gateway and the route.
+
+```sh frame="terminal" title="Class, Gateway and route"
+kubectl get gatewayclass
+kubectl get gateway -n infra
+kubectl get httproute -n shop
+```
+
+```text
+NAME     CONTROLLER                       ACCEPTED   AGE
+public   example.com/gateway-controller   True       30d
+NAME           CLASS    ADDRESS        PROGRAMMED   AGE
+shop-gateway   public   203.0.113.41   True         12d
+NAME   HOSTNAMES              AGE
+shop   ["shop.example.com"]   2d
+```
+
+`ACCEPTED True` means a controller claimed the class. `PROGRAMMED True` means the controller set up the Gateway and gave it an address. The route list has no status column, so ask for its conditions directly.
+
+```sh frame="terminal" title="Did the route attach"
+kubectl get httproute shop -n shop -o jsonpath='{range .status.parents[0].conditions[*]}{.type}={.status} {.reason}{"\n"}{end}'
+```
+
+```text
+Accepted=True Accepted
+ResolvedRefs=True ResolvedRefs
+```
+
+`Accepted` means the Gateway took the route. `ResolvedRefs` means every Service it names exists and may be used. When one is `False`, the reason says why.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `error: the server doesn't have a resource type "httproute"` | The Gateway API CRDs are not installed in this cluster | Ask the platform team, or install them from the Gateway API release page |
+| `Accepted=False` with reason `NotAllowedByListeners` | The listener's `allowedRoutes` does not include your namespace | The Gateway's `allowedRoutes`, and your namespace's labels |
+| `Accepted=False` with reason `NoMatchingListenerHostname` | The route's `hostnames` do not match the listener's `hostname` | Both host names, letter for letter |
+| `ResolvedRefs=False` with reason `BackendNotFound`, and requests get 500 | The route names a Service or port that does not exist | `kubectl get svc -n shop` |
+| `ResolvedRefs=False` with reason `RefNotPermitted` | The route points at a Service in another namespace with no ReferenceGrant | Add a ReferenceGrant in the Service's namespace |
+| `PROGRAMMED` is `False` or `ADDRESS` is empty | No controller runs this class, or the cloud load balancer is not ready | `kubectl get gatewayclass` and the `ACCEPTED` column |
+
+## Words to know
+
+<Terms ids={['gateway-api', 'custom-resource', 'gateway-class', 'gateway', 'gateway-listener', 'httproute', 'reference-grant']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'attach-two-sides',
+      question: 'Your HTTPRoute in `shop` names the Gateway in `infra`, but it is not accepted. What is the most likely missing piece?',
+      options: [
+        'A LoadBalancer Service in shop',
+        'The Gateway listener does not allow routes from the shop namespace',
+        'An Ingress for the same host',
+        'A second GatewayClass',
+      ],
+      answer: 1,
+      explanation: 'Attachment needs both sides. The route points at the Gateway, and the listener `allowedRoutes` must include the route namespace.',
+    },
+    {
+      id: 'who-owns-tls',
+      question: 'In Gateway API, where is the TLS certificate for `shop.example.com` configured?',
+      options: [
+        'On the HTTPRoute',
+        'On the Gateway listener',
+        'On the Service',
+        'On the GatewayClass',
+      ],
+      answer: 1,
+      explanation: 'TLS is a property of the listener, so the team that owns the Gateway owns the certificate.',
+    },
+    {
+      id: 'canary-split',
+      question: 'You want 10% of `/api` traffic to go to a new Service. How do you do it in Gateway API?',
+      options: [
+        'Add a controller-specific annotation',
+        'List both Services in `backendRefs` with weights 90 and 10',
+        'Create a second Gateway',
+        'It is not possible',
+      ],
+      answer: 1,
+      explanation: 'Weights on `backendRefs` are part of the spec, where Ingress needed annotations.',
+    },
+    {
+      id: 'no-matches-rule',
+      question: 'An HTTPRoute rule has `backendRefs` but no `matches`. Which requests does it catch?',
+      options: [
+        'None',
+        'Every request, as a prefix match on `/`',
+        'Only `/` exactly',
+        'Only requests with no path',
+      ],
+      answer: 1,
+      explanation: 'A rule with no `matches` defaults to a `PathPrefix` match on `/`. More specific rules still win.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Gateway API, Kubernetes docs](https://kubernetes.io/docs/concepts/services-networking/gateway/) introduces the kinds and the design goals.
+- [API Overview, Gateway API docs](https://gateway-api.sigs.k8s.io/docs/concepts/api-overview/) covers the roles and how routes attach to Gateways.
+- [HTTPRoute, Gateway API docs](https://gateway-api.sigs.k8s.io/reference/api-types/httproute/) details matches, filters and weighted backends.
+- [Migrating from Ingress, Gateway API docs](https://gateway-api.sigs.k8s.io/guides/getting-started/migrating-from-ingress/) maps Ingress features to Gateway API.

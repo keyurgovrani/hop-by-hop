@@ -1,0 +1,222 @@
+---
+title: Web application firewalls
+description: The firewall that reads HTTP requests, how its rules run in order, and how to find and fix the rule behind a surprise 403.
+sidebar:
+  order: 4
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="waf">WAF</Term>, or web application firewall, reads each HTTP request and blocks the ones that look like attacks before they reach your app. It usually runs on the CDN or the load balancer. Frontend engineers meet it as a `403 Forbidden` on a request that works locally, often a large form post or a rich-text body full of HTML.
+
+<FrontendTerms to="ESLint">
+  ESLint reads your code and flags patterns that tend to be bugs, using rule sets other people maintain, such as `eslint:recommended`. A WAF reads requests and blocks patterns that tend to be attacks, also using rule sets other people maintain.
+
+  **Where it stops being true.** ESLint shows you which rule fired and you can read the source. A WAF answers the caller with a bare 403 and keeps the rule name in its own logs, which you have to go and read.
+</FrontendTerms>
+
+## How it works
+
+### What it reads
+
+A [network firewall](/security/firewalls/) sees addresses and ports. A WAF works at layer 7, so it sees the whole HTTP request: the method, the path, the query string, the headers, the cookies and the body. It matches these against rules such as "the body contains a SQL injection pattern" or "the body is over 8 KB".
+
+<Flow
+  title="A WAF in front of shop-api"
+  caption="The WAF answers blocked requests itself. Those requests never reach the load balancer or the app, so the app logs show nothing."
+  nodes={[
+    { id: 'browser', label: 'Browser', detail: 'POST /api/import' },
+    { id: 'waf', label: 'WAF', detail: 'rules in priority order', highlight: true },
+    { id: 'lb', label: 'Load balancer' },
+    { id: 'api', label: 'shop-api' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'waf', label: 'HTTPS' },
+    { from: 'waf', to: 'lb', label: 'allowed requests' },
+    { from: 'lb', to: 'api' },
+  ]}
+/>
+
+That caption is the most useful fact in this lesson. **A 403 may come from the WAF and not from your app.** If the app logs have no record of the request, look at the WAF.
+
+### Managed rule groups
+
+Writing attack patterns yourself is slow and easy to get wrong. A <Term id="managed-rule-group">managed rule group</Term> is a set of rules a vendor writes and updates, such as a core set covering cross-site scripting, path traversal and oversized requests. You turn the group on and the vendor keeps it current. Each rule in the group has a name, so you can tune one rule without touching the others.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| The WAF configuration | Web ACL, also called a protection pack | Cloud Armor security policy | WAF policy |
+| Vendor-written rules | AWS Managed Rules rule groups | Preconfigured WAF rules | Managed rule sets |
+
+### Rule order
+
+Each rule has a priority. The WAF checks rules from the lowest priority number upward. Allow and block are terminating actions, so the first rule that matches with either one ends the check. A count action only records the match, and the WAF moves on to the next rule.
+
+| Priority | Rule | Action |
+|---|---|---|
+| 0 | Source address in the abuse list | Block |
+| 10 | Core managed rule group | Block on match |
+| 20 | Rate limit, 2,000 requests per 5 minutes per address | Block |
+| Default | Anything that reached here | Allow |
+
+### Exempting one rule versus allowing everything
+
+Say a partner sends large JSON bodies to `POST /api/import`, and the oversized-body rule blocks them. There are two ways to make the calls work.
+
+The blanket allow puts a rule at priority 0 that allows everything from the partner's address. Allow terminates, so those requests skip every rule below it, including the injection and cross-site scripting checks. If the partner's machine is ever compromised, its traffic reaches your app with no inspection.
+
+A <Term id="waf-exception">WAF exception</Term> turns off only the one rule that misfired, only for the one kind of request it misfired on. Every other check still runs. Always choose the exception.
+
+In AWS WAF you do this in two steps. First, override the size rule's action to count inside the managed group. The rule still matches and adds a label to the request, but it no longer blocks.
+
+```json title="Web ACL, managed rule group statement"
+"ManagedRuleGroupStatement": {
+  "VendorName": "AWS",
+  "Name": "AWSManagedRulesCommonRuleSet",
+  "RuleActionOverrides": [
+    { "Name": "SizeRestrictions_BODY", "ActionToUse": { "Count": {} } }
+  ]
+}
+```
+
+Then add a rule with a higher priority number, so it runs after the group. It blocks requests that carry the size label, unless the path is the import endpoint.
+
+```json title="Web ACL, rule at priority 15"
+{
+  "Name": "block-large-bodies-except-import",
+  "Priority": 15,
+  "Action": { "Block": {} },
+  "Statement": {
+    "AndStatement": {
+      "Statements": [
+        { "LabelMatchStatement": { "Scope": "LABEL", "Key": "awswaf:managed:aws:core-rule-set:SizeRestrictions_Body" } },
+        { "NotStatement": { "Statement": { "ByteMatchStatement": {
+          "FieldToMatch": { "UriPath": {} },
+          "PositionalConstraint": "STARTS_WITH",
+          "SearchString": "/api/import",
+          "TextTransformations": [{ "Priority": 0, "Type": "NONE" }]
+        } } } }
+      ]
+    }
+  },
+  "VisibilityConfig": { "SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "block-large-bodies-except-import" }
+}
+```
+
+Other WAFs have the same idea under another name. Cloudflare calls it an exception that skips one or more named managed rules.
+
+## See it yourself
+
+First, find out who sent the 403. Look at the response headers and body.
+
+```sh frame="terminal" title="Inspect the 403"
+curl -si -X POST https://shop.example.com/api/import \
+  -H 'content-type: application/json' --data @big-import.json | head -n 6
+```
+
+```text
+HTTP/2 403
+date: Fri, 18 Dec 2026 09:14:02 GMT
+content-type: text/html; charset=UTF-8
+server: cloudflare
+cf-ray: 8f1a2b3c4d5e6f70-AMS
+```
+
+Your API answers in JSON with its own request id header. This answer is an HTML page, the `server` header names the edge, and the `cf-ray` value is the edge's request id. That points at the WAF. Search the WAF's event log for that id.
+
+On AWS WAF, send the logs to a log group whose name starts with `aws-waf-logs-`, then search for blocked requests to that path.
+
+```sh frame="terminal" title="Find blocked requests in AWS WAF logs"
+aws logs filter-log-events \
+  --log-group-name aws-waf-logs-shop \
+  --filter-pattern '{ $.action = "BLOCK" && $.httpRequest.uri = "/api/import" }' \
+  --query 'events[0].message' --output text | jq '{terminatingRuleId, ruleGroupList, labels}'
+```
+
+```json
+{
+  "terminatingRuleId": "AWS-AWSManagedRulesCommonRuleSet",
+  "ruleGroupList": [
+    {
+      "ruleGroupId": "AWS#AWSManagedRulesCommonRuleSet",
+      "terminatingRule": { "ruleId": "SizeRestrictions_BODY", "action": "BLOCK" }
+    }
+  ],
+  "labels": [{ "name": "awswaf:managed:aws:core-rule-set:SizeRestrictions_Body" }]
+}
+```
+
+`terminatingRuleId` names the rule in your web ACL that ended the check, here the whole managed group. `ruleGroupList[].terminatingRule.ruleId` names the one rule inside the group. That rule name is what you put in the exception.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A 403 with an HTML body and no trace in the app logs | The WAF blocked the request | The response headers for the edge's request id, then the WAF log for that id |
+| Large form posts or file uploads fail, small ones work | A body size rule matched | The managed rule names in the WAF log, such as a size restriction rule |
+| A rich-text editor save fails with 403 | The HTML in the body matched a cross-site scripting rule | The WAF log, then an exception for that rule on that one path |
+| Everything from one partner passes, even bad input | Someone added a blanket allow rule at the top | Allow rules with low priority numbers |
+
+## Words to know
+
+<Terms ids={['waf', 'managed-rule-group', 'waf-exception', 'firewall']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'where-403',
+      question: 'A POST returns 403 in production. The app logs have no record of the request. Where do you look next?',
+      options: ['The database logs', 'The WAF logs', 'The browser cache', 'The DNS records'],
+      answer: 1,
+      explanation: 'A request the WAF blocks never reaches the app, so the app has nothing to log.',
+    },
+    {
+      id: 'allow-skips',
+      question: 'A rule at priority 0 allows every request from a partner address. What does that do to the managed rules at priority 10?',
+      options: [
+        'They still inspect the partner\'s requests',
+        'They never run for the partner\'s requests, because allow ends the check',
+        'They run first because managed rules always win',
+        'They switch to count mode',
+      ],
+      answer: 1,
+      explanation: 'Allow is terminating. The first matching rule ends the check, so nothing below it runs for that traffic.',
+    },
+    {
+      id: 'which-rule',
+      question: 'An AWS WAF log shows `terminatingRuleId` as the managed rule group. How do you find the exact rule that blocked?',
+      options: [
+        'Read `ruleGroupList[].terminatingRule.ruleId`',
+        'Turn the whole group off and see what changes',
+        'Ask the vendor',
+        'Read the `server` header',
+      ],
+      answer: 0,
+      explanation: 'The group is the web ACL rule. The rule inside the group that matched is listed under `ruleGroupList`.',
+    },
+    {
+      id: 'count-mode',
+      question: 'Why set one managed rule to count instead of deleting the managed group?',
+      options: [
+        'Count mode is cheaper',
+        'Every other rule in the group keeps blocking, and the counted rule still labels requests for a narrower follow-up rule',
+        'Count mode blocks faster',
+        'Managed groups cannot be deleted',
+      ],
+      answer: 1,
+      explanation: 'Count only changes the one rule. The rest of the group keeps working, and the label lets you write a precise exception.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Using managed rule groups in AWS WAF](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups.html) explains vendor rule groups and versions.
+- [Setting rule priority, AWS WAF](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-processing-order.html) shows how priorities order evaluation.
+- [Log fields for web ACL traffic, AWS WAF](https://docs.aws.amazon.com/waf/latest/developerguide/logging-fields.html) lists `terminatingRuleId`, `ruleGroupList` and the other fields.
+- [WAF exceptions, Cloudflare](https://developers.cloudflare.com/waf/managed-rules/waf-exceptions/) describes skipping one managed rule versus all of them.

@@ -1,0 +1,188 @@
+---
+title: Cloud load balancers
+description: How a managed load balancer takes requests on a listener, sends them to a healthy target, and where a web application firewall fits in.
+sidebar:
+  order: 7
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A cloud load balancer is a managed service that takes requests at one address and spreads them across many servers. It is often the first thing in your account that a browser request touches, and it is the thing that answers with a 502 or 503 when the servers behind it are in trouble.
+
+<FrontendTerms to="the proxy setting in a dev server config">
+  A dev server proxy config says "send `/api` to `localhost:8080` and serve everything else myself". A cloud load balancer has the same kind of rules: requests for `/api/*` go to one group of servers and everything else goes to another.
+
+  **Where it stops being true.** A dev proxy sends each request to one address. A load balancer sends it to one of many servers, checks every server on a timer, and stops sending traffic to any server that fails the check.
+</FrontendTerms>
+
+## How it works
+
+The [load balancers lesson](/network/load-balancers/) covers the general idea. This lesson covers the parts a cloud provider asks you to configure.
+
+### Two kinds
+
+An application load balancer works at layer 7, the HTTP layer. It reads each request, so it can route by host name and path and add headers such as `X-Forwarded-For`. It can also decrypt HTTPS with your certificate. That step is called TLS termination, and TLS is the encryption inside HTTPS. Use it for websites and HTTP APIs.
+
+A network load balancer works at layer 4, the TCP and UDP layer. It passes connections through without reading them. Use it when the traffic is not HTTP, or when you need to handle a very large number of connections.
+
+### Listeners, rules and target groups
+
+A <Term id="listener">listener</Term> waits on one protocol and port, such as HTTPS on 443. Its rules decide where each request goes. A rule says, for example, "host `shop.example.com` and path `/api/*` go to the api target group". Every listener has a default action for requests no rule matches.
+
+A <Term id="target-group">target group</Term> is the list of servers, IP addresses or containers that can take a request, together with one health check. The load balancer calls a path such as `/health` on every target on a timer. A target that fails enough checks in a row is marked unhealthy and gets no traffic until it passes again.
+
+<Flow
+  title="An application load balancer with a WAF in front"
+  caption="The WAF checks each request first. The listener rules then send /api/* to one target group and everything else to another."
+  nodes={[
+    { id: 'browser', label: 'Browser', detail: 'shop.example.com' },
+    { id: 'waf', label: 'WAF', detail: 'web ACL' },
+    { id: 'lb', label: 'Load balancer', detail: 'listener HTTPS :443', highlight: true },
+    { id: 'web', label: 'web targets', detail: 'shop-web :3000' },
+    { id: 'api', label: 'api targets', detail: 'shop-api :8080' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'waf' },
+    { from: 'waf', to: 'lb' },
+    { from: 'lb', to: 'web', label: '/' },
+    { from: 'lb', to: 'api', label: '/api/*' },
+  ]}
+  boundaries={[{ id: 'vpc', label: 'VPC, 10.0.0.0/16', nodes: ['lb', 'web', 'api'] }]}
+/>
+
+### Where the WAF attaches
+
+A [web application firewall](/security/waf/), or WAF, inspects HTTP requests and blocks ones that look like attacks. It needs to read HTTP, so it attaches to a layer 7 service. AWS WAF protects layer 7 services such as an application load balancer, a CloudFront distribution or an API Gateway REST API. A network load balancer is not on that list, because it never reads the request. When a 403 arrives and your app never logged the request, the WAF is a likely sender.
+
+A load balancer can be internet-facing, with public addresses in [public subnets](/cloud/subnets-and-route-tables/) of your <Term id="vpc">VPC</Term>, or internal, with private addresses only. The targets themselves stay in private subnets either way.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Layer 7 load balancer | Application Load Balancer | Application Load Balancer | Application Gateway |
+| Layer 4 load balancer | Network Load Balancer | Network Load Balancer | Azure Load Balancer |
+| The group of servers behind it | Target group | Backend service | Backend pool |
+| WAF | AWS WAF | Google Cloud Armor | Azure Web Application Firewall |
+
+## See it yourself
+
+List the listeners on a load balancer.
+
+```sh frame="terminal" title="Show listeners"
+aws elbv2 describe-listeners \
+  --load-balancer-arn arn:aws:elasticloadbalancing:us-east-2:123456789012:loadbalancer/app/shop-lb/0abc1234def56789 \
+  --query 'Listeners[].{Port:Port,Protocol:Protocol,Action:DefaultActions[0].Type}'
+```
+
+```json
+[
+    {
+        "Port": 443,
+        "Protocol": "HTTPS",
+        "Action": "forward"
+    },
+    {
+        "Port": 80,
+        "Protocol": "HTTP",
+        "Action": "redirect"
+    }
+]
+```
+
+Port 443 forwards to a target group. Port 80 redirects to HTTPS. Next, ask how healthy the targets are.
+
+```sh frame="terminal" title="Show target health"
+aws elbv2 describe-target-health \
+  --target-group-arn arn:aws:elasticloadbalancing:us-east-2:123456789012:targetgroup/shop-api/0def5678abc12345
+```
+
+```json
+{
+    "TargetHealthDescriptions": [
+        {
+            "Target": { "Id": "10.0.11.20", "Port": 8080 },
+            "HealthCheckPort": "8080",
+            "TargetHealth": { "State": "healthy" }
+        },
+        {
+            "Target": { "Id": "10.0.12.21", "Port": 8080 },
+            "HealthCheckPort": "8080",
+            "TargetHealth": {
+                "State": "unhealthy",
+                "Reason": "Target.Timeout",
+                "Description": "Connection to target timed out"
+            }
+        }
+    ]
+}
+```
+
+The second target never answered the health check. `Target.Timeout` points at a firewall rule or a stopped process. `Target.ResponseCodeMismatch` would mean it answered with the wrong status code, such as a 404 from a wrong health check path.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| 502 Bad Gateway | A target sent a response the load balancer could not read, or closed the connection | The target's logs at that moment, and whether it crashed or restarted |
+| 503 Service Unavailable | The target group has no registered targets, or none it can use | `describe-target-health` for the target group |
+| 504 Gateway Timeout | The target did not accept the connection, or did not answer, in time | The target's [security group](/cloud/security-groups-and-nacls/) and how long the slow request takes |
+| Every target shows unhealthy | The health check path or port is wrong, or a firewall blocks the check | `Reason` in `describe-target-health`, then the health check settings |
+| A 403 that your app never logged | The WAF blocked the request before it reached a target | The WAF logs for the request's time and a matching rule |
+
+## Words to know
+
+<Terms ids={['listener', 'target-group']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'which-kind',
+      question: 'You need to send `/api/*` and `/` to different servers. Which load balancer can do it?',
+      options: ['Network load balancer', 'Application load balancer', 'Either one', 'Neither, you need DNS for this'],
+      answer: 1,
+      explanation: 'Path routing needs the load balancer to read the HTTP request, which only a layer 7 load balancer does.',
+    },
+    {
+      id: 'all-unhealthy',
+      question: 'After a deploy, every target is unhealthy with `Target.ResponseCodeMismatch`. What is the most likely cause?',
+      options: [
+        'A security group blocks the load balancer',
+        'The health check path now returns a status code the check does not expect, such as 404',
+        'The listener port is wrong',
+        'The WAF blocks the health check',
+      ],
+      answer: 1,
+      explanation: 'A mismatch means the target answered. It answered with the wrong code, which points at the health check path or the app.',
+    },
+    {
+      id: 'waf-nlb',
+      question: 'Why can AWS WAF not attach to a network load balancer?',
+      options: [
+        'Network load balancers have no public address',
+        'A WAF reads HTTP requests, and a network load balancer passes connections through without reading them',
+        'Network load balancers already block all attacks',
+        'It can, the two are always paired',
+      ],
+      answer: 1,
+      explanation: 'WAF rules match on paths, headers and bodies. A layer 4 load balancer never looks at those.',
+    },
+    {
+      id: 'empty-group',
+      question: 'A new service returns 503 from the load balancer and its servers show no errors. What do you check first?',
+      options: ['The TLS certificate', 'Whether any targets are registered in the target group', 'The DNS record', 'The WAF rules'],
+      answer: 1,
+      explanation: 'A 503 from the load balancer often means the target group is empty or has no usable target, so no request ever reached the servers.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [What is an Application Load Balancer, AWS](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html) covers listeners, rules, target groups and health checks.
+- [What is a Network Load Balancer, AWS](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html) describes the layer 4 load balancer.
+- [Troubleshoot your Application Load Balancers, AWS](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html) lists what causes each 5xx code.
+- [AWS WAF, AWS WAF Developer Guide](https://docs.aws.amazon.com/waf/latest/developerguide/waf-chapter.html) lists the resources a web ACL can protect.

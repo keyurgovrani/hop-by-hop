@@ -1,0 +1,224 @@
+---
+title: Load balancers
+description: How one address spreads requests across many servers, skips the broken ones, and where TLS ends.
+sidebar:
+  order: 14
+interchange: [cloud]
+express: 4
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="load-balancer">load balancer</Term> takes traffic for one address and spreads it across several servers, called backends, while skipping any that are broken. Almost every request to a real site passes through one. You meet load balancers through `502`, `503` and `504` errors, and when users get logged out for no clear reason.
+
+<FrontendTerms to="picking a URL from a list">
+  Picture client code that keeps an array of three API URLs and sends each request to the next one in turn. That is round robin, the simplest load-balancing rule.
+
+  **Where it stops being true.** Your client code cannot tell which of the three servers is down, and every client would need the list. A load balancer sits in one place, gives clients one address, and checks each backend's health itself. It stops sending traffic to a backend that fails.
+</FrontendTerms>
+
+## How it works
+
+Clients connect to the load balancer's address. The load balancer picks a healthy backend and passes the request on.
+
+<Flow
+  title="A load balancer in front of three web servers"
+  caption="The third server fails its health checks, so the load balancer sends it nothing until it recovers."
+  nodes={[
+    { id: 'browser', label: 'Your browser' },
+    { id: 'lb', label: 'Load balancer', detail: '203.0.113.50:443', highlight: true },
+    { id: 'web1', label: 'shop-web 1', detail: '10.0.1.21, healthy' },
+    { id: 'web2', label: 'shop-web 2', detail: '10.0.1.22, healthy' },
+    { id: 'web3', label: 'shop-web 3', detail: '10.0.1.23, unhealthy' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'lb', label: 'HTTPS' },
+    { from: 'lb', to: 'web1', label: 'HTTP' },
+    { from: 'lb', to: 'web2', label: 'HTTP' },
+  ]}
+  boundaries={[{ id: 'vpc', label: 'Cloud network, 10.0.0.0/16', nodes: ['lb', 'web1', 'web2', 'web3'] }]}
+/>
+
+### Layer 4 and layer 7
+
+Load balancers come in two kinds, named after the network layer they read, as the [layers lesson](/network/layers/) explains.
+
+A layer 4 load balancer reads only addresses and ports. It forwards whole TCP or UDP connections and never looks inside them, so it works for any protocol, including databases and raw TLS. Every request on one connection goes to the same backend.
+
+A layer 7 load balancer speaks HTTP. It ends the client's connection, reads each request, and can route on the host, the path, a header or a cookie. It can send `/api` to one group of servers and `/` to another. It is a reverse proxy, as covered in the [proxies lesson](/network/proxies/), so it adds `X-Forwarded-For` and can answer with its own error pages.
+
+| | Layer 4 | Layer 7 |
+|---|---|---|
+| Reads | Addresses, ports, protocol | The full HTTP request |
+| Routes by | Connection | Request, by host, path, header or cookie |
+| Protocols | Any TCP or UDP | HTTP, HTTP/2, gRPC, WebSockets |
+| Backend sees the client's address | Often yes, as the packet's source | Only in `X-Forwarded-For` |
+
+### Health checks
+
+A <Term id="health-check">health check</Term> is a small request the load balancer sends to every backend on a timer, such as `GET /healthz` every 30 seconds. A backend that fails a few checks in a row is marked unhealthy and gets no new traffic. After a few passes in a row it comes back. On an AWS Application Load Balancer the defaults are a check every 30 seconds, a 5-second timeout, 2 failures to mark a target unhealthy and 5 passes to mark it healthy again.
+
+Keep the health endpoint about the app itself. If `/healthz` also calls a partner API, one partner outage marks every backend unhealthy at once. Some load balancers then "fail open" and send traffic to all backends anyway, because sending it nowhere would be worse.
+
+### Choosing a backend
+
+The load balancer picks a backend with an algorithm.
+
+| Algorithm | How it picks | Good when |
+|---|---|---|
+| Round robin | The next backend in turn | Requests cost about the same |
+| Least outstanding requests | The backend with the fewest requests in progress | Some requests are slow |
+| Hash | A hash of the client's address and port, or a header | The same caller must reach the same backend |
+| Weighted | Round robin, but some backends get a bigger share | Backends differ in size, or during a canary release |
+
+### Sticky sessions
+
+A <Term id="sticky-session">sticky session</Term>, also called session affinity, pins one user to one backend, usually with a cookie the load balancer sets. Teams turn it on when the app keeps login sessions in its own memory. It has a cost. Load spreads unevenly, and the user still loses the session when that backend restarts. Storing sessions in a shared store, such as a database or a cache, lets any backend serve any user.
+
+### TLS termination
+
+With <Term id="tls-termination">TLS termination</Term>, the load balancer holds the certificate and decrypts the request, as described in the [TLS lesson](/network/tls-and-certificates/). A layer 7 load balancer must do this to read the HTTP inside. It then sends plain HTTP to the backends or opens a new TLS connection to them. A layer 4 load balancer can instead pass the encrypted bytes straight through, and each backend holds the certificate.
+
+Each cloud names its two kinds differently.
+
+| Kind | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Layer 7, HTTP | Application Load Balancer | Application Load Balancer | Application Gateway, or Front Door for global traffic |
+| Layer 4, TCP and UDP | Network Load Balancer | Network Load Balancer, proxy or passthrough | Azure Load Balancer |
+| The group of backends | Target group | Backend service | Backend pool |
+
+The [cloud load balancers lesson](/cloud/cloud-load-balancers/) covers listeners, target groups and where a WAF attaches.
+
+## See it yourself
+
+A cloud load balancer is many machines behind one name, so DNS often returns several addresses.
+
+```sh frame="terminal" title="Resolve the load balancer"
+dig +short shop.example.com
+```
+
+```text
+203.0.113.50
+203.0.113.51
+```
+
+Each address is a load balancer node. Any of them can reach any healthy backend.
+
+If your app adds a response header with its instance name, here called `x-backend`, you can watch round robin happen.
+
+```sh frame="terminal" title="See which backend answers"
+for attempt in 1 2 3 4; do
+  curl -s -o /dev/null -D - https://shop.example.com/healthz | grep -i '^x-backend:'
+done
+```
+
+```text
+x-backend: shop-web-1
+x-backend: shop-web-2
+x-backend: shop-web-1
+x-backend: shop-web-2
+```
+
+Only two backends answer. Ask the load balancer why the third one gets nothing.
+
+```sh frame="terminal" title="Health of every target, on AWS"
+aws elbv2 describe-target-health --target-group-arn <target-group-arn> \
+  --query 'TargetHealthDescriptions[].[Target.Id, TargetHealth.State, TargetHealth.Reason]' --output text
+```
+
+```text
+10.0.1.21	healthy	None
+10.0.1.22	healthy	None
+10.0.1.23	unhealthy	Target.ResponseCodeMismatch
+```
+
+`Target.ResponseCodeMismatch` means the health check got an answer, but not the status code it expects, which is `200` by default. From a machine inside the network, call the health path yourself.
+
+```sh frame="terminal" title="Call the health check by hand"
+curl -si http://10.0.1.23:3000/healthz | head -1
+```
+
+```text
+HTTP/1.1 503 Service Unavailable
+```
+
+The app itself says it is not ready. Its logs will say why.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `502 Bad Gateway` from the load balancer | A backend closed the connection or sent a broken response. Often the app's keep-alive timeout is shorter than the load balancer's | The load balancer's access logs, then the app's keep-alive timeout |
+| `503 Service Unavailable` with the load balancer's own error page | No healthy backends are left | Target health, as in the command above |
+| `504 Gateway Timeout` after about the same number of seconds every time | The backend took longer than the load balancer's timeout | Slow requests in the app's logs and the load balancer's idle timeout |
+| A backend shows unhealthy, but the site works in your browser | The health check path redirects or returns 404, and the check expects `200` | The health check path and its success codes |
+| Users get logged out at random | Sessions live in one backend's memory, and requests land on other backends | Move sessions to a shared store, or turn on sticky sessions as a stopgap |
+
+## Words to know
+
+<Terms ids={['load-balancer', 'health-check', 'sticky-session', 'tls-termination', 'reverse-proxy', 'x-forwarded-for']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'memory-sessions',
+      question: 'An app keeps sessions in memory and runs three backends behind a round-robin load balancer. What do users see?',
+      options: [
+        'Nothing unusual',
+        'They seem logged out whenever a request lands on a backend that did not create their session',
+        'Every request is slower but works',
+        'The load balancer stores the sessions for them',
+      ],
+      answer: 1,
+      explanation: 'Each backend only knows its own sessions. A shared session store fixes it, and sticky sessions hide it until a backend restarts.',
+    },
+    {
+      id: 'path-routing',
+      question: 'You need `/api` to reach `shop-api` and everything else to reach `shop-web`, on one domain. Which load balancer can do it?',
+      options: [
+        'A layer 4 load balancer',
+        'A layer 7 load balancer',
+        'Either one',
+        'Neither, it needs two domains',
+      ],
+      answer: 1,
+      explanation: 'The path lives inside the HTTP request. Only a load balancer that reads HTTP can route on it.',
+    },
+    {
+      id: 'deep-health',
+      question: 'Your `/healthz` checks the database and a partner API. The partner goes down. What happens?',
+      options: [
+        'Only requests that use the partner fail',
+        'Every backend fails its health check at once, even though most pages still work',
+        'The load balancer calls the partner instead',
+        'Nothing, health checks ignore partners',
+      ],
+      answer: 1,
+      explanation: 'All backends share the same partner, so all fail together. Keep the health check about the app itself.',
+    },
+    {
+      id: 'client-ip',
+      question: 'Behind a layer 7 load balancer, where does your app find the browser\'s address?',
+      options: [
+        'In the connection\'s source address',
+        'In the `X-Forwarded-For` header the load balancer adds',
+        'In the TLS certificate',
+        'It cannot find it',
+      ],
+      answer: 1,
+      explanation: 'The layer 7 load balancer opens its own connection, so the source address is the load balancer. It passes the client address in `X-Forwarded-For`.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [What is load balancing, Cloudflare Learning Center](https://www.cloudflare.com/learning/performance/what-is-load-balancing/) introduces algorithms and health checks.
+- [How Elastic Load Balancing works, AWS](https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html) covers routing algorithms, cross-zone balancing and the headers it adds.
+- [Health checks for Application Load Balancer target groups, AWS](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html) lists every health check setting and its default.
+- [Load balancing options, Azure Architecture Center](https://learn.microsoft.com/en-us/azure/architecture/guide/technology-choices/load-balancing-overview) compares layer 4, layer 7, regional and global load balancers.

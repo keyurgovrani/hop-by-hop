@@ -1,0 +1,170 @@
+---
+title: Mutual TLS
+description: When the server also asks the caller for a certificate, so both sides of a connection prove who they are.
+sidebar:
+  order: 8
+interchange: [network]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+In normal HTTPS only the server shows a certificate, so you know you reached the real `shop.example.com`. The server learns nothing about you from TLS. <Term id="mtls">Mutual TLS</Term>, or mTLS, adds the other half. The client also shows a certificate, and the server checks it before any HTTP request is read. You meet it when a partner API sends you a certificate file to install, when services in a cluster call each other, and in your own `kubeconfig`.
+
+<FrontendTerms to="an API key in a header">
+  You send `Authorization: Bearer <api-key>` so the server knows which caller you are. A <Term id="client-certificate">client certificate</Term> does the same job, one step earlier, inside the TLS handshake.
+
+  **Where it stops being true.** An API key is a string. Anyone who copies it from a log can use it. With a client certificate, the secret is the private key, which never crosses the network. The server only sees proof that you hold it.
+</FrontendTerms>
+
+## How it works
+
+A certificate binds a name to a public key, and a certificate authority, or CA, signs it. The [TLS lesson](/network/tls-and-certificates/) covers how one side checks the other's certificate. mTLS runs that same check in both directions.
+
+The server decides which CAs it accepts for clients. It is usually a private CA that the server's owner runs, not a public one. A public CA will sign a certificate for anyone who owns a domain, which says nothing about whether that caller may use your API.
+
+<Sequence
+  client:visible
+  title="A TLS 1.3 handshake with a client certificate"
+  caption="The two extra steps, the certificate request and the client's answer, are what make TLS mutual."
+  actors={[
+    { id: 'client', label: 'checkout' },
+    { id: 'server', label: 'payments-partner' },
+  ]}
+  messages={[
+    { from: 'client', to: 'server', label: 'ClientHello', note: 'checkout opens the connection and lists the TLS versions and ciphers it supports.' },
+    { from: 'server', to: 'client', label: 'ServerHello, CertificateRequest', note: 'The server picks the cipher and asks the client for a certificate, naming the CAs it accepts.' },
+    { from: 'server', to: 'client', label: 'Server certificate + proof', note: 'The server sends its own certificate and signs the handshake with its private key. checkout checks both.' },
+    { from: 'client', to: 'server', label: 'Client certificate + proof', note: 'checkout sends its certificate, then signs the handshake with its private key. That signature shows it holds the key.' },
+    { from: 'server', to: 'client', label: 'Accept, or refuse', note: 'The server checks the client certificate against its trusted CA. If the check fails, it refuses the connection or answers with an error.' },
+  ]}
+/>
+
+### What the server learns
+
+Once the handshake passes, the server knows the client's identity from the certificate's subject, such as `CN=checkout`. It can log that name, or allow some callers and not others. In a service mesh, the name is a workload identity, so a policy can say "only `checkout` may call `payments`".
+
+### Where you meet it
+
+- **Partner APIs.** Banks and payment providers often require a client certificate on top of an API key. They give you a certificate signed by their CA, or sign one you request.
+- **Service to service.** A service mesh, such as Istio or Linkerd, gives every pod a short-lived certificate and turns on mTLS between pods without code changes. The [service mesh lesson](/kubernetes/service-mesh/) covers it.
+- **Kubernetes.** Your `kubeconfig` often holds `client-certificate-data` and `client-key-data`. `kubectl` uses them to prove who you are to the cluster's API server.
+- **Origin protection.** A CDN can present a client certificate to your origin, so the origin refuses requests that skip the CDN.
+
+### The private key is the credential
+
+Treat the client's private key like a password. Keep it in a secret store, not in the repository. Certificates expire, often after a year, and short-lived ones after hours. Plan renewal, or the partner calls stop on the expiry date.
+
+## See it yourself
+
+Ask a server whether it wants a client certificate. `-servername` sends the host name.
+
+```sh frame="terminal" title="Does the server request a client certificate"
+openssl s_client -connect api.example.org:443 -servername api.example.org </dev/null 2>/dev/null \
+  | grep -A 2 'Acceptable client certificate CA names'
+```
+
+```text
+Acceptable client certificate CA names
+C=US, O=Example Partner, CN=Example Partner Client CA
+Requested Signature Algorithms: ECDSA+SHA256:ECDSA+SHA384:RSA-PSS+SHA256
+```
+
+The server accepts client certificates signed by `Example Partner Client CA`. Now call it without a certificate, then with one.
+
+```sh frame="terminal" title="Call with and without a client certificate"
+curl -s https://api.example.org/v1/ping
+curl -s --cert checkout.crt --key checkout.key https://api.example.org/v1/ping
+```
+
+```text
+<html>
+<head><title>400 No required SSL certificate was sent</title></head>
+...
+{"status":"ok","client":"CN=checkout"}
+```
+
+The first answer comes from nginx, which completed the handshake and then refused the request. Other servers refuse during the handshake instead, and curl then prints a TLS alert such as `certificate required`.
+
+On your own nginx, mTLS takes two lines. `ssl_client_certificate` names the CA file used to check clients, and `ssl_verify_client on` makes a certificate required.
+
+```nginx title="nginx.conf"
+server {
+    listen 443 ssl;
+    ssl_certificate         /etc/nginx/tls/server.crt;
+    ssl_certificate_key     /etc/nginx/tls/server.key;
+    ssl_client_certificate  /etc/nginx/tls/client-ca.pem;
+    ssl_verify_client       on;
+
+    location / {
+        proxy_set_header X-Client-DN $ssl_client_s_dn;
+        proxy_pass http://shop-api;
+    }
+}
+```
+
+`$ssl_client_s_dn` holds the client certificate's subject, which nginx passes on so the app knows who called.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `400 No required SSL certificate was sent` | The server requires a client certificate and the client sent none | That the client is configured with `--cert` and `--key`, or the library's equivalent |
+| A TLS alert such as `certificate required` or `unknown ca` | The client sent no certificate, or one signed by a CA the server does not trust | The server's acceptable CA names, and the issuer of your certificate |
+| Partner calls fail on one exact date | The client certificate expired | `openssl x509 -in checkout.crt -noout -enddate` |
+| mTLS works with curl but not from the app behind a proxy | A proxy in the middle ended TLS, so the certificate never reached the partner | Whether a [secure web gateway](/security/secure-web-gateways/) or a sidecar inspects that host |
+
+## Words to know
+
+<Terms ids={['mtls', 'client-certificate']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'what-adds',
+      question: 'What does mTLS add to normal HTTPS?',
+      options: [
+        'A second layer of encryption',
+        'The client also proves its identity with a certificate',
+        'Faster handshakes',
+        'Encryption at rest',
+      ],
+      answer: 1,
+      explanation: 'Normal TLS authenticates the server. mTLS also authenticates the client inside the same handshake.',
+    },
+    {
+      id: 'public-ca',
+      question: 'Why does a partner check client certificates against its own private CA, not a public one?',
+      options: [
+        'Public CAs cannot sign client certificates',
+        'A public CA signs for anyone who owns a domain, which says nothing about who may call the API',
+        'Private CAs are faster',
+        'Browsers require it',
+      ],
+      answer: 1,
+      explanation: 'The CA decides who can get a valid certificate. A private CA means only callers the partner approved can.',
+    },
+    {
+      id: 'proxy-breaks',
+      question: 'mTLS to a partner works from a server but fails from your laptop, where a corporate gateway inspects HTTPS. Why?',
+      options: [
+        'Laptops cannot hold certificates',
+        'The gateway ends your TLS connection and opens its own, so your client certificate never reaches the partner',
+        'The partner blocks laptops',
+        'The gateway removes the API key',
+      ],
+      answer: 1,
+      explanation: 'A client certificate belongs to one TLS connection. A gateway in the middle starts a new one without it.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [RFC 8446, TLS 1.3](https://www.rfc-editor.org/rfc/rfc8446) defines the handshake, including `CertificateRequest`.
+- [ngx_http_ssl_module, nginx](https://nginx.org/en/docs/http/ngx_http_ssl_module.html) documents `ssl_verify_client` and `$ssl_client_s_dn`.
+- [Security, Istio](https://istio.io/latest/docs/concepts/security/) explains how a service mesh issues certificates and uses mTLS between workloads.

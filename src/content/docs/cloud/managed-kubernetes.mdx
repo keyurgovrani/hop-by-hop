@@ -1,0 +1,180 @@
+---
+title: Managed Kubernetes
+description: What EKS, GKE and AKS run for you, what you still own, and how a person gets into the cluster.
+sidebar:
+  order: 10
+interchange: [kubernetes]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="managed-kubernetes">Managed Kubernetes</Term> is a cloud service where the provider runs the Kubernetes control plane for you, and you run your pods on machines in your own cloud account. The three you will hear about are EKS on AWS, GKE on Google Cloud and AKS on Azure. You meet one when a pipeline deploys your frontend to it, or when `kubectl` answers `Unauthorized` on your first day.
+
+<FrontendTerms to="a hosting platform such as Vercel or Netlify">
+  You push code and the platform runs the servers. Managed Kubernetes takes part of that deal. The provider runs the part of the cluster that makes decisions, and keeps it patched and available.
+
+  **Where it stops being true.** On a hosting platform you never see a server. With managed Kubernetes you still choose the machines your pods run on, plan upgrades, write every manifest, and decide who may use the cluster.
+</FrontendTerms>
+
+## How it works
+
+A cluster has two halves, as the [cluster architecture](/kubernetes/cluster-architecture/) lesson shows. The control plane is the API server, the etcd database, the scheduler and the controllers. The nodes are the machines that run your pods.
+
+In a managed cluster the provider runs the control plane in its own account. You never log in to it, and it never shows up in `kubectl get nodes`. On EKS, AWS spreads at least two API server instances and three etcd instances across three availability zones. You get one HTTPS address for the API server and a bill per cluster.
+
+The nodes are usually yours. They are virtual machines inside your [VPC](/cloud/vpc/), grouped into a <Term id="node-group">node group</Term>, which is a set of identical machines built from one template and scaled together. You pick the machine size and the minimum and maximum count. Each provider also offers a mode that runs the nodes for you, where you only describe pods.
+
+| Part | Who runs it |
+|---|---|
+| API server, etcd, scheduler, controllers | The provider |
+| Node machines and their operating system patches | You, or the provider in its node-managed mode |
+| Pods, Services, Ingress and every manifest | You |
+| Who may call the API server | You, through the cloud's identity system |
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| The service | Amazon EKS | Google Kubernetes Engine (GKE) | Azure Kubernetes Service (AKS) |
+| A group of identical nodes | Managed node group | Node pool | Node pool |
+| Mode where the provider runs the nodes | EKS Auto Mode | GKE Autopilot | AKS Automatic |
+| Identity you sign in with | IAM | IAM | Microsoft Entra ID |
+
+### How cluster access is granted
+
+The API server asks two questions about every request. Who are you? What may you do?
+
+Managed clusters answer the first question with the cloud's own login, which the [Cloud IAM](/cloud/cloud-iam/) lesson covers. Your [kubeconfig](/kubernetes/kubectl/) file does not hold a password. It names a helper program. Before each request, `kubectl` runs the helper, which turns your current cloud login into a token that expires in minutes. The API server checks the token with the provider and learns which cloud identity sent it.
+
+The second question is answered inside the cluster. On EKS, an <Term id="eks-access-entry">access entry</Term> links one IAM role or user to the cluster and attaches access policies, such as `AmazonEKSClusterAdminPolicy` or `AmazonEKSViewPolicy`, for the whole cluster or for named namespaces. Older EKS clusters keep the same mapping in a ConfigMap called `aws-auth`. GKE combines Google Cloud IAM with Kubernetes [RBAC](/kubernetes/rbac/). AKS signs people in with Microsoft Entra ID and then checks either Kubernetes RBAC or Azure role assignments.
+
+Step through one request to an EKS cluster.
+
+<Sequence
+  client:visible
+  title="kubectl lists pods on an EKS cluster"
+  caption="The kubeconfig runs the aws CLI to mint a short-lived token, and the cluster maps the signed-in IAM role to permissions."
+  actors={[
+    { id: 'kubectl', label: 'kubectl' },
+    { id: 'cli', label: 'aws CLI' },
+    { id: 'api', label: 'EKS API server' },
+    { id: 'iam', label: 'AWS IAM' },
+  ]}
+  messages={[
+    { from: 'kubectl', to: 'cli', label: 'aws eks get-token', note: 'The user section of the kubeconfig says to run this command. Nothing secret is stored in the file itself.' },
+    { from: 'cli', to: 'kubectl', label: 'Short-lived token', note: 'The aws CLI signs the token with whatever AWS credentials you have right now, such as an assumed role.' },
+    { from: 'kubectl', to: 'api', label: 'GET /api/v1/namespaces/shop/pods', note: 'The token rides in the Authorization header of a normal HTTPS request.' },
+    { from: 'api', to: 'iam', label: 'Who signed this?', note: 'The control plane checks the signature with AWS and gets back the IAM role behind it.' },
+    { from: 'iam', to: 'api', label: 'role/shop-deployer', note: 'Without an access entry for this role, the request stops here with 401 Unauthorized.' },
+    { from: 'api', to: 'kubectl', label: '200 OK, list of pods', note: 'The access entry gives this role a view policy on the shop namespace, so the list is allowed.' },
+  ]}
+/>
+
+Notice what this means. Having IAM permission to see the cluster in the AWS console does not let you run `kubectl` against it. The cluster also has to know your role.
+
+## See it yourself
+
+Write a kubeconfig entry for a cluster. The command adds the API server address, its certificate and the token helper.
+
+```sh frame="terminal" title="Get cluster credentials"
+aws eks update-kubeconfig --region us-east-1 --name shop-cluster
+```
+
+```text
+Updated context arn:aws:eks:us-east-1:123456789012:cluster/shop-cluster in /home/dev/.kube/config
+```
+
+The Google Cloud command is `gcloud container clusters get-credentials <cluster> --location=<region>`, and Azure's is `az aks get-credentials --resource-group <group> --name <cluster>`.
+
+```sh frame="terminal" title="List the nodes"
+kubectl get nodes
+```
+
+```text
+NAME                         STATUS   ROLES    AGE   VERSION
+ip-10-0-1-25.ec2.internal    Ready    <none>   3d    v1.34.2-eks-a1b2c3d
+ip-10-0-2-48.ec2.internal    Ready    <none>   3d    v1.34.2-eks-a1b2c3d
+```
+
+Only worker nodes appear. The control plane runs in the provider's account, so it is not in the list. The node names hold private addresses from your VPC subnets.
+
+```sh frame="terminal" title="Who can get in"
+aws eks list-access-entries --cluster-name shop-cluster
+```
+
+```json
+{
+    "accessEntries": [
+        "arn:aws:iam::123456789012:role/shop-admin",
+        "arn:aws:iam::123456789012:role/shop-deployer",
+        "arn:aws:iam::123456789012:role/shop-nodes"
+    ]
+}
+```
+
+Each line is one IAM role the cluster knows. If the role from `aws sts get-caller-identity` is not in this list, `kubectl` will answer `Unauthorized`.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `error: You must be logged in to the server (Unauthorized)` | The cluster does not know the cloud identity you are signed in as, or your kubeconfig uses another profile | `aws sts get-caller-identity`, then `aws eks list-access-entries --cluster-name <cluster>` |
+| `Error from server (Forbidden): pods is forbidden: User "..." cannot list resource "pods" in API group "" in the namespace "..."` | You are signed in, but your policy or RBAC role does not allow that action in that namespace | `kubectl auth can-i list pods -n <namespace>` |
+| `kubectl` hangs, then reports `i/o timeout` on a `10.x` address | The API server address is private and you are outside the VPC | Connect to the VPN or a bastion host, or check `endpointPublicAccess` in `aws eks describe-cluster` |
+| `executable aws not found` in a CI job | The kubeconfig names a token helper that the job image does not have | Install the `aws` CLI, or `gke-gcloud-auth-plugin` on GKE |
+| New pods stay `Pending` after a traffic spike | The node group is at its maximum size, so the scheduler has nowhere to put them | `kubectl describe pod <pod>`, then the node group's maximum count |
+
+## Words to know
+
+<Terms ids={['managed-kubernetes', 'node-group', 'eks-access-entry']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'control-plane-missing',
+      question: '`kubectl get nodes` on an EKS cluster shows only two worker nodes. Where is the control plane?',
+      options: [
+        'It crashed and needs a restart',
+        'It runs in the provider account, so it never appears as a node',
+        'It runs inside one of the two worker nodes',
+        'Managed clusters do not have a control plane',
+      ],
+      answer: 1,
+      explanation: 'The provider runs the API server and etcd for you, outside your account. You only see the nodes you pay for.',
+    },
+    {
+      id: 'console-but-unauthorized',
+      question: 'You can see the cluster in the AWS console, but `kubectl` says `Unauthorized`. What is missing?',
+      options: [
+        'A newer version of kubectl',
+        'An access entry, or an `aws-auth` mapping, for your IAM role',
+        'A public IP on the nodes',
+        'A Kubernetes Service for the API server',
+      ],
+      answer: 1,
+      explanation: 'IAM permissions control the AWS API. The Kubernetes API only lets in identities the cluster has been told about.',
+    },
+    {
+      id: 'unauthorized-vs-forbidden',
+      question: 'One person gets `Unauthorized` and another gets `Forbidden` on the same command. What is the difference?',
+      options: [
+        'Unauthorized means the cluster did not recognise the caller. Forbidden means it did, but the action is not allowed',
+        'They mean the same thing',
+        'Forbidden means the token expired',
+        'Unauthorized means the namespace does not exist',
+      ],
+      answer: 0,
+      explanation: 'Unauthorized fails the first question, who are you. Forbidden fails the second, what may you do.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Amazon EKS architecture](https://docs.aws.amazon.com/eks/latest/userguide/eks-architecture.html) explains what AWS runs in the control plane and the node options.
+- [Grant IAM users and roles access to Kubernetes APIs](https://docs.aws.amazon.com/eks/latest/userguide/grant-k8s-access.html) compares access entries with the `aws-auth` ConfigMap.
+- [GKE cluster architecture](https://docs.cloud.google.com/kubernetes-engine/docs/concepts/cluster-architecture) covers the control plane, nodes, Autopilot and Standard.
+- [Access and identity in AKS](https://learn.microsoft.com/en-us/azure/aks/concepts-identity) lays out how AKS signs people in and authorizes them.

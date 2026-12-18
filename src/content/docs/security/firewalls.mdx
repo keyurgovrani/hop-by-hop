@@ -1,0 +1,181 @@
+---
+title: Firewalls
+description: How an ordered list of rules decides which packets reach a machine, and how to tell a firewall drop from a dead service.
+sidebar:
+  order: 2
+interchange: [network]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+import FirewallSimulator from '@components/widgets/FirewallSimulator.tsx';
+
+A <Term id="firewall">firewall</Term> is a program or device that checks each packet against an ordered list of rules, then lets the packet through or drops it. Firewalls sit in front of every server you deploy to. When a request hangs until it times out, a firewall that dropped it is one of the first suspects.
+
+<FrontendTerms to="a router's route list">
+  A React Router config is an ordered list. The router walks it top to bottom and the first route that matches the URL renders. A firewall walks its rules the same way, and the first rule that matches the packet decides what happens to it.
+
+  **Where it stops being true.** A router always renders something, even a 404 page. A firewall that drops a packet sends nothing back, so the caller waits until it gives up.
+</FrontendTerms>
+
+## How it works
+
+### Rules and order
+
+Each rule names a match and an action. The match can use the source address, the destination address, the protocol and the port. The action is allow or drop. Some firewalls also have reject, which drops the packet and sends back an error so the caller fails fast.
+
+The firewall checks rules in order and stops at the first match. So the order matters. A broad allow near the top makes every narrower drop below it useless.
+
+### Default deny
+
+<Term id="default-deny">Default deny</Term> means that when no rule matches, the packet is dropped. You then list only the traffic you expect. This is safer than listing what to block, because you cannot list every attack, but you do know the few ports your service uses. Most cloud firewalls deny inbound traffic by default.
+
+Try it in the simulator. Put a broad allow rule above a narrow drop rule and send a packet that matches both. Then swap the two rules and send the same packet again.
+
+<FirewallSimulator client:visible />
+
+### Stateful and stateless
+
+A connection has two directions. Your laptop sends a request from a random high port, called an ephemeral port, to port 443. The reply comes back from 443 to that random port.
+
+A <Term id="stateful-firewall">stateful firewall</Term> remembers each connection it allowed. Replies on that connection pass with no rule of their own. A <Term id="stateless-firewall">stateless firewall</Term> judges each packet alone, so you must also write a rule for the replies, usually allowing the whole ephemeral range `1024-65535`.
+
+<Sequence
+  client:visible
+  title="A stateful firewall lets the reply back in"
+  caption="The firewall only has a rule for outbound HTTPS. The reply passes because the firewall remembers the connection."
+  actors={[
+    { id: 'app', label: 'shop-api 10.0.2.15' },
+    { id: 'fw', label: 'Stateful firewall' },
+    { id: 'partner', label: 'payments-partner 198.51.100.20' },
+  ]}
+  messages={[
+    { from: 'app', to: 'fw', label: 'SYN to :443 from :49152', note: 'shop-api opens a TCP connection. The firewall finds an outbound rule that allows port 443.' },
+    { from: 'fw', to: 'partner', label: 'SYN forwarded', note: 'The firewall writes the connection into its state table: 10.0.2.15:49152 to 198.51.100.20:443.' },
+    { from: 'partner', to: 'fw', label: 'SYN-ACK to :49152', note: 'The reply arrives on port 49152. There is no inbound rule for that port.' },
+    { from: 'fw', to: 'app', label: 'Reply allowed', note: 'The packet belongs to a connection in the state table, so the firewall lets it in. A stateless firewall would drop it here.' },
+  ]}
+/>
+
+### Layers and places
+
+Firewalls work at different network layers. A layer 3 and 4 firewall reads addresses, protocols and ports, and it is fast. A layer 7 firewall reads the HTTP request itself, such as the path and headers. That kind is a [web application firewall](/security/waf/).
+
+They also sit in different places. A network firewall guards a whole network. A host firewall, such as `iptables`, `nftables` or `ufw` on Linux, guards one machine. A request to `shop-api` often passes both.
+
+<Flow
+  title="Two firewalls in front of shop-api"
+  caption="The network firewall guards the subnet. The host firewall guards the one machine. Both must allow the packet."
+  nodes={[
+    { id: 'client', label: 'Client', detail: '203.0.113.7' },
+    { id: 'netfw', label: 'Network firewall', detail: 'allow tcp 443 from anywhere', highlight: true },
+    { id: 'hostfw', label: 'Host firewall', detail: 'iptables on the VM', highlight: true },
+    { id: 'api', label: 'shop-api', detail: '10.0.2.15:443' },
+  ]}
+  edges={[
+    { from: 'client', to: 'netfw', label: 'tcp 443' },
+    { from: 'netfw', to: 'hostfw' },
+    { from: 'hostfw', to: 'api' },
+  ]}
+  boundaries={[{ id: 'subnet', label: 'App subnet, 10.0.2.0/24', nodes: ['hostfw', 'api'] }]}
+/>
+
+Each cloud names its network firewalls differently. The [inbound and outbound rules](/network/ingress-and-egress/) work the same way.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Stateful firewall on one machine or interface | Security group | VPC firewall rule | Network security group |
+| Stateless firewall on a subnet | Network ACL | No direct match | No direct match |
+
+## See it yourself
+
+List the host firewall rules on a Linux machine. `-n` keeps numbers instead of names, `-v` adds packet counters and `--line-numbers` shows the order.
+
+```sh frame="terminal" title="Show the INPUT chain"
+sudo iptables -L INPUT -n -v --line-numbers
+```
+
+```text
+Chain INPUT (policy DROP 312 packets, 18720 bytes)
+num   pkts bytes target     prot opt in     out     source               destination
+1     4210  612K ACCEPT     all  --  lo     *       0.0.0.0/0            0.0.0.0/0
+2      98K   41M ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate RELATED,ESTABLISHED
+3     1520 91200 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:443
+4       12   720 ACCEPT     tcp  --  *      *       192.0.2.0/24         0.0.0.0/0            tcp dpt:22
+```
+
+`policy DROP` is default deny. Rule 2 is the stateful part, which lets in replies to connections already open. Rule 4 allows SSH only from one office range. The `pkts` column tells you which rules traffic actually hits.
+
+Next, tell a firewall drop from a closed port. `nc` tries a TCP connection. `-v` prints the result, `-z` sends no data and `-w 3` gives up after 3 seconds.
+
+```sh frame="terminal" title="Probe two ports"
+nc -vz -w 3 203.0.113.40 443
+nc -vz -w 3 203.0.113.40 5432
+```
+
+```text
+Connection to 203.0.113.40 443 port [tcp/https] succeeded!
+nc: connect to 203.0.113.40 port 5432 (tcp) timed out: Operation now in progress
+```
+
+A timeout means nothing answered, which usually means a firewall dropped the packet. `Connection refused` would mean the packet arrived and no program listens on that port.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| The request hangs, then times out | A firewall dropped the packet on the way in | The inbound rules for that port and source, in both the network and the host firewall |
+| `Connection refused` straight away | The packet arrived, but nothing listens on the port | `ss -tlnp` on the server |
+| Outbound calls fail, but inbound works | An outbound rule or a stateless subnet rule blocks the traffic or its replies | Outbound rules, and the ephemeral port range on any stateless firewall |
+| A new drop rule has no effect | A broader allow rule above it matches first | The rule order, and the packet counters on each rule |
+
+## Words to know
+
+<Terms ids={['firewall', 'default-deny', 'stateful-firewall', 'stateless-firewall', 'inbound-rule', 'outbound-rule']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'order-allow-first',
+      question: 'Rule 1 allows TCP 22 from anywhere. Rule 2 drops TCP 22 from `198.51.100.0/24`. A packet arrives from `198.51.100.9` to port 22. What happens?',
+      options: ['It is dropped by rule 2', 'It is allowed by rule 1', 'It is rejected with an error', 'The firewall asks the server'],
+      answer: 1,
+      explanation: 'The firewall stops at the first match. Rule 1 matches every source, so rule 2 never runs.',
+    },
+    {
+      id: 'stateless-replies',
+      question: 'Outbound HTTPS works through a security group but fails through a network ACL with the same outbound rule. Why?',
+      options: [
+        'Network ACLs cannot allow port 443',
+        'The network ACL is stateless and drops the replies on ephemeral ports',
+        'Security groups encrypt traffic',
+        'The network ACL needs a WAF',
+      ],
+      answer: 1,
+      explanation: 'A stateless firewall does not remember the connection. Replies arrive on a high port and need their own inbound rule.',
+    },
+    {
+      id: 'timeout-meaning',
+      question: '`nc -vz` to a server times out on port 8080. What does that most likely tell you?',
+      options: [
+        'No program listens on 8080',
+        'A firewall dropped the packet',
+        'DNS failed',
+        'The certificate expired',
+      ],
+      answer: 1,
+      explanation: 'No program listening gives an instant `Connection refused`. Silence until the timeout means something dropped the packet.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [iptables(8), Linux manual page](https://man7.org/linux/man-pages/man8/iptables.8.html) documents chains, targets and the `-L` listing.
+- [Security groups, Amazon VPC](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html) shows a stateful cloud firewall and its inbound and outbound rules.
+- [ngx_http_access_module, nginx](https://nginx.org/en/docs/http/ngx_http_access_module.html) shows first-match `allow` and `deny` rules in a web server.

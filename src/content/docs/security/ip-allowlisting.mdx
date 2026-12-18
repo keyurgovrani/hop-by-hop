@@ -1,0 +1,182 @@
+---
+title: IP allowlisting
+description: Accepting calls only from known addresses, why those addresses must be static and yours alone, and why the list is never the only check.
+sidebar:
+  order: 3
+interchange: [network, cloud]
+express: 9
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+import CidrExplorer from '@components/widgets/CidrExplorer.tsx';
+
+An <Term id="allowlist">allowlist</Term> is a list of addresses a server accepts calls from. Everything else is refused. Some teams call it a whitelist, and the two words mean the same thing. You meet allowlists when a partner API asks "which IP will you call us from?", and again when those calls start failing after a change on your side.
+
+<FrontendTerms to="CORS allowed origins">
+  A server that sends `Access-Control-Allow-Origin: https://shop.example.com` names the one site whose pages may read its responses. An IP allowlist also names who may call, but by network address instead of by origin.
+
+  **Where it stops being true.** The browser enforces CORS, and a script outside a browser ignores it. An IP allowlist runs on the server's own firewall, so it blocks every caller, `curl` included. It still proves only where a packet came from, not who sent it.
+</FrontendTerms>
+
+## How it works
+
+### Inbound and outbound
+
+An allowlist works in two directions.
+
+- **Inbound.** Your server accepts calls only from listed addresses. An admin API that only your office and your VPN may reach is the usual case.
+- **Outbound.** A partner accepts calls only from your addresses. You hand over the address your traffic leaves from, and the partner adds it to their firewall.
+
+The outbound case trips teams up, because the address the partner sees is not the address your server has. Your pods have private addresses. They reach the internet through a NAT gateway, which swaps the private source address for its own public one. The partner sees that public address and nothing else. The [NAT gateways lesson](/cloud/nat-gateways-and-egress-ips/) covers this in full.
+
+<Flow
+  title="An outbound call checked against a partner's allowlist"
+  caption="Every pod leaves through one NAT gateway with a static address. The partner's firewall only ever sees 203.0.113.10."
+  nodes={[
+    { id: 'pod', label: 'checkout pod', detail: '10.0.3.21' },
+    { id: 'nat', label: 'NAT gateway', detail: 'static 203.0.113.10', highlight: true },
+    { id: 'fw', label: 'Partner firewall', detail: 'allow 203.0.113.10/32' },
+    { id: 'api', label: 'payments-partner', detail: 'api.example.org' },
+  ]}
+  edges={[
+    { from: 'pod', to: 'nat', label: 'private source' },
+    { from: 'nat', to: 'fw', label: 'public source' },
+    { from: 'fw', to: 'api' },
+  ]}
+  boundaries={[{ id: 'vpc', label: 'Your VPC, 10.0.0.0/16', nodes: ['pod', 'nat'] }]}
+/>
+
+### The address must be static
+
+An allowlist only works if the address stays the same. A cloud gives each new machine a fresh public address by default, so a redeploy, a scale-up or a replaced NAT gateway changes it, and the partner starts refusing you. Reserve a static address and attach it to the NAT gateway.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| A public address you keep | Elastic IP address | Static external IP address | Public IP address, static |
+| Where outbound traffic picks it up | NAT gateway | Cloud NAT, manual address assignment | NAT gateway |
+
+Give the address a name, such as `shop-egress-prod`, and write down which partners allow it. The day someone wants to release it, that note stops an outage.
+
+### A home address will not work
+
+Your laptop at home leaves through your router's public address, which your internet provider leases to you. It changes when the router reconnects, when the lease runs out, or when the provider decides to change it. Many providers also put many homes behind one shared address. An allowlist entry for a home address breaks within days and may let in your neighbours. Connect to the company VPN or a bastion host with a static address instead, and allowlist that.
+
+### Shared ranges weaken the list
+
+An allowlist is only as narrow as its entries. Some services publish a <Term id="shared-ip-range">shared address range</Term>, such as the range a hosted CI service runs its jobs from. Thousands of other customers send traffic from the same range. If you allowlist it, any of them can reach your server, and the list keeps out almost nobody. Prefer a range only you use, such as a self-hosted runner behind your own NAT gateway. Check every entry in the explorer. Type the range and ask how many addresses it holds and whether an address you do not own falls inside.
+
+<CidrExplorer client:visible />
+
+### One layer, never the only one
+
+An allowlist checks where a packet came from. It says nothing about who sent it. Anyone who gets a foothold inside an allowed network, or shares its NAT gateway, passes the check. So an allowlisted API still needs its own authentication, such as an API key, a signed request or [mutual TLS](/security/mtls/). Treat the allowlist as one wall in [defence in depth](/security/thinking-about-security/).
+
+## See it yourself
+
+Find the address your traffic really leaves from. Run this from the machine or pod that makes the call, not from your laptop. The service echoes back the source address it sees.
+
+```sh frame="terminal" title="Show your public source address"
+curl -s https://checkip.amazonaws.com
+```
+
+```text
+203.0.113.10
+```
+
+From a pod, run the same command with `kubectl exec`. The answer should be the static address the partner holds. If it differs, your traffic leaves another way.
+
+```sh frame="terminal" title="Ask from inside the cluster"
+kubectl exec -n shop deploy/checkout -- curl -s https://checkip.amazonaws.com
+```
+
+```text
+203.0.113.10
+```
+
+On a server you run, an inbound allowlist can live in nginx. The rules run in order and the first match wins.
+
+```nginx title="nginx.conf"
+location /admin/ {
+    allow 192.0.2.0/24;    # office network
+    allow 198.51.100.8;    # VPN exit address
+    deny  all;
+}
+```
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A partner refuses calls after a redeploy | The source address changed and the partner holds the old one | `curl -s https://checkip.amazonaws.com` from the calling pod, compared with the partner's list |
+| Calls work from one pod but not another | Some traffic leaves through a different NAT gateway or a node with its own public address | The route table of each subnet the pods run in |
+| You get `403 Forbidden` from `/admin/` at home | Your home address is not on the list, or it changed overnight | Connect to the VPN, then try again |
+| A security review flags the allowlist | An entry covers a shared range many strangers use | The size and owner of each entry in the list |
+
+## Words to know
+
+<Terms ids={['allowlist', 'shared-ip-range', 'nat', 'cidr', 'egress-traffic']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'pod-address',
+      question: 'A partner asks for the IP your checkout pods call from. Which address do you give?',
+      options: [
+        'The pod IP, such as 10.0.3.21',
+        'The static public address of the NAT gateway the pods leave through',
+        'The cluster API server address',
+        'Your laptop address',
+      ],
+      answer: 1,
+      explanation: 'The partner sees the address after NAT. Private pod addresses never reach the internet.',
+    },
+    {
+      id: 'home-address',
+      question: 'You allowlist your home IP for an admin page. Why does it stop working the next week?',
+      options: [
+        'Allowlists expire after seven days',
+        'Your provider gave your router a different address when it reconnected',
+        'The browser cached the old page',
+        'Home addresses are always IPv6',
+      ],
+      answer: 1,
+      explanation: 'A home address is leased and changes on reconnect. Allowlist a VPN or bastion address that stays the same.',
+    },
+    {
+      id: 'shared-range',
+      question: 'You allowlist the public range a hosted CI service runs every customer\'s jobs from. What is the risk?',
+      options: [
+        'The range is too small to work',
+        'CI services block allowlists',
+        'Any other customer of that CI service can reach your server',
+        'The range changes every request',
+      ],
+      answer: 2,
+      explanation: 'A shared range is shared with strangers. The list then filters out almost nobody.',
+    },
+    {
+      id: 'only-layer',
+      question: 'An internal API is allowlisted to the VPN range. Why does it still need authentication?',
+      options: [
+        'The allowlist only works for GET requests',
+        'Anyone who reaches the VPN, or a machine on it, passes the address check',
+        'VPN addresses are dynamic',
+        'Authentication makes the allowlist faster',
+      ],
+      answer: 1,
+      explanation: 'An address shows where a packet came from, not who sent it. Authentication answers the second question.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Elastic IP addresses, Amazon EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/elastic-ip-addresses-eip.html) explains how to reserve a public address that stays yours.
+- [Cloud NAT overview, Google Cloud](https://docs.cloud.google.com/nat/docs/overview) covers manual NAT address assignment for destinations that allowlist.
+- [ngx_http_access_module, nginx](https://nginx.org/en/docs/http/ngx_http_access_module.html) documents the `allow` and `deny` rules used above.
+- [Meta API, GitHub Docs](https://docs.github.com/en/rest/meta/meta) is one example of a published shared range. Its `actions` list holds the addresses GitHub Actions uses.

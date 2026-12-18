@@ -1,0 +1,203 @@
+---
+title: NAT gateways and egress IPs
+description: How machines with only private addresses call the internet, and which address a partner sees when they do.
+sidebar:
+  order: 5
+interchange: [network]
+express: 8
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+import NatEgress from '@components/widgets/NatEgress.tsx';
+
+Your API servers and pods usually sit in a [private subnet](/cloud/subnets-and-route-tables/) of a <Term id="vpc">VPC</Term>, a private network in the cloud, where nothing on the internet can reach them. They still need to call out: a payment provider, a package registry, an email API. A <Term id="nat-gateway">NAT gateway</Term> lets them make those calls, and its public address is the one a partner sees and adds to an allowlist.
+
+<FrontendTerms to="a dev-server proxy">
+  When your React app calls `/api/orders` on `localhost:3000`, the dev server forwards the call to the real API. The API sees the dev server as the caller, not your browser. A NAT gateway does the same for a whole subnet: every machine behind it looks like one caller with one address.
+
+  **Where it stops being true.** The dev server reads your HTTP request and sends a new one. A NAT gateway never reads HTTP. It rewrites the source address and port on each packet and passes the packet on.
+</FrontendTerms>
+
+## How it works
+
+<Term id="nat">NAT</Term>, network address translation, means rewriting an address on a packet as it passes through. A NAT gateway is the cloud's managed version of what your home router does. The provider runs it, scales it and keeps it up.
+
+For the common zonal kind, you place the NAT gateway in a [public subnet](/cloud/subnets-and-route-tables/), one whose route table leads to the <Term id="internet-gateway">internet gateway</Term>. You give it a public address that you own. Then you add one route to the private subnet's route table: traffic for `0.0.0.0/0`, which means any address not matched by a more specific route, goes to the NAT gateway.
+
+<Flow
+  title="A pod calls a partner through a NAT gateway"
+  caption="The pod has only a private address. The partner sees the NAT gateway's public address, 203.0.113.25."
+  nodes={[
+    { id: 'pod', label: 'shop-api pod', detail: '10.0.12.34' },
+    { id: 'nat', label: 'NAT gateway', detail: '10.0.1.25 inside, 203.0.113.25 outside', highlight: true },
+    { id: 'igw', label: 'Internet gateway' },
+    { id: 'partner', label: 'payments-partner', detail: '198.51.100.40' },
+  ]}
+  edges={[
+    { from: 'pod', to: 'nat', label: 'route 0.0.0.0/0' },
+    { from: 'nat', to: 'igw', label: 'source rewritten' },
+    { from: 'igw', to: 'partner' },
+  ]}
+  boundaries={[
+    { id: 'vpc', label: 'VPC, 10.0.0.0/16', nodes: ['pod', 'nat', 'igw'] },
+    { id: 'private', label: 'Private subnet', nodes: ['pod'] },
+    { id: 'public', label: 'Public subnet', nodes: ['nat'] },
+  ]}
+/>
+
+The gateway keeps a table of every connection it has opened. That table is how replies find their way back, and it is also why the internet cannot start a connection to the pod. Step through one call.
+
+<Sequence
+  client:visible
+  title="Address rewriting on one call through a NAT gateway"
+  caption="The NAT gateway swaps the source on the way out and swaps it back on the way in."
+  actors={[
+    { id: 'pod', label: 'Pod 10.0.12.34' },
+    { id: 'nat', label: 'NAT gateway' },
+    { id: 'partner', label: 'payments-partner' },
+  ]}
+  messages={[
+    { from: 'pod', to: 'nat', label: '10.0.12.34 to partner', note: 'The pod sends from 10.0.12.34 port 41000 to 198.51.100.40 port 443. The route table hands the packet to the NAT gateway because that address is outside the VPC.' },
+    { from: 'nat', to: 'partner', label: '203.0.113.25 to partner', note: 'The gateway replaces the source with its public address 203.0.113.25 and a free port, 1024, and writes the pair down in its connection table.' },
+    { from: 'partner', to: 'nat', label: 'Reply to 203.0.113.25', note: 'The partner answers the only address it saw. It never learns 10.0.12.34.' },
+    { from: 'nat', to: 'pod', label: 'Reply to 10.0.12.34', note: 'The gateway looks up port 1024 in its table and hands the reply to the pod on port 41000.' },
+    { from: 'partner', to: 'nat', label: 'New call from outside', note: 'The partner tries to open port 22 on 203.0.113.25. Nothing in the table matches a connection the partner starts, so the gateway drops it. That is what keeps the pod unreachable from the internet.' },
+  ]}
+/>
+
+### Static egress addresses
+
+The <Term id="egress-ip">egress IP</Term> is the public address your outbound traffic appears to come from. "Egress" means traffic leaving your network. Partners that guard their API with an <Term id="allowlist">allowlist</Term> ask you for this address, so it must stay the same for years.
+
+A NAT gateway's address stays fixed as long as you keep the same reserved public address attached to it. It changes when someone deletes the gateway and creates a new one with a fresh address, or when traffic starts leaving another way. Three cases catch teams out:
+
+- A zonal NAT gateway on AWS lives in one [availability zone](/cloud/regions-and-zones/), so the advice is one gateway per zone. Each gateway has its own address, and pods in different zones leave from different addresses. AWS also offers a regional NAT gateway that spans zones, and it still uses an address in each zone. Either way, give the partner all of them.
+- Machines in a public subnet with their own public address skip the NAT gateway. Each one shows its own address, and that address changes when the machine is replaced.
+- One address can hold only so many connections at once. AWS documents up to 55,000 simultaneous connections per address to each unique destination. Adding addresses raises the limit, and each new address has to go on the partner's allowlist first.
+
+Try it below. Turn the static egress IP off and watch the partner's allowlist reject a call that worked a moment ago.
+
+<NatEgress client:visible />
+
+The providers name the pieces differently.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Managed NAT service | NAT gateway | Cloud NAT | NAT gateway |
+| Public address you keep | Elastic IP address | Static external IP address, assigned manually to Cloud NAT | Static public IP address or public IP prefix |
+
+## See it yourself
+
+Start from inside the workload. This asks a public echo service which address your call arrived from.
+
+```sh frame="terminal" title="Find the egress IP from a pod"
+kubectl exec deploy/shop-api -- curl -s https://checkip.amazonaws.com
+```
+
+```text
+203.0.113.25
+```
+
+That is the address the partner sees. Next, list the NAT gateways in the VPC and compare.
+
+```sh frame="terminal" title="List NAT gateways and their addresses"
+aws ec2 describe-nat-gateways \
+  --filter Name=vpc-id,Values=vpc-0abc1234 \
+  --query 'NatGateways[].{Id:NatGatewayId,Subnet:SubnetId,State:State,Public:NatGatewayAddresses[].PublicIp}'
+```
+
+```json
+[
+    {
+        "Id": "nat-0abc1234def567890",
+        "Subnet": "subnet-0pub1111aaaa2222b",
+        "State": "available",
+        "Public": [
+            "203.0.113.25"
+        ]
+    },
+    {
+        "Id": "nat-0def5678abc123456",
+        "Subnet": "subnet-0pub3333cccc4444d",
+        "State": "available",
+        "Public": [
+            "203.0.113.26"
+        ]
+    }
+]
+```
+
+Two gateways means two egress addresses, and a gateway with extra addresses lists each of them under `Public`. A pod in the other zone leaves from `203.0.113.26`, so the partner needs both. Note that this command takes `--filter`, singular, where most `describe` commands take `--filters`.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| Outbound calls from pods time out, but the same `curl` works from your laptop | The private subnet has no `0.0.0.0/0` route to a NAT gateway, or the route points at a deleted one | The route table of the pod's subnet. A route in state `blackhole` points at a target that no longer exists |
+| The partner returns 403 or drops the connection after an infrastructure change | The egress IP changed, so the partner's allowlist no longer matches | Run the `checkip` call from a pod and compare the result with the addresses the partner allows |
+| Calls work from some pods and fail from others | There is one NAT gateway per zone and the partner allowlisted only one address | List every NAT gateway in the VPC and send the partner all public addresses |
+| Connection errors to one busy API under load, while other destinations work | The gateway ran out of ports for that one destination | The NAT gateway's port allocation error metric. Add an address, and allowlist it before traffic uses it |
+
+## Words to know
+
+<Terms ids={['nat', 'nat-gateway', 'egress-ip', 'allowlist', 'private-address', 'internet-gateway']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'partner-sees',
+      question: 'A pod at `10.0.12.34` calls a partner through a NAT gateway whose public address is `203.0.113.25`. Which source address does the partner log?',
+      options: ['10.0.12.34', '203.0.113.25', 'The address of the internet gateway', 'The address of the node that runs the pod'],
+      answer: 1,
+      explanation: 'The NAT gateway rewrites the source to its own public address. Private addresses never reach the internet.',
+    },
+    {
+      id: 'inbound-blocked',
+      question: 'Why can a partner not open a new connection to your pod through the NAT gateway?',
+      options: [
+        'The NAT gateway encrypts every packet',
+        'A new incoming connection matches no entry in the gateway table, so it is dropped',
+        'Partners are not allowed to use port 443',
+        'The internet gateway blocks all inbound traffic to every subnet',
+      ],
+      answer: 1,
+      explanation: 'The gateway only knows where to send replies to connections it opened. A connection that starts outside has nowhere to go.',
+    },
+    {
+      id: 'two-zones',
+      question: 'Your VPC has a NAT gateway in each of two zones. The partner allowlisted one address. What happens?',
+      options: [
+        'Every call works, because both gateways share one address',
+        'Every call fails',
+        'Calls from pods in one zone work and calls from the other zone fail',
+        'The NAT gateways merge into one',
+      ],
+      answer: 2,
+      explanation: 'Each gateway has its own public address. Pods leave through the gateway in their own zone, so only half the traffic matches the allowlist.',
+    },
+    {
+      id: 'recreated',
+      question: 'Someone deletes and recreates the NAT gateway with a newly allocated address. What breaks first?',
+      options: [
+        'Inbound traffic from users to the load balancer',
+        'DNS lookups inside the VPC',
+        'Calls to partners that allowlist your old egress IP',
+        'Traffic between pods in the same subnet',
+      ],
+      answer: 2,
+      explanation: 'Only outbound internet traffic goes through the NAT gateway. Its new address no longer matches what partners allow.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [NAT gateways, Amazon VPC User Guide](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html) covers public and private NAT gateways and how to route to them.
+- [Cloud NAT overview, Google Cloud](https://docs.cloud.google.com/nat/docs/overview) explains outbound NAT without a public address on each machine, and sharing fixed addresses with a partner.
+- [What is Azure NAT Gateway, Microsoft Learn](https://learn.microsoft.com/en-us/azure/nat-gateway/nat-overview) describes outbound access through static public IP addresses or prefixes.

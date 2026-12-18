@@ -1,0 +1,188 @@
+---
+title: DDoS, bots and rate limiting
+description: How floods of traffic take a service down, and how edges, rate limits and bot checks keep it answering real users.
+sidebar:
+  order: 5
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="ddos">DDoS</Term>, or distributed denial of service attack, sends so much traffic from so many machines that a service cannot answer real users. Smaller versions happen every day: a scraper that hits your search API thousands of times a minute, or a script that tries passwords. Frontend engineers meet the defences as a `429 Too Many Requests` during a load test, or as a challenge page that blocks a headless browser.
+
+<FrontendTerms to="debounce">
+  You debounce a search box so typing ten letters sends one request instead of ten. A <Term id="rate-limit">rate limit</Term> does the same job on the server, for every client at once. It counts requests per caller and refuses the extras.
+
+  **Where it stops being true.** Debounce is your own code being polite. A rate limit is the server protecting itself from clients that are not polite, so it has to work even when the client lies about who it is.
+</FrontendTerms>
+
+## How it works
+
+### Two kinds of flood
+
+A volumetric attack fills the pipe. Thousands of machines send packets until the network link or the load balancer is full. The requests do not need to make sense. Nothing on your server can fix this, because the traffic jams the link before it reaches your code. A provider with a large network absorbs it at the edge, spread across many locations.
+
+An application attack, sometimes called a layer 7 attack, sends requests that look real. Each one asks for something expensive, such as a search, a login or a report. A few hundred requests a second can be enough to pin the database. Rate limits and bot checks handle this kind.
+
+<Flow
+  title="Where each defence sits"
+  caption="The edge absorbs volume. The WAF limits each caller. The app only sees what is left."
+  nodes={[
+    { id: 'callers', label: 'Users and bots', detail: 'many addresses' },
+    { id: 'edge', label: 'CDN edge', detail: 'absorbs volumetric floods' },
+    { id: 'waf', label: 'WAF', detail: 'rate limits, bot checks', highlight: true },
+    { id: 'api', label: 'shop-api', detail: 'search, login, checkout' },
+  ]}
+  edges={[
+    { from: 'callers', to: 'edge', label: 'HTTPS' },
+    { from: 'edge', to: 'waf' },
+    { from: 'waf', to: 'api', label: 'within limits' },
+  ]}
+/>
+
+### Rate limits
+
+A rate limit needs three choices.
+
+1. **The key.** What counts as one caller. The source address is the simplest. An API key or a user id is fairer, because many offices share one address behind NAT.
+2. **The window.** How many requests in how much time, such as 10 per second or 2,000 per 5 minutes.
+3. **The answer.** What happens to the extra requests. The usual answer is status `429 Too Many Requests` with a `Retry-After` header that says how many seconds to wait.
+
+Limit the expensive endpoints hardest. A login endpoint might allow 5 attempts a minute per account, while static pages need no limit at all.
+
+Here is a limit in nginx. The `limit_req_zone` line keys on the client address and allows 10 requests a second. `burst=20` lets a short spike of 20 extra requests through without waiting. nginx answers rejected requests with 503 unless you set `limit_req_status`.
+
+```nginx title="nginx.conf"
+http {
+    limit_req_zone $binary_remote_addr zone=search:10m rate=10r/s;
+
+    server {
+        location /api/search {
+            limit_req zone=search burst=20 nodelay;
+            limit_req_status 429;
+        }
+    }
+}
+```
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Rate limit at the edge | AWS WAF rate-based rule | Cloud Armor rate limiting rule | Azure WAF rate limit rule |
+| Volumetric protection | AWS Shield | Cloud Armor | Azure DDoS Protection |
+
+### Bots
+
+Some bots are welcome, such as search engine crawlers and uptime checks. Others scrape prices, stuff stolen passwords into the login form or buy stock to resell. <Term id="bot-detection">Bot detection</Term> scores each request on signals a script finds hard to fake.
+
+The `User-Agent` header is the weakest signal. It is a string the client writes, so a script sets it to whatever a real browser sends.
+
+A <Term id="tls-fingerprint">TLS fingerprint</Term> is harder to fake. When a client opens a TLS connection, its first message lists the versions, ciphers and extensions it supports, in a set order. Hashing that list gives a fingerprint, known as JA3 or the newer JA4. A Python script and Chrome produce different fingerprints, even when the script copies Chrome's `User-Agent`. A request that claims to be Chrome but has a script's fingerprint is a strong sign of a bot.
+
+Other signals include how fast the client moves, whether it runs JavaScript, and whether it solves a silent challenge page. A provider combines them into a score, and you choose a score below which requests get blocked or challenged.
+
+## See it yourself
+
+Send 30 requests in a row and count the status codes. `-w '%{http_code}\n'` prints only the status.
+
+```sh frame="terminal" title="Hit a rate limit"
+for attempt in $(seq 1 30); do
+  curl -s -o /dev/null -w '%{http_code}\n' https://shop.example.com/api/search?q=lamp
+done | sort | uniq -c
+```
+
+```text
+     21 200
+      9 429
+```
+
+The first requests fit in the burst. The rest got 429. Look at one of the refused responses.
+
+```sh frame="terminal" title="Read the 429"
+curl -si https://shop.example.com/api/search?q=lamp | head -n 4
+```
+
+```text
+HTTP/2 429
+server: nginx
+date: Fri, 18 Dec 2026 10:02:11 GMT
+content-type: text/html
+```
+
+This nginx limit sends no `Retry-After` header, because nginx does not add one by itself. Many APIs and edges do send it, such as `retry-after: 30`. When it is there, a well-behaved client, including your own frontend, waits that many seconds before it tries again.
+
+Now change only the `User-Agent`. The status does not change, because the limit keys on your address and not on the header.
+
+```sh frame="terminal" title="Pretend to be a browser"
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -A 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' \
+  https://shop.example.com/api/search?q=lamp
+```
+
+```text
+429
+```
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A load test from one machine gets 429s after a few seconds | The test tripped a per-address rate limit | The limit rule and its key, then ask for a test exemption scoped to the test machine |
+| A whole office gets 429s at once | Everyone shares one NAT address, and the limit keys on address | Key the limit on a user id or API key instead |
+| A headless browser test gets a challenge page | Bot detection scored the browser as automated | Run the test against an environment without bot checks, or with a known test token |
+| The site is slow, but no single address sends much | A distributed application attack spread over many addresses | Request counts per path, and a rate limit on the expensive one |
+
+## Words to know
+
+<Terms ids={['ddos', 'rate-limit', 'bot-detection', 'tls-fingerprint', 'waf']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'volumetric-fix',
+      question: 'A flood of junk packets fills your load balancer\'s network link. Where can it be stopped?',
+      options: [
+        'In the app, with a rate limit',
+        'At a large edge network before the traffic reaches your link',
+        'In the database',
+        'In the browser',
+      ],
+      answer: 1,
+      explanation: 'A volumetric flood jams the link before any of your code runs. Only a network bigger than the flood can absorb it.',
+    },
+    {
+      id: 'office-nat',
+      question: 'Your rate limit keys on the source address. Why do users in one large office get 429s?',
+      options: [
+        'The office uses IPv6',
+        'The office NAT puts everyone behind one public address, so they share one counter',
+        'Office browsers send no User-Agent',
+        'The limit only works at night',
+      ],
+      answer: 1,
+      explanation: 'Many people behind NAT look like one caller. A key such as a user id counts them separately.',
+    },
+    {
+      id: 'fingerprint-ua',
+      question: 'A script copies Chrome\'s `User-Agent`. Why can bot detection still spot it?',
+      options: [
+        'The User-Agent is encrypted',
+        'Its TLS fingerprint still matches the script\'s HTTP library, not Chrome',
+        'Scripts cannot send headers',
+        'Chrome sends no User-Agent',
+      ],
+      answer: 1,
+      explanation: 'The fingerprint comes from how the TLS connection opens, which the HTTP library decides. Changing one header does not change it.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [429 Too Many Requests, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429) covers the status code and `Retry-After`.
+- [ngx_http_limit_req_module, nginx](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html) documents `limit_req_zone`, `burst` and `nodelay`.
+- [JA3/JA4 fingerprint, Cloudflare](https://developers.cloudflare.com/bots/additional-configurations/ja3-ja4-fingerprint/) explains TLS fingerprints in bot detection.
+- [Denial of Service, OWASP](https://owasp.org/www-community/attacks/Denial_of_Service) describes the kinds of denial of service attack.

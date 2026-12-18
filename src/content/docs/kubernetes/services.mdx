@@ -1,0 +1,190 @@
+---
+title: Services
+description: How a Service gives changing pods one stable address, the three main types, and how port and targetPort fit together.
+sidebar:
+  order: 6
+express: 6
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+import ServiceTypes from '@components/widgets/ServiceTypes.tsx';
+
+A <Term id="kubernetes-service">Service</Term> gives a group of pods one stable name and address and spreads calls across them. Pods come and go with new IPs, and the Service stays put. When the server code of `shop-web` calls `shop-api`, or a request comes in from an Ingress, it goes to a Service first and then to one pod.
+
+<FrontendTerms to="the dev server proxy">
+  In Vite, `server.proxy` sends `/api` to `localhost:8080`, so your frontend code never knows where the backend really lives. A Service is that kind of fixed front door. Callers use its address, and it finds a pod.
+
+  **Where it stops being true.** A dev proxy is a program that reads each HTTP request and makes a new one. A Service is not a program. Each node rewrites the destination of packets sent to the Service address. It works at layer 4, so it sees addresses and ports, never paths or headers. See [the network layers](/network/layers/). Routing by path is the job of an [Ingress](/kubernetes/ingress/).
+</FrontendTerms>
+
+## How it works
+
+A Service finds its pods with a <Term id="label-selector">label selector</Term>. Kubernetes keeps a list of the ready pods that match it in <Term id="endpointslice">EndpointSlices</Term>. When a pod starts, stops or fails its readiness check, the list changes. Traffic only goes to pods on that list.
+
+```yaml title="shop-api-service.yaml"
+apiVersion: v1
+kind: Service
+metadata:
+  name: shop-api
+  namespace: shop
+spec:
+  type: ClusterIP
+  selector:
+    app: shop-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+```
+
+Two port fields trip people up. `port` is the port callers use on the Service address. <Term id="target-port">`targetPort`</Term> is the port the container listens on. Here callers use port 80 and the app listens on 8080. If you leave out `targetPort`, it equals `port`. `targetPort` can also name a port from the container spec, such as `http`, so the Service keeps working if the number changes.
+
+<Flow
+  title="shop-web calls shop-api through its Service"
+  caption="The caller uses one stable address. Each connection goes to one of the ready pods."
+  nodes={[
+    { id: 'web', label: 'shop-web pod', detail: '10.244.2.9' },
+    { id: 'svc', label: 'Service shop-api', detail: '10.96.142.7:80', highlight: true },
+    { id: 'api1', label: 'shop-api pod 1', detail: '10.244.1.17:8080' },
+    { id: 'api2', label: 'shop-api pod 2', detail: '10.244.2.12:8080' },
+    { id: 'api3', label: 'shop-api pod 3', detail: '10.244.3.8:8080' },
+  ]}
+  edges={[
+    { from: 'web', to: 'svc', label: 'port 80' },
+    { from: 'svc', to: 'api1', label: 'targetPort 8080' },
+    { from: 'svc', to: 'api2' },
+    { from: 'svc', to: 'api3' },
+  ]}
+  boundaries={[{ id: 'shop', label: 'Namespace shop', nodes: ['web', 'svc', 'api1', 'api2', 'api3'] }]}
+/>
+
+The Service address is virtual. No machine owns `10.96.142.7`. A component on each node, usually kube-proxy, sets up rules that send packets for that address and port to one pod. The [Pod networking](/kubernetes/pod-networking/) lesson shows those rules. The choice of pod is made per connection, so one long-lived connection stays on one pod.
+
+### The three main types
+
+The `type` field decides who can reach the Service. Each type adds to the one before it.
+
+| Type | Address you get | Who can reach it |
+|---|---|---|
+| <Term id="cluster-ip">`ClusterIP`</Term>, the default | A virtual IP from the cluster's Service range | Only pods and nodes inside the cluster |
+| <Term id="node-port">`NodePort`</Term> | A ClusterIP, plus one port opened on every node, from 30000 to 32767 by default | Anything that can reach a node's IP on that port |
+| <Term id="load-balancer-service">`LoadBalancer`</Term> | A ClusterIP and a node port, plus a load balancer from the cloud provider | Anything that can reach the load balancer, often the whole internet |
+
+Most backends use `ClusterIP`. Traffic from outside usually comes through one shared entry point, an Ingress or a Gateway, which then calls `ClusterIP` Services. A `LoadBalancer` per Service costs money and gives every Service its own public address. What the cloud creates for a `LoadBalancer` Service varies by provider, as the [Cloud load balancers](/cloud/cloud-load-balancers/) lesson shows.
+
+Switch between the three types below and see who can reach the pod from where.
+
+<ServiceTypes client:visible />
+
+## See it yourself
+
+List the Services in the namespace.
+
+```sh frame="terminal" title="List Services"
+kubectl get svc -n shop
+```
+
+```text
+NAME       TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE
+shop-api   ClusterIP   10.96.142.7    <none>        80/TCP    2d
+shop-web   ClusterIP   10.96.38.201   <none>        80/TCP    2d
+```
+
+`CLUSTER-IP` is the virtual address. `EXTERNAL-IP` is `<none>` because nothing outside can reach a `ClusterIP` Service. `PORT(S)` shows `port`, not `targetPort`. A `NodePort` or `LoadBalancer` Service would show `80:31380/TCP`, where the second number is the node port.
+
+Check which pods are behind `shop-api`.
+
+```sh frame="terminal" title="List the endpoints"
+kubectl get endpointslices -n shop -l kubernetes.io/service-name=shop-api
+```
+
+```text
+NAME             ADDRESSTYPE   PORTS   ENDPOINTS                            AGE
+shop-api-x7k2p   IPv4          8080    10.244.1.17,10.244.2.12,10.244.3.8   2d
+```
+
+Three pod IPs on port 8080. These are the `targetPort` values, the pod side. If this list is empty, the Service has nowhere to send traffic.
+
+Call the Service from inside the cluster with a throwaway pod.
+
+```sh frame="terminal" title="Call it by name"
+kubectl run curl-test -n shop --rm -it --restart=Never --image=curlimages/curl -- curl -s http://shop-api/healthz
+```
+
+```text
+{"status":"ok"}
+```
+
+`http://shop-api` worked because the Service has a DNS name, which the [Cluster DNS](/kubernetes/cluster-dns/) lesson covers. The request went to port 80, and the Service sent it on to port 8080 on one pod.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| Calls to the Service hang or are refused, and the EndpointSlice lists no addresses | The selector matches no ready pods. A label typo, or every pod fails its readiness check | `kubectl get pods -n shop --show-labels` and compare with the Service's `selector` |
+| `Connection refused` on the Service, though the pods are running | `targetPort` does not match the port the app listens on, or the app listens on `127.0.0.1` only | `kubectl get pod <pod-name> -o yaml` for `containerPort`, and make the app listen on `0.0.0.0` |
+| `EXTERNAL-IP` stays `<pending>` | Nothing in the cluster can create a cloud load balancer, common on a local cluster | Use `kubectl port-forward` locally. On a cloud, check the provider's load balancer controller |
+| A `NodePort` call from outside times out | A firewall in front of the nodes blocks the 30000 to 32767 range | The node's [security group](/cloud/security-groups-and-nacls/) or firewall rules |
+| Most traffic lands on one pod | Long-lived connections, such as HTTP keep-alive or gRPC, stay on the pod they first reached | Look at connection reuse in the client, not the Service |
+
+## Words to know
+
+<Terms ids={['kubernetes-service', 'cluster-ip', 'node-port', 'load-balancer-service', 'endpointslice', 'target-port', 'label-selector']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'port-vs-targetport',
+      question: 'A Service has `port: 80` and `targetPort: 8080`. Which port does your Node.js app listen on?',
+      options: ['80', '8080', 'Both', 'A port from 30000 to 32767'],
+      answer: 1,
+      explanation: '`targetPort` is the container side. Callers use 80, and the Service sends their traffic to 8080 on the pod.',
+    },
+    {
+      id: 'empty-endpoints',
+      question: 'The pods run fine, but the Service has no endpoints. What is the most likely cause?',
+      options: [
+        'The Service type is ClusterIP',
+        'The Service selector does not match the pod labels',
+        'The cluster DNS is down',
+        'The port is too low',
+      ],
+      answer: 1,
+      explanation: 'Endpoints come from pods that match the selector and are ready. A label mismatch leaves the list empty.',
+    },
+    {
+      id: 'browser-cluster-ip',
+      question: 'Can a browser on a user laptop call a ClusterIP Service directly?',
+      options: [
+        'Yes, ClusterIP addresses are public',
+        'No, a ClusterIP address only works inside the cluster',
+        'Yes, if the user knows the pod IP',
+        'Only over HTTPS',
+      ],
+      answer: 1,
+      explanation: 'Browsers reach the cluster through a public entry point such as a load balancer, an Ingress or a Gateway, which then calls the ClusterIP Service.',
+    },
+    {
+      id: 'no-path-routing',
+      question: 'You want `/api` to go to `shop-api` and `/` to go to `shop-web`. Can a Service do that?',
+      options: [
+        'Yes, with two selectors',
+        'No, a Service only sees addresses and ports, so path rules belong in an Ingress or Gateway',
+        'Yes, with targetPort',
+        'Yes, if the type is LoadBalancer',
+      ],
+      answer: 1,
+      explanation: 'A Service works at layer 4. Reading the URL path needs a layer 7 proxy such as an ingress controller.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Service, Kubernetes docs](https://kubernetes.io/docs/concepts/services-networking/service/) covers selectors, ports and every Service type.
+- [Pods, Kubernetes docs](https://kubernetes.io/docs/concepts/workloads/pods/) explains why pods are disposable, which is the reason Services exist.

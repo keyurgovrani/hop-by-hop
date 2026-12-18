@@ -1,0 +1,185 @@
+---
+title: Hybrid and on-prem
+description: How a cloud network and a company's own data center join into one, and what stays out of reach from outside.
+sidebar:
+  order: 9
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="hybrid-cloud">hybrid</Term> setup runs part of a system in a cloud and part on <Term id="on-premises">on-premises</Term> machines, which are servers a company owns in its own building or data center. People shorten it to "on-prem". You meet it when your API in the cloud must call a service that only lives in the company data center, or when a customer insists on running your product inside their own network.
+
+<FrontendTerms to="a dev proxy">
+  A dev server proxy forwards `/api` from `localhost:3000` to another host, so two places act like one origin. A link between a cloud network and a data center does the same for whole networks. A machine in the cloud sends a packet to `10.20.0.15`, and it arrives at a server in the data center.
+
+  **Where it stops being true.** A dev proxy works one HTTP request at a time and you add it in a config file. A network link carries every protocol, needs the network teams on both sides, and only works when the two address ranges do not overlap.
+</FrontendTerms>
+
+## How it works
+
+Start with two private networks. The cloud side is a [virtual private cloud](/cloud/vpc/) that uses `10.0.0.0/16`. The data center uses `10.20.0.0/16`. Both are private ranges, so the internet cannot carry packets between them on its own. Something has to join them, and the two ranges must not overlap. If both sides used `10.0.0.0/16`, a router could not tell which side `10.0.4.7` belongs to.
+
+There are two common ways to join them.
+
+A site-to-site [VPN](/network/vpn-and-tunnels/), or virtual private network, is an encrypted tunnel between a gateway in the cloud and a router in the data center. The tunnel crosses the public internet, but nobody on the way can read or change what is inside. It is cheap and takes an afternoon to set up. It also shares the internet's speed and its bad days. AWS builds every site-to-site connection with two tunnels, so one can fail while the other carries traffic.
+
+A <Term id="dedicated-connection">dedicated connection</Term> is a private fiber line from the data center to a building where the cloud provider has routers. Traffic never touches the public internet, so latency stays steady and bandwidth is higher. Ordering one takes weeks and costs more. Many companies run both and keep the VPN as the backup path.
+
+Either way, each side needs a route for the other side's range. A route says "packets for `10.20.0.0/16` go to the VPN gateway". You can type these routes into a [route table](/cloud/subnets-and-route-tables/) by hand. Most links use BGP, the Border Gateway Protocol, which lets the routers on each side announce the ranges they can reach.
+
+<Flow
+  title="An API in the cloud calls a database in the data center"
+  caption="The packet leaves the VPC through the VPN gateway, crosses the internet inside the encrypted tunnel, and passes the data center firewall."
+  nodes={[
+    { id: 'api', label: 'shop-api', detail: '10.0.1.25' },
+    { id: 'gateway', label: 'VPN gateway', detail: 'cloud side', highlight: true },
+    { id: 'router', label: 'Data center router', detail: '198.51.100.10' },
+    { id: 'firewall', label: 'Firewall', detail: 'allows 10.0.1.0/24' },
+    { id: 'db', label: 'inventory-db', detail: '10.20.0.15:5432' },
+  ]}
+  edges={[
+    { from: 'api', to: 'gateway', label: 'route to 10.20.0.0/16' },
+    { from: 'gateway', to: 'router', label: 'IPsec tunnel' },
+    { from: 'router', to: 'firewall' },
+    { from: 'firewall', to: 'db' },
+  ]}
+  boundaries={[
+    { id: 'vpc', label: 'VPC, 10.0.0.0/16', nodes: ['api', 'gateway'] },
+    { id: 'dc', label: 'Data center, 10.20.0.0/16', nodes: ['router', 'firewall', 'db'] },
+  ]}
+/>
+
+The three big providers sell the same two ideas under their own names.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Site-to-site VPN | AWS Site-to-Site VPN | Cloud VPN | Azure VPN Gateway |
+| Dedicated connection | AWS Direct Connect | Cloud Interconnect, Dedicated or Partner | Azure ExpressRoute |
+
+### Customer-hosted deployments
+
+Some customers, often banks, hospitals and governments, require a <Term id="customer-hosted-deployment">customer-hosted deployment</Term>. Your software runs in their data center or in their own cloud account, and your company does not own the network. The code, the logs and the database all sit on private addresses you cannot route to.
+
+To help such a customer, you use whatever access they hand you. That is often a client VPN account, a [bastion host](/security/exposed-admin-tools/), or a <Term id="virtual-desktop">virtual desktop</Term>. A virtual desktop is a computer that runs inside the customer's network and streams its screen to your browser. Only pixels and keystrokes cross the boundary, so files stay inside. Amazon WorkSpaces and Azure Virtual Desktop are two products that do this.
+
+From outside, a few things are always out of reach: private addresses, internal DNS names that only the data center's DNS server answers, and anything the customer's firewall blocks. A request to one of them usually times out instead of failing with a clear error.
+
+## See it yourself
+
+Check whether both tunnels of a site-to-site connection are up. `--query` keeps only the per-tunnel status.
+
+```sh frame="terminal" title="Tunnel status"
+aws ec2 describe-vpn-connections --query 'VpnConnections[].VgwTelemetry[]'
+```
+
+```json
+[
+    {
+        "AcceptedRouteCount": 2,
+        "LastStatusChange": "2026-11-02T09:14:07.000Z",
+        "OutsideIpAddress": "203.0.113.3",
+        "Status": "UP",
+        "StatusMessage": ""
+    },
+    {
+        "AcceptedRouteCount": 0,
+        "LastStatusChange": "2026-11-03T22:41:55.000Z",
+        "OutsideIpAddress": "203.0.113.5",
+        "Status": "DOWN",
+        "StatusMessage": ""
+    }
+]
+```
+
+Each object is one tunnel. One is `UP`, so traffic still flows, but there is no backup left. `AcceptedRouteCount` is how many routes the data center announced over BGP, and `0` on the down tunnel fits. On Google Cloud, `gcloud compute vpn-tunnels describe <tunnel>` shows the same, and on Azure it is `az network vpn-connection show`.
+
+Next, test the path from a machine in the cloud to a port in the data center. `nc -vz` opens a connection and closes it again.
+
+```sh frame="terminal" title="Reach a port across the link"
+nc -vz -w 3 10.20.0.15 5432
+```
+
+```text
+Connection to 10.20.0.15 5432 port [tcp/postgresql] succeeded!
+```
+
+A line that ends in `timed out` instead means the packet went into the tunnel, or toward it, and nothing came back.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| Calls to `10.20.0.15` time out from the cloud, and worked yesterday | Both tunnels are down, or a route disappeared | `Status` in `describe-vpn-connections`, then the route table for a `10.20.0.0/16` entry |
+| The call works from your laptop on the office VPN but times out from a pod | The data center firewall allows your laptop's range but not the pod's subnet | Ask the network team which source ranges the firewall allows, and compare them with your subnet's CIDR |
+| `inventory.internal.example` does not resolve from the cloud | Only the data center's own DNS server knows that name | `dig @<data-center-dns-ip> inventory.internal.example`, then ask for DNS forwarding |
+| Both sides already use `10.0.0.0/16` | The ranges overlap, so routes cannot pick a side | Renumber one side, or put NAT between them. Plan ranges before the first link |
+| Support cannot open a customer's dashboard at all | The product is customer-hosted on a private network | Use the access the customer provides, such as their VPN or a virtual desktop |
+
+## Words to know
+
+<Terms ids={['on-premises', 'hybrid-cloud', 'dedicated-connection', 'customer-hosted-deployment', 'virtual-desktop', 'cidr', 'private-address']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'overlap',
+      question: 'The VPC and the data center both use `10.0.0.0/16`. What goes wrong when you join them?',
+      options: [
+        'The VPN tunnel cannot encrypt the traffic',
+        'Routers cannot tell which side an address like `10.0.4.7` belongs to',
+        'The cloud provider charges twice for the link',
+        'DNS stops working on both sides',
+      ],
+      answer: 1,
+      explanation: 'A route picks a path by the destination range. When both sides own the same range, there is no right answer for any address in it.',
+    },
+    {
+      id: 'one-tunnel',
+      question: 'One tunnel shows `UP` and the other `DOWN`. What is the state of the link?',
+      options: [
+        'Traffic stops until both tunnels are up',
+        'Traffic flows, but there is no backup if the remaining tunnel fails',
+        'Traffic now goes over a dedicated connection',
+        'The link is fine, because two tunnels are never used',
+      ],
+      answer: 1,
+      explanation: 'The two tunnels exist for redundancy. One working tunnel carries the traffic, and the second failure would cut the link.',
+    },
+    {
+      id: 'dedicated-why',
+      question: 'Why would a company pay for a dedicated connection when a VPN already works?',
+      options: [
+        'A VPN cannot carry database traffic',
+        'A dedicated connection skips the public internet, so latency stays steady and bandwidth is higher',
+        'A dedicated connection removes the need for routes',
+        'A VPN only works from laptops',
+      ],
+      answer: 1,
+      explanation: 'A VPN rides the public internet and shares its speed and its bad days. A private fiber line avoids that, at a higher price and with weeks of setup.',
+    },
+    {
+      id: 'virtual-desktop',
+      question: 'A customer gives you a virtual desktop to debug their install. What crosses from their network to you?',
+      options: [
+        'A copy of their database',
+        'Their private IP range, routed to your laptop',
+        'The screen image and your keystrokes',
+        'Their DNS records',
+      ],
+      answer: 2,
+      explanation: 'The desktop runs inside their network. You only see its screen, so their files and addresses stay where they are.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [What is AWS Site-to-Site VPN?](https://docs.aws.amazon.com/vpn/latest/s2svpn/VPC_VPN.html) explains tunnels, customer gateways and the two tunnels per connection.
+- [What is Direct Connect?](https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html) describes a dedicated fiber link and its virtual interfaces.
+- [Choose a Network Connectivity product](https://docs.cloud.google.com/network-connectivity/docs/how-to/choose-product) compares Cloud VPN and Cloud Interconnect on Google Cloud.
+- [Azure ExpressRoute overview](https://learn.microsoft.com/en-us/azure/expressroute/expressroute-introduction) covers private connections into Azure.

@@ -1,0 +1,189 @@
+---
+title: Security groups and network ACLs
+description: The two cloud firewalls in a VPC, why one remembers connections and the other does not, and how to read their rules.
+sidebar:
+  order: 6
+interchange: [security]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+import FirewallSimulator from '@components/widgets/FirewallSimulator.tsx';
+
+A <Term id="vpc">VPC</Term>, your private network in the cloud, has firewalls built in, which are rule lists that decide which traffic may pass. On AWS there are two: security groups on each machine and network ACLs on each subnet. When a call between two services hangs and then times out, one of these rules is the usual cause.
+
+<FrontendTerms to="CORS">
+  With CORS, a server lists which origins may call it, and anything not on the list is refused. A security group works the same way: it lists which sources may connect on which ports, and everything else is refused.
+
+  **Where it stops being true.** CORS is enforced by the browser, only for scripts in a page, and `curl` ignores it. A security group is enforced by the network for every packet from every client. A blocked call also gives no error message. The packet is dropped and the caller waits until it times out.
+</FrontendTerms>
+
+## How it works
+
+The [firewalls lesson](/security/firewalls/) covers the general idea. Two words matter here. A stateful firewall remembers each connection it lets through and lets the replies back in without a rule for them. A stateless firewall remembers nothing, so it checks every packet, replies included, against its rules.
+
+<Flow
+  title="The two firewalls on the way into a server"
+  caption="A packet passes the subnet's network ACL first, then the security group on the server's network interface."
+  nodes={[
+    { id: 'lb', label: 'Load balancer', detail: 'sg-0lb5678' },
+    { id: 'nacl', label: 'Network ACL', detail: 'subnet edge, stateless' },
+    { id: 'sg', label: 'Security group', detail: 'sg-0api1234, stateful', highlight: true },
+    { id: 'api', label: 'shop-api', detail: '10.0.11.20:8080' },
+  ]}
+  edges={[
+    { from: 'lb', to: 'nacl', label: 'TCP 8080' },
+    { from: 'nacl', to: 'sg' },
+    { from: 'sg', to: 'api' },
+  ]}
+  boundaries={[{ id: 'subnet', label: 'Private subnet, 10.0.11.0/24', nodes: ['nacl', 'sg', 'api'] }]}
+/>
+
+### Security groups
+
+A <Term id="security-group">security group</Term> attaches to a machine's network interface. Its rules can only allow. Anything no rule allows is dropped. It is stateful, so a request that got in has its reply let out, and a call the machine makes has its reply let in.
+
+A security group has inbound rules and outbound rules. A new one has no inbound rules, so nothing gets in, and an outbound rule that allows all traffic. When a machine has several security groups, AWS merges all their rules into one set. Rules have no order. If any rule allows the packet, it passes.
+
+The source of a rule can be an address range, such as `203.0.113.0/24`, or another security group. "Allow port 8080 from `sg-0lb5678`" means any machine that carries the load balancer's group. Addresses change when machines are replaced, and the group reference keeps working. Prefer it for traffic inside your VPC.
+
+### Network ACLs
+
+A <Term id="network-acl">network ACL</Term>, short for access control list, sits on the edge of a whole subnet. It is stateless and has both allow and deny rules. Each rule has a number from 1 to 32766, and the rules are checked from the lowest number up. The first rule that matches decides, and a final rule shown as `*` denies whatever is left. The default network ACL that comes with a VPC allows all traffic in both directions, which is why many teams never touch it.
+
+Because it is stateless, a network ACL needs a rule for the replies too. A server that answers on port 443 sends its reply to the client's [ephemeral port](/network/ports-and-sockets/), a temporary port the client picked. You can open ports 1024 to 65535 outbound to cover them.
+
+| | Security group | Network ACL |
+|---|---|---|
+| Attached to | A network interface | A subnet |
+| Rules | Allow only | Allow and deny |
+| Order | None. Any allow wins | Lowest number first. First match wins |
+| Replies | Allowed on their own | Need their own rule |
+
+Try both kinds below. Pick the stateless preset, send a test packet and see why the reply needs its own rule.
+
+<FirewallSimulator client:visible />
+
+Google Cloud and Azure use stateful rules with priority numbers. Replies work as they do in a security group, and the order works as it does in a network ACL.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Stateful firewall rules | Security group | VPC firewall rules, aimed by network tag or service account | Network security group |
+| Rule order | None for security groups. Network ACLs go lowest number first | Priority 0 to 65535, lowest number wins | Priority 100 to 4096, lowest number first |
+
+## See it yourself
+
+Read the inbound rules of a security group.
+
+```sh frame="terminal" title="Show inbound rules"
+aws ec2 describe-security-groups \
+  --group-ids sg-0api1234 \
+  --query 'SecurityGroups[].IpPermissions[]'
+```
+
+```json
+[
+    {
+        "IpProtocol": "tcp",
+        "FromPort": 8080,
+        "ToPort": 8080,
+        "IpRanges": [],
+        "UserIdGroupPairs": [
+            {
+                "GroupId": "sg-0lb5678",
+                "UserId": "123456789012"
+            }
+        ]
+    },
+    {
+        "IpProtocol": "tcp",
+        "FromPort": 22,
+        "ToPort": 22,
+        "IpRanges": [
+            {
+                "CidrIp": "203.0.113.0/24"
+            }
+        ],
+        "UserIdGroupPairs": []
+    }
+]
+```
+
+Read each rule as "this protocol and port range, from these sources". Port 8080 is open to the load balancer's group. Port 22 is open to one office range. Add a rule that lets a second group in.
+
+```sh frame="terminal" title="Allow a port from another security group"
+aws ec2 authorize-security-group-ingress \
+  --group-id sg-0api1234 \
+  --protocol tcp \
+  --port 8080 \
+  --source-group sg-0worker9012
+```
+
+The reply has `"Return": true` and the new rule's id. Network ACL rules come from `aws ec2 describe-network-acls`, where each entry shows `RuleNumber`, `RuleAction`, `Egress` and `CidrBlock`. The rule numbered 32767 is the final deny.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| The call hangs, then times out | A firewall dropped the packet. A closed port answers at once with "connection refused" | The target's security group for a rule that allows the source and port |
+| The load balancer marks targets unhealthy after a change | The target's security group no longer allows the load balancer's group on the health check port | The inbound rules of the targets' security group, and the port the health check uses |
+| The request arrives but the reply never does | A network ACL allows the request and has no rule for the reply's ephemeral port | The outbound entries of the subnet's network ACL |
+| A rule that allows traffic seems to be ignored | A deny entry with a lower number in the network ACL matches first | The network ACL entries, sorted by `RuleNumber` |
+
+## Words to know
+
+<Terms ids={['security-group', 'network-acl', 'allowlist']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'timeout-vs-refused',
+      question: 'Your call to `10.0.11.20:8080` hangs for 30 seconds and times out. What does that suggest?',
+      options: [
+        'Nothing listens on port 8080',
+        'A firewall rule dropped the packet',
+        'The DNS name is wrong',
+        'The server returned a 500 error',
+      ],
+      answer: 1,
+      explanation: 'A machine with no program on the port answers with a refusal right away. Silence until a timeout points at a dropped packet.',
+    },
+    {
+      id: 'reply-rule',
+      question: 'A security group allows inbound port 443 and has no outbound rules at all. Can the server still send its replies?',
+      options: ['No, replies need an outbound rule', 'Yes, security groups are stateful', 'Only if the network ACL allows it', 'Only for HTTP/2'],
+      answer: 1,
+      explanation: 'A security group remembers the connection, so the reply to an allowed request goes out without a rule of its own.',
+    },
+    {
+      id: 'nacl-order',
+      question: 'A network ACL has rule 100 that denies `198.51.100.0/24` and rule 200 that allows all traffic on port 443. A packet from `198.51.100.7` to port 443 arrives. What happens?',
+      options: ['Allowed by rule 200', 'Denied by rule 100', 'Both rules apply and it is allowed', 'It reaches the final rule'],
+      answer: 1,
+      explanation: 'Network ACL rules are checked from the lowest number up and the first match decides. Rule 100 matches first.',
+    },
+    {
+      id: 'group-reference',
+      question: 'Why allow port 8080 from the load balancer security group instead of from the load balancer addresses?',
+      options: [
+        'Group references are faster',
+        'The load balancer addresses can change, and the group reference keeps matching',
+        'Address rules are not allowed in security groups',
+        'It opens the port to the internet',
+      ],
+      answer: 1,
+      explanation: 'A group reference matches whatever machines carry that group, so replacing a machine does not break the rule.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Security groups, Amazon VPC User Guide](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html) explains how security groups filter traffic to your resources.
+- [Network ACLs, Amazon VPC User Guide](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html) covers stateless subnet rules and their evaluation order.
+- [VPC firewall rules, Google Cloud](https://docs.cloud.google.com/firewall/docs/firewalls) describes stateful rules, priorities and targets.
+- [Network security groups, Microsoft Learn](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview) describes Azure rules, priorities and default rules.

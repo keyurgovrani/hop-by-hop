@@ -1,0 +1,144 @@
+- id: cia-triad
+  term: Confidentiality, integrity and availability
+  short: The three things security protects. Only the right people read the data, nobody changes it unnoticed, and it is there when needed.
+  lesson: /security/thinking-about-security/
+- id: threat-model
+  term: Threat model
+  short: A written answer to what you are building, what can go wrong, and what you will do about it.
+  lesson: /security/thinking-about-security/
+- id: attack-surface
+  term: Attack surface
+  short: Every place an outsider can send input to your system, such as open ports, public URLs, forms and dependencies.
+  lesson: /security/thinking-about-security/
+- id: defence-in-depth
+  term: Defence in depth
+  short: Several independent controls in a row, so one failed control does not expose the whole system.
+  lesson: /security/thinking-about-security/
+- id: least-privilege
+  term: Least privilege
+  short: Give each person and program only the access its job needs, and nothing more.
+  lesson: /security/thinking-about-security/
+- id: blast-radius
+  term: Blast radius
+  short: How much an attacker can reach or break after one part of the system fails.
+  lesson: /security/thinking-about-security/
+- id: firewall
+  term: Firewall
+  short: A program or device that checks each packet against an ordered list of rules and lets it through or drops it.
+  lesson: /security/firewalls/
+- id: stateful-firewall
+  term: Stateful firewall
+  short: A firewall that remembers open connections, so replies to traffic it allowed get through without a rule of their own.
+  lesson: /security/firewalls/
+- id: stateless-firewall
+  term: Stateless firewall
+  short: A firewall that judges every packet on its own, so replies need their own allow rule.
+  lesson: /security/firewalls/
+- id: default-deny
+  term: Default deny
+  short: A rule set that drops everything no rule allows. You list what may pass, not what may not.
+  lesson: /security/firewalls/
+- id: shared-ip-range
+  term: Shared address range
+  short: A block of public addresses that many customers of one provider send traffic from, such as a CI service's runner range.
+  lesson: /security/ip-allowlisting/
+- id: waf
+  term: WAF
+  short: Web application firewall. It reads HTTP requests and blocks ones that match attack patterns before they reach the app.
+  lesson: /security/waf/
+- id: managed-rule-group
+  term: Managed rule group
+  short: A set of WAF rules a vendor writes and updates for you, such as rules against SQL injection or oversized bodies.
+  lesson: /security/waf/
+- id: waf-exception
+  term: WAF exception
+  short: A narrow change that stops one WAF rule from acting on one known kind of request, while every other rule still runs.
+  lesson: /security/waf/
+- id: ddos
+  term: DDoS
+  short: Distributed denial of service. Many machines send traffic at once to make a service too busy to answer real users.
+  lesson: /security/ddos-and-rate-limiting/
+- id: rate-limit
+  term: Rate limit
+  short: A cap on how many requests one caller may send in a time window. Extra requests get a 429 or a 503.
+  lesson: /security/ddos-and-rate-limiting/
+- id: bot-detection
+  term: Bot detection
+  short: Checks that score whether a request comes from a person in a browser or from a script.
+  lesson: /security/ddos-and-rate-limiting/
+- id: tls-fingerprint
+  term: TLS fingerprint
+  short: A hash of how a client opens a TLS connection, such as JA3 or JA4. It names the client library, not the person.
+  lesson: /security/ddos-and-rate-limiting/
+- id: zero-trust
+  term: Zero trust
+  short: A model that checks who and what device makes each request, instead of trusting anything on the office network.
+  lesson: /security/secure-web-gateways/
+- id: secure-web-gateway
+  term: Secure web gateway
+  short: A corporate proxy that web traffic from company devices passes through, so policy and malware checks apply to it.
+  lesson: /security/secure-web-gateways/
+- id: tls-inspection
+  term: TLS inspection
+  short: A proxy decrypts HTTPS traffic, reads it, then encrypts it again with a certificate signed by its own certificate authority.
+  lesson: /security/secure-web-gateways/
+- id: traffic-steering
+  term: Traffic steering
+  short: The rules on a device that decide which traffic goes through the corporate proxy and which goes straight out.
+  lesson: /security/secure-web-gateways/
+- id: symmetric-encryption
+  term: Symmetric encryption
+  short: Encryption where one secret key both locks and unlocks the data. AES is the common example.
+  lesson: /security/encryption/
+- id: asymmetric-encryption
+  term: Asymmetric encryption
+  short: Encryption with a key pair. The public key can be shared, and only the matching private key can undo or sign.
+  lesson: /security/encryption/
+- id: hash-function
+  term: Hash function
+  short: A one-way function that turns any input into a fixed-size fingerprint. You cannot get the input back from it.
+  lesson: /security/encryption/
+- id: encryption-in-transit
+  term: Encryption in transit
+  short: Data is encrypted while it moves between machines, usually with TLS.
+  lesson: /security/encryption/
+- id: encryption-at-rest
+  term: Encryption at rest
+  short: Data is encrypted where it is stored, such as on a disk, in a database or in a bucket.
+  lesson: /security/encryption/
+- id: kms
+  term: KMS
+  short: Key management service. A cloud service that keeps encryption keys and uses them for you, so the key never leaves it.
+  lesson: /security/encryption/
+- id: envelope-encryption
+  term: Envelope encryption
+  short: Encrypt data with a fresh data key, then encrypt that data key with a master key held in a KMS.
+  lesson: /security/encryption/
+- id: mtls
+  term: mTLS
+  short: Mutual TLS. Both sides of a TLS connection show a certificate, so the server also knows which client is calling.
+  lesson: /security/mtls/
+- id: client-certificate
+  term: Client certificate
+  short: A certificate the caller presents during the TLS handshake to prove its identity to the server.
+  lesson: /security/mtls/
+- id: dangling-record
+  term: Dangling DNS record
+  short: A DNS record that still points at a host or service you deleted.
+  lesson: /security/dns-security/
+- id: subdomain-takeover
+  term: Subdomain takeover
+  short: An attacker claims the deleted service a dangling record points at, and serves their content under your name.
+  lesson: /security/dns-security/
+- id: dns-rebinding
+  term: DNS rebinding
+  short: A trick where a name first resolves to the attacker's server, then to a private address, so a page can call your local services.
+  lesson: /security/dns-security/
+- id: dnssec
+  term: DNSSEC
+  short: DNS Security Extensions. Signatures on DNS records that let a resolver check an answer was not forged.
+  lesson: /security/dns-security/
+- id: bastion-host
+  term: Bastion host
+  short: One hardened machine that is the only way in from outside to private servers and tools.
+  lesson: /security/exposed-admin-tools/

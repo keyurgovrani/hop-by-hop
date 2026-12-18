@@ -1,0 +1,196 @@
+---
+title: Forward and reverse proxies
+description: The program in the middle that passes requests along, which side it works for, and the headers it adds.
+sidebar:
+  order: 12
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A proxy is a program that sits between a client and a server and passes requests along. A <Term id="forward-proxy">forward proxy</Term> works for the client. A <Term id="reverse-proxy">reverse proxy</Term> works for the server. You already run one every day, because your dev server's `/api` setting is a reverse proxy.
+
+<FrontendTerms to="the dev-server proxy">
+  In Vite, `server.proxy` with `'/api': { target: 'http://localhost:8080' }` makes the browser call `localhost:5173/api/cart`, and Vite passes the call on to the backend on port 8080. The browser only ever talks to one origin, so CORS never comes up. Vite is acting as a reverse proxy for your backend.
+
+  **Where it stops being true.** The dev proxy runs on your laptop for one person. A production reverse proxy also ends TLS, spreads load across many servers, caches, and adds headers that tell the backend who really called. Vite does none of that unless you configure it.
+</FrontendTerms>
+
+## How it works
+
+A proxy holds two separate connections. One runs from the client to the proxy. The other runs from the proxy to the server. Neither end talks to the other directly.
+
+<Flow
+  title="A forward proxy and a reverse proxy on one request"
+  caption="The forward proxy belongs to the office network and works for its users. The reverse proxy belongs to the site and works for its servers."
+  nodes={[
+    { id: 'laptop', label: 'Your browser', detail: '10.20.0.15' },
+    { id: 'forward', label: 'Forward proxy', detail: 'proxy.example.com:3128' },
+    { id: 'reverse', label: 'Reverse proxy', detail: '203.0.113.50', highlight: true },
+    { id: 'web', label: 'shop-web', detail: '10.0.1.21:3000' },
+    { id: 'api', label: 'shop-api', detail: '10.0.2.15:8080' },
+  ]}
+  edges={[
+    { from: 'laptop', to: 'forward', label: 'CONNECT' },
+    { from: 'forward', to: 'reverse', label: 'HTTPS' },
+    { from: 'reverse', to: 'web', label: '/' },
+    { from: 'reverse', to: 'api', label: '/api' },
+  ]}
+  boundaries={[
+    { id: 'office', label: 'Office network', nodes: ['laptop', 'forward'] },
+    { id: 'site', label: 'Site network, 10.0.0.0/16', nodes: ['reverse', 'web', 'api'] },
+  ]}
+/>
+
+### Forward proxies
+
+The client chooses a forward proxy. An operating system setting, a browser setting or an environment variable such as `HTTPS_PROXY` tells programs to send traffic there. Offices and schools use them to log, allow and block where people go.
+
+For an HTTPS site, the client sends `CONNECT shop.example.com:443` to the proxy. The proxy opens a connection to that host, answers `200`, and from then on copies bytes both ways. The TLS handshake runs straight through, so the proxy sees the host name and port but not the page or the data. A proxy that does read inside, called TLS inspection, needs its own CA on your laptop, as the [secure web gateways lesson](/security/secure-web-gateways/) explains.
+
+### Reverse proxies
+
+The site owner chooses a reverse proxy, and clients do not know it exists. DNS for `shop.example.com` points at the proxy, and the proxy picks a backend. Load balancers, CDNs and Kubernetes ingress controllers are all reverse proxies, and so are nginx, HAProxy and Envoy when you run them in front of an app.
+
+A reverse proxy usually routes on the <Term id="host-header">Host header</Term>, the request header that names the site, and on the path. That is how one address can serve `shop.example.com` and `api.example.com`, or send `/api` to a different service than `/`.
+
+| | Forward proxy | Reverse proxy |
+|---|---|---|
+| Who sets it up | The client's network | The site owner |
+| Who it hides | The clients, from the sites they visit | The servers, from the clients |
+| Who knows it is there | The client, which is configured to use it | Only the site owner |
+| Typical examples | Office web proxy, the proxy in `HTTPS_PROXY` | Load balancer, CDN, ingress controller, the Vite dev proxy |
+
+### The headers a reverse proxy adds
+
+Because the proxy opens its own connection, the backend sees the proxy's address as the source, not the client's. Reverse proxies pass the lost facts along in headers.
+
+| Header | What it carries | Example |
+|---|---|---|
+| <Term id="x-forwarded-for">`X-Forwarded-For`</Term> | The address each proxy received the request from, appended in order | `198.51.100.7, 10.0.0.12` |
+| `X-Forwarded-Proto` | The scheme the client used | `https` |
+| <Term id="x-forwarded-host">`X-Forwarded-Host`</Term> | The Host header the client sent, when the proxy changes it | `shop.example.com` |
+
+`Forwarded` is the standard header that carries all three, but most proxies still send the `X-` versions.
+
+The Host header changes more often than you might expect. Vite's `changeOrigin: true` option rewrites `Host` to the target's name, so the backend sees `localhost:8080`. An app that builds links from `Host` then builds the wrong links, unless it reads `X-Forwarded-Host`.
+
+`X-Forwarded-For` is only a header, and any client can send one with any value. A typical proxy appends its entry to whatever value arrived and leaves the rest alone. So the leftmost entry is whatever the client claimed. Trust only the entries your own proxies added, counted from the right. Most frameworks have a setting for this, such as Express's `trust proxy`.
+
+## See it yourself
+
+Send a request through a forward proxy and watch the `CONNECT` step.
+
+```sh frame="terminal" title="Through a forward proxy"
+curl -sv -o /dev/null -x http://proxy.example.com:3128 https://shop.example.com/ 2>&1 | grep -E 'Connected|CONNECT|^< HTTP/1.1 200'
+```
+
+```text
+* Connected to proxy.example.com (10.20.0.2) port 3128
+* CONNECT tunnel: HTTP/1.1 negotiated
+> CONNECT shop.example.com:443 HTTP/1.1
+< HTTP/1.1 200 Connection established
+* CONNECT phase completed
+* CONNECT tunnel established, response 200
+```
+
+curl connected to the proxy, not to the site. It asked for a tunnel to `shop.example.com:443`, got `200`, and then ran TLS through the tunnel.
+
+Now see what a backend receives. Start a fake backend that prints every request.
+
+```sh frame="terminal" title="Terminal 1, a fake backend"
+nc -l 8080
+```
+
+In a second terminal, send a request that carries a made-up `X-Forwarded-For`.
+
+```sh frame="terminal" title="Terminal 2"
+curl -s http://localhost:8080/api/cart -H 'X-Forwarded-For: 203.0.113.99'
+```
+
+```text
+GET /api/cart HTTP/1.1
+Host: localhost:8080
+User-Agent: curl/8.7.1
+Accept: */*
+X-Forwarded-For: 203.0.113.99
+```
+
+Terminal 1 printed the raw request. Nothing checked the header. Any client can claim any address, which is why only your own proxies' entries count. Press Ctrl+C in terminal 1 to stop it.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| App logs show every request coming from `10.0.1.5` | The app logs the connection's source, which is the proxy | Log the client address from `X-Forwarded-For` through the framework's trusted-proxy setting |
+| After login, the app redirects to `http://` or to `http://shop-web:3000/` | The app builds URLs from the scheme and Host it sees behind the proxy | Whether the app reads `X-Forwarded-Proto` and `X-Forwarded-Host` |
+| `curl: (56) CONNECT tunnel failed, response 407` | The forward proxy wants credentials | The proxy user and password in `HTTPS_PROXY`, or ask the network team |
+| `npm install` hangs on a work network but works at home | The office only lets traffic out through a forward proxy, and npm does not know about it | `npm config get https-proxy` and the `HTTPS_PROXY` variable |
+
+## Words to know
+
+<Terms ids={['forward-proxy', 'reverse-proxy', 'host-header', 'x-forwarded-for', 'x-forwarded-host']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'vite-kind',
+      question: 'Your Vite config proxies `/api` to `http://localhost:8080`. What kind of proxy is that?',
+      options: [
+        'A forward proxy, because it runs on your laptop',
+        'A reverse proxy, because it stands in front of the backend and the browser does not know about it',
+        'A VPN',
+        'Not a proxy, only a rewrite',
+      ],
+      answer: 1,
+      explanation: 'The browser thinks it is talking to `localhost:5173`. Vite works for the backend, which is what a reverse proxy does.',
+    },
+    {
+      id: 'xff-trust',
+      question: 'Your app sits behind one load balancer that appends to `X-Forwarded-For`. A request arrives with `X-Forwarded-For: 203.0.113.99, 198.51.100.7`. Which address is the real caller?',
+      options: [
+        '`203.0.113.99`, the leftmost entry',
+        '`198.51.100.7`, the entry your load balancer added',
+        'Neither, the header is always empty',
+        'The load balancer\'s own address',
+      ],
+      answer: 1,
+      explanation: 'Your load balancer appended the address that connected to it, `198.51.100.7`. The client wrote `203.0.113.99` itself, so it may be fake.',
+    },
+    {
+      id: 'connect-visibility',
+      question: 'You fetch `https://shop.example.com/orders/42` through an office forward proxy that does no TLS inspection. What can the proxy see?',
+      options: [
+        'The full URL and the response body',
+        'Only the host name and port, from the CONNECT request',
+        'Nothing at all',
+        'Your cookies',
+      ],
+      answer: 1,
+      explanation: 'The path, headers and body travel inside TLS, which runs end to end through the tunnel.',
+    },
+    {
+      id: 'wrong-scheme',
+      question: 'A reverse proxy ends HTTPS and calls the app over plain HTTP. The app now redirects users to `http://` links. What fixes it?',
+      options: [
+        'Turn off TLS at the proxy',
+        'Make the app read `X-Forwarded-Proto` from its trusted proxy',
+        'Add a CORS header',
+        'Switch the app to HTTP/2',
+      ],
+      answer: 1,
+      explanation: 'The app only sees the plain HTTP hop. The proxy tells it the original scheme in `X-Forwarded-Proto`.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Proxy servers and tunneling, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Proxy_servers_and_tunneling) compares forward and reverse proxies and explains `CONNECT`.
+- [X-Forwarded-For header, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For) covers the format and which entries you can trust.
+- [What is a reverse proxy, Cloudflare Learning Center](https://www.cloudflare.com/learning/cdn/glossary/reverse-proxy/) lists what a reverse proxy does for a site.
+- [Server options, Vite](https://vite.dev/config/server-options) documents `server.proxy`.

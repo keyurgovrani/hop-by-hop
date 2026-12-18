@@ -1,0 +1,204 @@
+---
+title: Probes, requests and limits
+description: How Kubernetes decides a pod is alive and ready for traffic, and how much CPU and memory it may use.
+sidebar:
+  order: 12
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+Kubernetes keeps asking each container two questions. Are you still working, and can you take traffic right now? It also needs to know how much CPU and memory each container needs and may use. Probes answer the first part, requests and limits answer the second, and wrong values here cause many 503 errors, restart loops and crashed pods.
+
+<FrontendTerms to="a dev server that says ready">
+  When you run `npm run dev`, the process starts at once, but the browser gets errors until the terminal prints a line like `ready in 350 ms`. A readiness probe is Kubernetes waiting for that ready line before it sends any requests.
+
+  **Where it stops being true.** Your dev server is checked once, by you. Kubernetes checks every few seconds for the container's whole life, takes a pod out of traffic whenever it stops being ready, and restarts a container that stops answering at all.
+</FrontendTerms>
+
+## How it works
+
+A <Term id="probe">probe</Term> is a check the kubelet, the agent on each node, runs against a container. The most common kind sends an HTTP `GET` to a path you choose, and any status from 200 to 399 counts as a pass. There are three probes, and each one triggers a different action.
+
+| Probe | Question it asks | What happens when it fails |
+|---|---|---|
+| <Term id="startup-probe">Startup</Term> | Has the app finished starting? | The other two probes wait. If it never passes, the container is restarted |
+| <Term id="readiness-probe">Readiness</Term> | Can it take traffic now? | The pod's address is removed from every [Service](/kubernetes/services/) that points at it. Nothing restarts |
+| <Term id="liveness-probe">Liveness</Term> | Is it stuck for good? | The kubelet kills the container and starts it again |
+
+Step through the life of one `shop-api` container.
+
+<Sequence
+  client:visible
+  title="Probes on a shop-api container"
+  caption="The kubelet runs each probe on a timer. Readiness controls traffic. Liveness controls restarts."
+  actors={[
+    { id: 'kubelet', label: 'kubelet' },
+    { id: 'app', label: 'shop-api container' },
+    { id: 'svc', label: 'Service shop-api' },
+  ]}
+  messages={[
+    { from: 'kubelet', to: 'app', label: 'Startup probe GET /healthz', note: 'The app is still loading. Until the startup probe passes, the kubelet does not run the other two probes.' },
+    { from: 'app', to: 'kubelet', label: '200 OK', note: 'Startup passed once, so the startup probe stops and the readiness and liveness probes begin.' },
+    { from: 'kubelet', to: 'app', label: 'Readiness probe GET /readyz', note: 'The app answers 503 while it warms its cache. The pod stays out of the Service, so no user request reaches it yet.' },
+    { from: 'kubelet', to: 'svc', label: 'Pod is Ready', note: 'The next readiness check returns 200. Kubernetes adds the pod IP to the Service endpoints, and traffic starts to arrive.' },
+    { from: 'kubelet', to: 'app', label: 'Liveness probe GET /healthz', note: 'The app hangs and the check times out. After 3 failures in a row, the default failureThreshold, the kubelet restarts the container.' },
+  ]}
+/>
+
+The timing comes from fields on each probe. `periodSeconds` sets how often it runs, 10 seconds by default. `timeoutSeconds` is how long one check may take, 1 second by default. `failureThreshold` is how many failures in a row count as failed, 3 by default.
+
+Keep the liveness check about the process itself. If `/healthz` also checks the database, a short database outage fails liveness on every pod at once, and Kubernetes restarts all of them at the moment you need them most.
+
+### Requests and limits
+
+A <Term id="resource-request">request</Term> is the CPU and memory a container is promised. The scheduler places a pod only on a node with that much unclaimed room. A <Term id="resource-limit">limit</Term> is the ceiling the container may not pass.
+
+CPU is counted in cores, and `250m` means 250 millicores, a quarter of one core. Memory is counted in bytes, and `512Mi` means 512 mebibytes.
+
+The two resources behave differently at the limit. Above its CPU limit a container is slowed down, which is called CPU throttling, and it keeps running. Above its memory limit the kernel can kill it. Kubernetes reports that as <Term id="oomkilled">OOMKilled</Term>, short for out of memory killed, with exit code 137.
+
+```yaml title="shop-api container, excerpt"
+containers:
+  - name: shop-api
+    image: registry.example.com/shop-api:1.4.0
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+    startupProbe:
+      httpGet:
+        path: /healthz
+        port: 8080
+      failureThreshold: 30
+      periodSeconds: 10
+    readinessProbe:
+      httpGet:
+        path: /readyz
+        port: 8080
+      periodSeconds: 5
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: 8080
+```
+
+This startup probe gives the app 30 times 10 seconds, five minutes, to start. If you set a limit and no request, Kubernetes copies the limit into the request.
+
+## See it yourself
+
+See how much a pod uses right now. This needs metrics-server, an add-on most managed clusters include.
+
+```sh frame="terminal" title="Current usage"
+kubectl top pod -n shop -l app=shop-api
+```
+
+```text
+NAME                        CPU(cores)   MEMORY(bytes)
+shop-api-7d9c6b8f5d-4xk2p   180m         410Mi
+shop-api-7d9c6b8f5d-q8m2n   165m         395Mi
+```
+
+Compare these numbers with the requests and limits. Memory at `410Mi` against a `512Mi` limit leaves little room for a traffic spike.
+
+Next, find out why a container restarted.
+
+```sh frame="terminal" title="Why did it restart?"
+kubectl describe pod shop-api-7d9c6b8f5d-4xk2p -n shop
+```
+
+```text
+    State:          Running
+      Started:      Fri, 18 Dec 2026 10:42:11 +0000
+    Last State:     Terminated
+      Reason:       OOMKilled
+      Exit Code:    137
+    Ready:          True
+    Restart Count:  3
+...
+Events:
+  Type     Reason     Age   From     Message
+  ----     ------     ----  ----     -------
+  Warning  Unhealthy  2m    kubelet  Readiness probe failed: HTTP probe failed with statuscode: 503
+```
+
+`Last State` tells you how the previous container ended. `OOMKilled` with exit code 137 means it went over its memory limit. A liveness kill instead shows a `Liveness probe failed` event followed by a line saying the container will be restarted.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `Last State: Terminated, Reason: OOMKilled` | The container used more memory than its limit | `kubectl top pod`, then raise the limit or fix the leak |
+| The Service returns 503 and every pod shows `READY 0/1` | Readiness fails on every pod, so the Service has no endpoints | The `Unhealthy` events in `kubectl describe pod`, then call the probe path yourself with `kubectl exec` |
+| Restarts climb every minute and the logs show a normal start | Liveness fails before the app finishes starting | Add a startup probe, or raise its `failureThreshold` |
+| Pod stays `Pending` with `Insufficient cpu` | No node has enough unclaimed CPU for the request | Lower the request, or add nodes, as the [scaling](/kubernetes/scaling/) lesson explains |
+| The app is slow but never crashes | CPU throttling at the CPU limit | `kubectl top pod`, then raise or remove the CPU limit |
+
+## Words to know
+
+<Terms ids={['probe', 'liveness-probe', 'readiness-probe', 'startup-probe', 'resource-request', 'resource-limit', 'oomkilled']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'readiness-fail',
+      question: 'The readiness probe of one `shop-api` pod starts failing. What happens to that pod?',
+      options: [
+        'The kubelet restarts the container',
+        'The pod stops receiving traffic from the Service and keeps running',
+        'The pod is deleted and moved to another node',
+        'Nothing until the liveness probe also fails',
+      ],
+      answer: 1,
+      explanation: 'A failed readiness probe only removes the pod from Service endpoints. Restarts come from the liveness and startup probes.',
+    },
+    {
+      id: 'db-in-liveness',
+      question: 'The liveness probe of `shop-api` checks the database. The database is down for two minutes. What is the likely result?',
+      options: [
+        'Only one pod restarts',
+        'Every `shop-api` pod restarts at about the same time',
+        'The database restarts',
+        'Nothing, liveness ignores dependencies',
+      ],
+      answer: 1,
+      explanation: 'Every pod checks the same database, so every liveness probe fails together and the kubelet restarts them all. Keep liveness about the process itself.',
+    },
+    {
+      id: 'exit-137',
+      question: 'A container ends with `Reason: OOMKilled` and `Exit Code: 137`. Which setting did it hit?',
+      options: [
+        'Its CPU request',
+        'Its CPU limit',
+        'Its memory limit',
+        'Its readiness probe timeout',
+      ],
+      answer: 2,
+      explanation: 'Going over the memory limit gets the process killed. Going over the CPU limit only slows it down.',
+    },
+    {
+      id: 'request-scheduling',
+      question: 'A pod requests `cpu: 4` and stays `Pending`. Every node has 2 cores. Why?',
+      options: [
+        'The scheduler places a pod only on a node with room for its request',
+        'The limit is missing',
+        'The readiness probe has not passed',
+        'Pending pods are waiting for a Secret',
+      ],
+      answer: 0,
+      explanation: 'The scheduler reads requests to choose a node. A request bigger than any node means the pod never fits.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Liveness, readiness and startup probes](https://kubernetes.io/docs/concepts/workloads/pods/probes/) explains each probe type and every timing field.
+- [Configure liveness, readiness and startup probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/) walks through working examples.
+- [Resource management for pods and containers](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/) covers requests, limits, units and how to read an OOMKilled pod.

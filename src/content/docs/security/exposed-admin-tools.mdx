@@ -1,0 +1,168 @@
+---
+title: Admin tools and bastions
+description: Why dashboards and databases belong on a private network, and how to reach them through a bastion host or a port forward.
+sidebar:
+  order: 10
+interchange: [operations]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Every system grows admin tools: a metrics dashboard, a log viewer, a queue console, a database. They are powerful by design, and many ship with no login or a default password. When one of them gets a public address "just for a quick look", strangers find it within hours, because scanners sweep the whole internet all day. This lesson covers where these tools belong and how you still reach them from your laptop.
+
+<FrontendTerms to="the React DevTools">
+  React DevTools lets you read and change any component's state. It is safe because it only runs in your own browser, on your own machine.
+
+  **Where it stops being true.** A server dashboard has the same power over production, but it runs on a server. If it listens on a public address, anyone who finds it gets that power, not only you.
+</FrontendTerms>
+
+## How it works
+
+### Keep the tool private
+
+An admin tool should have no public address and no public route. It lives in a private subnet, with only a private address such as `10.0.5.12`. A Kubernetes dashboard stays a `ClusterIP` Service with no Ingress rule. The internet then has no path to it at all, and that holds even if the tool has a bug or a weak password.
+
+A login page in front of a public dashboard helps, but it is one wall. The tool's own bugs, or a reused password, put it one step from the internet. Keep the tool private first, then add the login. That is [defence in depth](/security/thinking-about-security/).
+
+### A bastion host
+
+A <Term id="bastion-host">bastion host</Term> is one hardened machine that is the only way in from outside. It sits in a public subnet with a firewall that allows SSH only from your office or VPN range. It runs nothing else, logs every session, and is easy to patch because it is small. Engineers connect to the bastion, and the bastion connects onward to the private tools.
+
+<Flow
+  title="Reaching a private dashboard through a bastion"
+  caption="Only the bastion has a public address. Grafana has none, so the internet cannot reach it directly."
+  nodes={[
+    { id: 'laptop', label: 'Your laptop', detail: 'localhost:3000' },
+    { id: 'bastion', label: 'Bastion host', detail: '203.0.113.20, SSH only', highlight: true },
+    { id: 'grafana', label: 'Grafana', detail: '10.0.5.12:3000' },
+  ]}
+  edges={[
+    { from: 'laptop', to: 'bastion', label: 'SSH tunnel' },
+    { from: 'bastion', to: 'grafana', label: 'private network' },
+  ]}
+  boundaries={[
+    { id: 'vpc', label: 'VPC, 10.0.0.0/16', nodes: ['bastion', 'grafana'] },
+    { id: 'private', label: 'Private subnet', nodes: ['grafana'] },
+  ]}
+/>
+
+### Port forwarding
+
+You do not log into the bastion and run a browser there. You forward a port. A port forward makes a port on your laptop, such as `localhost:3000`, carry traffic through the tunnel to the private tool. Your browser opens `localhost:3000` and sees Grafana. The [SSH lesson](/network/ssh/) explains local forwarding and jump hosts in full.
+
+Clouds now offer managed versions that need no SSH key and no open port 22. They check your cloud identity, log each session and forward the port for you.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Reach a private machine with no public address | Session Manager port forwarding | Identity-Aware Proxy TCP forwarding | Azure Bastion |
+| What decides who may connect | IAM permissions | IAM permissions | Azure role assignments |
+
+Inside a Kubernetes cluster, `kubectl port-forward` does the same job through the cluster's API server. Your normal cluster login decides who may use it.
+
+## See it yourself
+
+Forward Grafana through a bastion with SSH. `-N` runs no remote command, and `-L 3000:10.0.5.12:3000` sends your local port 3000 to Grafana's port 3000, as seen from the bastion.
+
+```sh frame="terminal" title="Port forward through a bastion"
+ssh -N -L 3000:10.0.5.12:3000 <your-user>@203.0.113.20
+```
+
+The command prints nothing and keeps running. Open `http://localhost:3000` in your browser. Press `Ctrl+C` to close the tunnel.
+
+On AWS, Session Manager does the same without SSH. The target is any instance in the VPC that runs the Systems Manager agent.
+
+```sh frame="terminal" title="Port forward with Session Manager"
+aws ssm start-session \
+  --target <instance-id> \
+  --document-name AWS-StartPortForwardingSessionToRemoteHost \
+  --parameters '{"host":["10.0.5.12"],"portNumber":["3000"],"localPortNumber":["3000"]}'
+```
+
+In Kubernetes, forward straight to the Service.
+
+```sh frame="terminal" title="Port forward to a Service in a cluster"
+kubectl -n monitoring port-forward service/grafana 3000:3000
+```
+
+```text
+Forwarding from 127.0.0.1:3000 -> 3000
+Forwarding from [::1]:3000 -> 3000
+```
+
+`127.0.0.1` means the forward only listens on your own machine. Nobody else on your Wi-Fi can use it.
+
+Last, check that the tool really is private. Run this from outside your network, such as a phone hotspot.
+
+```sh frame="terminal" title="Is the dashboard reachable from the internet"
+nc -vz -w 3 grafana.example.com 443
+kubectl get ingress -A
+```
+
+```text
+nc: connect to grafana.example.com port 443 (tcp) timed out: Operation now in progress
+NAMESPACE   NAME       CLASS   HOSTS              ADDRESS        PORTS     AGE
+shop        shop-web   nginx   shop.example.com   203.0.113.40   80, 443   41d
+```
+
+The timeout means nothing on the internet answers for Grafana. The Ingress list shows only the shop, so no public route leads to the monitoring tools.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A scanner report lists your dashboard | The tool has a public address or a public Ingress route | `kubectl get svc -A` for `LoadBalancer` types and `kubectl get ingress -A` |
+| `ssh: connect to host 203.0.113.20 port 22: Operation timed out` | The bastion's firewall does not allow your current address | Connect to the VPN, whose range the bastion allows |
+| `bind [127.0.0.1]:3000: Address already in use` | Something on your laptop already uses port 3000, often your dev server | Pick another local port, such as `-L 3001:10.0.5.12:3000` |
+| `kubectl port-forward` drops after a few minutes idle | The connection through the API server timed out | Run it again, or keep a request going |
+
+## Words to know
+
+<Terms ids={['bastion-host', 'attack-surface', 'defence-in-depth', 'private-address']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'public-login',
+      question: 'A teammate puts Grafana on a public Ingress with its own login. What risk remains?',
+      options: [
+        'None, the login is enough',
+        'Any bug in Grafana or a reused password is now one step from the whole internet',
+        'Grafana cannot run behind an Ingress',
+        'The login makes it slower',
+      ],
+      answer: 1,
+      explanation: 'A login is one wall. With no public route at all, the internet cannot reach the tool even when the login fails.',
+    },
+    {
+      id: 'forward-path',
+      question: 'You run `ssh -N -L 3000:10.0.5.12:3000 user@203.0.113.20` and open `localhost:3000`. Who connects to `10.0.5.12`?',
+      options: ['Your laptop', 'The bastion at 203.0.113.20', 'Your browser directly', 'The DNS server'],
+      answer: 1,
+      explanation: 'The tunnel ends at the bastion, which opens the connection to the private address on your behalf.',
+    },
+    {
+      id: 'bastion-scope',
+      question: 'Why does a bastion host run nothing except SSH or a session agent?',
+      options: [
+        'SSH needs the whole CPU',
+        'A small machine with one job has a tiny attack surface and is easy to patch and audit',
+        'Clouds forbid other software',
+        'It makes port forwarding faster',
+      ],
+      answer: 1,
+      explanation: 'The bastion is the one door from outside. The less it runs, the fewer ways there are to break it.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Use Port Forwarding to Access Applications in a Cluster, Kubernetes](https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/) walks through `kubectl port-forward`.
+- [Start a session, AWS Systems Manager](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-sessions-start.html) covers port forwarding to a remote host.
+- [Use IAP for TCP forwarding, Google Cloud](https://docs.cloud.google.com/iap/docs/using-tcp-forwarding) shows the same idea without a bastion.
+- [ssh(1), OpenBSD manual](https://man.openbsd.org/ssh) documents `-L`, `-N` and `-J`.

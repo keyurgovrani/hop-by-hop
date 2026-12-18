@@ -1,0 +1,207 @@
+---
+title: RBAC and ServiceAccounts
+description: How Kubernetes decides what a person or a pod may do through the API, and how to check it with kubectl auth can-i.
+sidebar:
+  order: 18
+interchange: [identity]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+Every `kubectl` command is an HTTPS call to the API server, and so is every call a program inside a pod makes to Kubernetes. Each call has to pass two checks: who is calling, and whether that caller may do this. RBAC answers the second question. You meet it the first time `kubectl` prints `Forbidden`, or when an app in a pod needs to read something from the cluster.
+
+<FrontendTerms to="roles on a GitHub repository">
+  On GitHub, you add a person or a team to a repository with a role such as Read, Write or Admin. The role is a fixed set of permissions, and adding someone is a separate step that grants it. Kubernetes splits it the same way: a Role lists permissions, and a RoleBinding grants them to someone.
+
+  **Where it stops being true.** GitHub's roles come ready-made. In Kubernetes you write each Role yourself, verb by verb and resource by resource, and nobody has any permission until a binding grants it. Programs also get their own kind of account, the ServiceAccount, with tokens that expire on their own.
+</FrontendTerms>
+
+## How it works
+
+RBAC, role-based access control, is the general idea of granting permissions through roles instead of person by person. The [roles and least privilege](/identity/rbac-and-least-privilege/) lesson covers the idea. Kubernetes builds it from four objects.
+
+| Object | What it holds | Scope |
+|---|---|---|
+| <Term id="kubernetes-role">Role</Term> | Rules: which verbs on which resources | One namespace |
+| <Term id="clusterrole">ClusterRole</Term> | The same rules | The whole cluster, or reused in many namespaces |
+| <Term id="rolebinding">RoleBinding</Term> | Grants a Role or ClusterRole to subjects | One namespace |
+| <Term id="clusterrolebinding">ClusterRoleBinding</Term> | Grants a ClusterRole to subjects | Every namespace |
+
+A rule has three parts. The **verbs** are the actions, such as `get`, `list`, `watch`, `create`, `update`, `patch` and `delete`. The **resources** are kinds of object, such as `pods`, `configmaps` or `deployments`. The **API group** says which part of the API the resource lives in. `""` means the core group, home of pods and ConfigMaps, and `apps` holds Deployments.
+
+Permissions only add. There is no deny rule. A caller can do something if any binding grants it, so the only way to remove access is to remove a binding or a rule.
+
+Subjects are users, groups or ServiceAccounts. A user is a person, and the cluster learns who they are from an outside login, such as a certificate or the cloud's sign-in. A <Term id="serviceaccount">ServiceAccount</Term> is an account for a program, and it lives in a namespace. Every namespace has one called `default`, and every pod runs as some ServiceAccount, `default` unless the pod names another.
+
+Kubernetes mounts a token for the pod's ServiceAccount at `/var/run/secrets/kubernetes.io/serviceaccount/token`. The kubelet fetches it, it expires after about an hour, and the kubelet replaces it before then. It stops working when the pod is deleted. Older clusters created a Secret with a token that never expired, and Kubernetes no longer creates those by itself. Most apps never call the API, so set `automountServiceAccountToken: false` on them and an attacker in the pod finds no token at all.
+
+Here `shop-api` reads a ConfigMap of feature flags through the API, so it gets its own ServiceAccount and a Role that allows exactly that.
+
+```yaml title="shop-api-rbac.yaml"
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: shop-api
+  namespace: shop
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: configmap-reader
+  namespace: shop
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: shop-api-configmap-reader
+  namespace: shop
+subjects:
+  - kind: ServiceAccount
+    name: shop-api
+    namespace: shop
+roleRef:
+  kind: Role
+  name: configmap-reader
+  apiGroup: rbac.authorization.k8s.io
+```
+
+The Deployment then sets `serviceAccountName: shop-api` in its pod template. Step through what happens when the app calls the API.
+
+<Sequence
+  client:visible
+  title="A pod calls the Kubernetes API"
+  caption="The API server first works out who is calling from the token, then asks RBAC whether that caller may do this."
+  actors={[
+    { id: 'pod', label: 'shop-api pod' },
+    { id: 'api', label: 'API server' },
+    { id: 'rbac', label: 'RBAC check' },
+  ]}
+  messages={[
+    { from: 'pod', to: 'api', label: 'GET configmaps/feature-flags', note: 'The app sends the mounted token in the Authorization header, like a bearer token to any API.' },
+    { from: 'api', to: 'rbac', label: 'May shop:shop-api get configmaps?', note: 'The token proves the caller is system:serviceaccount:shop:shop-api. The API server asks RBAC about this verb, resource and namespace.' },
+    { from: 'rbac', to: 'api', label: 'Yes, RoleBinding shop-api-configmap-reader', note: 'A binding in shop grants the configmap-reader Role, which allows get on configmaps.' },
+    { from: 'api', to: 'pod', label: '200 OK', note: 'The ConfigMap comes back. A request for Secrets would get 403 Forbidden, because no binding grants it.' },
+  ]}
+/>
+
+Watch out for permissions that grant more than they look. Anyone who can create pods in a namespace can mount any Secret there and run as any ServiceAccount there. A wildcard such as `resources: ["*"]` grants every kind of object, including kinds added to the cluster later.
+
+## See it yourself
+
+Ask whether a caller may do something. `--as` lets you ask on behalf of another subject, if you are allowed to impersonate it.
+
+```sh frame="terminal" title="Check one permission"
+kubectl auth can-i get configmaps -n shop --as=system:serviceaccount:shop:shop-api
+kubectl auth can-i get secrets -n shop --as=system:serviceaccount:shop:shop-api
+```
+
+```text
+yes
+no
+```
+
+List everything a subject may do in a namespace.
+
+```sh frame="terminal" title="List all permissions"
+kubectl auth can-i --list -n shop --as=system:serviceaccount:shop:shop-api
+```
+
+```text
+Resources                                       Non-Resource URLs   Resource Names   Verbs
+selfsubjectreviews.authentication.k8s.io        []                  []               [create]
+selfsubjectaccessreviews.authorization.k8s.io   []                  []               [create]
+selfsubjectrulesreviews.authorization.k8s.io    []                  []               [create]
+configmaps                                      []                  []               [get list watch]
+...
+```
+
+The first rows come from built-in roles every authenticated caller has. The `configmaps` row comes from your Role. Last, this is the error you get when a check fails.
+
+```text
+Error from server (Forbidden): secrets is forbidden: User "system:serviceaccount:shop:shop-api" cannot list resource "secrets" in API group "" in the namespace "shop"
+```
+
+Read it left to right. It names the subject, the verb, the resource, the API group and the namespace, which is everything you need to write the missing rule.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `Forbidden ... cannot list resource "pods"` | No binding grants that verb on that resource to that subject | `kubectl auth can-i list pods -n <namespace> --as=<subject>`, then the RoleBindings in that namespace |
+| The app gets 403 with `system:serviceaccount:shop:default` in the message | The pod runs as `default` because `serviceAccountName` is missing | Set `serviceAccountName` in the pod template |
+| A Role exists and access is still denied | The Role was never bound, or the binding sits in another namespace | `kubectl get rolebindings -n <namespace> -o wide` |
+| A binding to a ClusterRole only works in one namespace | It is a RoleBinding, which grants only in its own namespace | Use a ClusterRoleBinding only if every namespace really needs it |
+| An old token still works after someone left | It is a long-lived token from a legacy Secret | Delete the Secret, then use short-lived tokens |
+
+## Words to know
+
+<Terms ids={['kubernetes-role', 'clusterrole', 'rolebinding', 'clusterrolebinding', 'serviceaccount']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'role-unbound',
+      question: 'You create a Role that allows `get` on `configmaps` in `shop`. The app still gets 403. What is most likely missing?',
+      options: [
+        'A ClusterRole with the same rules',
+        'A RoleBinding that grants the Role to the app\'s ServiceAccount',
+        'A deny rule for Secrets',
+        'A restart of the API server',
+      ],
+      answer: 1,
+      explanation: 'A Role grants nothing on its own. A binding connects it to a subject.',
+    },
+    {
+      id: 'remove-access',
+      question: 'Two RoleBindings grant `delete pods` to the same user. You want to remove that permission. What works?',
+      options: [
+        'Add a Role with a deny rule',
+        'Remove the permission from both bindings or their Roles',
+        'Remove one binding',
+        'Set the user\'s permissions to read only in the Role',
+      ],
+      answer: 1,
+      explanation: 'RBAC only adds. As long as any binding grants the verb, the user has it.',
+    },
+    {
+      id: 'create-pods-risk',
+      question: 'A CI account may create pods in `shop` but has no permission to read Secrets. Why is that still a risk?',
+      options: [
+        'Pods can mount any Secret in their namespace, and the CI account controls what the pod runs',
+        'Pods can read Secrets in every namespace',
+        'Creating pods grants cluster admin',
+        'There is no risk',
+      ],
+      answer: 0,
+      explanation: 'A pod the account creates can mount a Secret and print it. Creating pods is close to reading every Secret in that namespace.',
+    },
+    {
+      id: 'default-sa',
+      question: 'A pod spec has no `serviceAccountName`. Which identity does its token carry?',
+      options: [
+        'No identity, the pod has no token',
+        'The `default` ServiceAccount of its namespace',
+        'The user who ran `kubectl apply`',
+        'The node\'s identity',
+      ],
+      answer: 1,
+      explanation: 'Every pod runs as a ServiceAccount, and `default` is used when none is named.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Using RBAC authorization](https://kubernetes.io/docs/reference/access-authn-authz/rbac/) covers every object, the default roles and how to bind them.
+- [Service accounts](https://kubernetes.io/docs/concepts/security/service-accounts/) explains what ServiceAccounts are and how their tokens work.
+- [Role based access control good practices](https://kubernetes.io/docs/concepts/security/rbac-good-practices/) lists the permissions that let a caller gain more access.
+- [kubectl auth can-i](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/) lists every flag of the check command.

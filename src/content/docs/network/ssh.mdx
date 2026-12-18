@@ -1,0 +1,224 @@
+---
+title: SSH and port forwarding
+description: Encrypted logins with key pairs, how SSH checks the server, and how to reach a private port through a jump host.
+sidebar:
+  order: 16
+interchange: [security]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="ssh">SSH</Term>, the Secure Shell, gives you an encrypted terminal on another machine. It carries more than a terminal, though. `git push` can run over it, and so can a forwarded port that reaches a private database. You meet SSH when `git` asks whether to trust a host, and when a teammate says "port-forward through the bastion".
+
+<FrontendTerms to="git push">
+  A remote like `git@git.example.com:shop/shop-web.git` makes `git` run `ssh` behind the scenes. A remote like `https://git.example.com/shop/shop-web.git` makes it speak HTTPS with a token. Both reach the same repository.
+
+  **Where it stops being true.** The two are different protocols on different ports, 22 for SSH and 443 for HTTPS, with different credentials. A network that blocks port 22 breaks one and not the other, as the [git over SSH story](/express/git-works-in-the-browser-but-not-over-ssh/) shows.
+</FrontendTerms>
+
+## How it works
+
+### Key pairs
+
+You log in with an <Term id="ssh-key-pair">SSH key pair</Term>. `ssh-keygen` creates two files. The private key, such as `~/.ssh/id_ed25519`, never leaves your machine. The public key, `~/.ssh/id_ed25519.pub`, is what you hand out. A server lists the public keys it accepts in `~/.ssh/authorized_keys`, and a git host keeps them on your account's settings page. To log in, your client proves it holds the matching private key by signing data the server sends. The [SSH keys lesson](/identity/ssh-keys/) covers key types, agents and replacing a lost key.
+
+### Host keys and known_hosts
+
+The server has a key pair too, its <Term id="host-key">host key</Term>, which proves the server's identity. TLS uses certificate authorities for that job. SSH usually has none. The first time you connect, SSH shows the host key's fingerprint and asks you to accept it. Your answer is saved in <Term id="known-hosts">`~/.ssh/known_hosts`</Term>. From then on, SSH compares the key on every connection. If it ever differs, SSH stops with a loud warning, because either the server was rebuilt or someone is in the middle.
+
+Step through one login.
+
+<Sequence
+  client:visible
+  title="An SSH login with a key"
+  caption="The server proves itself with its host key. You prove yourself with your private key."
+  actors={[
+    { id: 'laptop', label: 'Your laptop' },
+    { id: 'server', label: 'bastion' },
+  ]}
+  messages={[
+    { from: 'laptop', to: 'server', label: 'Connect to port 22', note: 'A TCP connection opens and both sides announce their SSH version.' },
+    { from: 'server', to: 'laptop', label: 'Host key and key exchange', note: 'The server sends its host key. Your client looks it up in known_hosts, and both sides agree on a session key, so the rest is encrypted.' },
+    { from: 'laptop', to: 'server', label: 'User deploy, public key', note: 'Your client offers a public key. The server checks it against the user\'s authorized_keys file.' },
+    { from: 'laptop', to: 'server', label: 'Signature', note: 'Your client signs data from this session with the private key. Only the holder of that key can make the signature.' },
+    { from: 'server', to: 'laptop', label: 'Accepted, shell open', note: 'The server checks the signature with the public key and lets you in.' },
+  ]}
+/>
+
+### The SSH config file
+
+Long commands get tiring, so SSH reads <Term id="ssh-config">`~/.ssh/config`</Term>. Each `Host` block gives a short name its settings. For most settings, the first value SSH finds wins, so put specific hosts at the top and a `Host *` block at the bottom.
+
+```text title="~/.ssh/config"
+Host bastion
+  HostName 203.0.113.10
+  User deploy
+  IdentityFile ~/.ssh/id_ed25519
+
+Host db-admin
+  HostName 10.0.2.15
+  User deploy
+  ProxyJump bastion
+  LocalForward 5433 10.0.2.30:5432
+```
+
+### Jump hosts
+
+Most servers have only private addresses. One machine, a <Term id="jump-host">jump host</Term> or bastion, accepts SSH from outside, and you hop through it. `ssh -J deploy@bastion deploy@10.0.2.15` does the hop in one command, and `ProxyJump` above does it from the config file. The [admin tools lesson](/security/exposed-admin-tools/) explains why one guarded door beats many open ones.
+
+### Local port forwarding
+
+<Term id="local-port-forwarding">Local port forwarding</Term> opens a port on your laptop and carries anything sent to it through SSH, out the far side, to an address you name. It works like your dev-server proxy, for any TCP traffic.
+
+<Flow
+  title="Reaching a private database through a bastion"
+  caption="The database client talks to localhost:5433. SSH carries the bytes to the bastion, which opens the connection to the database."
+  nodes={[
+    { id: 'laptop', label: 'Your laptop', detail: 'localhost:5433' },
+    { id: 'bastion', label: 'bastion', detail: '203.0.113.10:22', highlight: true },
+    { id: 'db', label: 'shop-db', detail: '10.0.2.30:5432' },
+  ]}
+  edges={[
+    { from: 'laptop', to: 'bastion', label: 'inside the SSH connection' },
+    { from: 'bastion', to: 'db', label: 'new TCP connection' },
+  ]}
+  boundaries={[{ id: 'vpc', label: 'Cloud network, 10.0.0.0/16', nodes: ['bastion', 'db'] }]}
+/>
+
+The command is `ssh -N -L 5433:10.0.2.30:5432 deploy@bastion`. Read `-L` as "local port, then the target as the far side sees it". The bastion resolves the target, so `localhost` there means the bastion itself, not your laptop. `-N` skips the remote shell, because you only want the forward. `kubectl port-forward`, from the [kubectl lesson](/kubernetes/kubectl/), does the same job for pods.
+
+### Git over SSH or HTTPS
+
+| | SSH | HTTPS |
+|---|---|---|
+| Remote URL | `git@git.example.com:shop/shop-web.git` | `https://git.example.com/shop/shop-web.git` |
+| Port | 22 | 443 |
+| Credential | Your SSH key pair | A token, often stored by a credential helper |
+| Usual blocker | Networks that allow only web ports | An expired or revoked token |
+
+Some git hosts also accept SSH on port 443 for networks that block port 22.
+
+## See it yourself
+
+Connect to a git host for the first time.
+
+```sh frame="terminal" title="First connection to a host"
+ssh -T git@git.example.com
+```
+
+```text
+The authenticity of host 'git.example.com (203.0.113.40)' can't be established.
+ED25519 key fingerprint is SHA256:1MokSPdYflVFXjkURXP6JXJ+2PGaVfuGi0CVF/7qc/0.
+This key is not known by any other names.
+Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+Warning: Permanently added 'git.example.com' (ED25519) to the list of known hosts.
+Hi shop-dev! You've successfully authenticated, but git.example.com does not provide shell access.
+```
+
+Compare the fingerprint with the one the host publishes before you type `yes`. `-T` skips the terminal, since a git host offers no shell.
+
+With the config file above, ask SSH what it will actually do for `db-admin`.
+
+```sh frame="terminal" title="Show the resolved settings"
+ssh -G db-admin | grep -E '^(user|hostname|localforward|proxyjump) '
+```
+
+```text
+user deploy
+hostname 10.0.2.15
+localforward 5433 [10.0.2.30]:5432
+proxyjump bastion
+```
+
+`-G` prints the final settings after every `Host` block is applied, without connecting. Now open the forward and test it from a second terminal.
+
+```sh frame="terminal" title="Open the forward, then test it"
+ssh -N db-admin
+nc -zv localhost 5433
+```
+
+```text
+Connection to localhost (127.0.0.1) 5433 port [tcp/*] succeeded!
+```
+
+`ssh -N` sits silent while the forward is open. `nc -zv` only checks that something accepts the connection. Point your database client at `localhost:5433`.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `Permission denied (publickey).` | The server does not have your public key, or SSH offered a different key | `ssh -v` and the `Offering public key` lines, then `IdentityFile` in your config |
+| `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!` | The server was rebuilt with a new host key, or something sits in the middle | Confirm the new fingerprint with the server's owner, then `ssh-keygen -R <host>` |
+| `connect to host git.example.com port 22: Connection timed out`, while HTTPS clones work | The network blocks outbound port 22 | Switch the remote to HTTPS, or use the host's SSH on port 443 if it has one |
+| `bind [127.0.0.1]:5433: Address already in use` | Something on your laptop already listens on that port | `lsof -i :5433`, or pick another local port |
+| `channel 2: open failed: connect failed: Connection refused` | The bastion cannot reach the target you named in `-L` | The target address and port, as seen from the bastion |
+
+## Words to know
+
+<Terms ids={['ssh', 'ssh-key-pair', 'host-key', 'known-hosts', 'ssh-config', 'jump-host', 'local-port-forwarding']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'forward-localhost',
+      question: 'You run `ssh -N -L 8080:localhost:80 deploy@bastion`. Where does a request to your `localhost:8080` end up?',
+      options: [
+        'On port 80 of your own laptop',
+        'On port 80 of the bastion',
+        'On port 8080 of the bastion',
+        'On every machine behind the bastion',
+      ],
+      answer: 1,
+      explanation: 'The target in `-L` is resolved by the far side. For the bastion, `localhost` is the bastion.',
+    },
+    {
+      id: 'host-key-changed',
+      question: 'SSH warns that the remote host identification has changed. What is the right first step?',
+      options: [
+        'Delete `known_hosts` and connect again',
+        'Ask the server\'s owner whether it was rebuilt, and compare the new fingerprint',
+        'Make a new key pair',
+        'Switch to HTTPS for good',
+      ],
+      answer: 1,
+      explanation: 'A changed host key is either an expected rebuild or an attack. Only the owner can tell you which. Removing the old entry comes after you check.',
+    },
+    {
+      id: 'port-22-blocked',
+      question: 'On a hotel network, `git clone https://...` works but `git clone git@...` times out. What is the likely cause?',
+      options: [
+        'Your SSH key expired',
+        'The hotel network allows port 443 and blocks port 22',
+        'The repository is private',
+        'DNS fails for SSH only',
+      ],
+      answer: 1,
+      explanation: 'A timeout before any key prompt means the connection never opened. A wrong key gives `Permission denied` instead.',
+    },
+    {
+      id: 'which-file',
+      question: 'Which file holds the public keys of the servers you have chosen to trust?',
+      options: [
+        '`~/.ssh/authorized_keys`',
+        '`~/.ssh/known_hosts`',
+        '`~/.ssh/id_ed25519.pub`',
+        '`~/.ssh/config`',
+      ],
+      answer: 1,
+      explanation: '`known_hosts` is your list of trusted servers. `authorized_keys` is a server\'s list of people allowed to log in.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [ssh(1), OpenBSD manual](https://man.openbsd.org/ssh) documents `-L`, `-J`, `-N` and host key checks.
+- [ssh_config(5), OpenBSD manual](https://man.openbsd.org/ssh_config) lists every config keyword and the first-value-wins rule.
+- [Testing your SSH connection, GitHub Docs](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/testing-your-ssh-connection) shows the first-connection prompt on a real git host.
+- [Using SSH over the HTTPS port, GitHub Docs](https://docs.github.com/en/authentication/troubleshooting-ssh/using-ssh-over-the-https-port) covers SSH on port 443 for networks that block port 22.

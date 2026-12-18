@@ -1,0 +1,198 @@
+---
+title: Cloud IAM
+description: Principals, policies and roles, how a program borrows a role, and how to read an AccessDenied error one part at a time.
+sidebar:
+  order: 11
+interchange: [identity]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+IAM, short for identity and access management, is the part of a cloud that decides who may do what to which resource. Every API call to a cloud carries an identity, and IAM checks it against written rules before anything happens. You meet IAM when your app's upload to a bucket fails with `AccessDenied`, or when a pipeline cannot deploy.
+
+<FrontendTerms to="route guards in a React app">
+  A route guard checks the signed-in user and decides whether to render a page. IAM does the same for every cloud API call. It looks at who is calling, what they want to do and to which thing, then allows it or refuses.
+
+  **Where it stops being true.** A route guard is one `if` that you wrote. IAM combines several policies written by different people, and it refuses by default. Nothing is allowed until some policy says so.
+</FrontendTerms>
+
+## How it works
+
+IAM has three nouns.
+
+A <Term id="iam-principal">principal</Term> is whoever makes the call. It can be a person, a CI job or a program running on a server. Each principal has an <Term id="arn">ARN</Term> on AWS, an Amazon Resource Name such as `arn:aws:iam::123456789012:role/shop-api-role`, which names one thing across all of AWS.
+
+An <Term id="iam-policy">IAM policy</Term> is a JSON document of rules. Each rule, called a statement, has an `Effect` of `Allow` or `Deny`, an `Action` such as `s3:GetObject`, and a `Resource` such as one bucket.
+
+```json title="shop-api-secrets.json"
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "secretsmanager:GetSecretValue",
+      "Resource": "arn:aws:secretsmanager:us-east-1:123456789012:secret:shop/payments-key-*"
+    }
+  ]
+}
+```
+
+An <Term id="iam-role">IAM role</Term> is an identity with policies attached but no password and no long-lived key. Nobody logs in as a role. A principal assumes it, which means asking for temporary credentials that act as the role for an hour or so. Programs should run as roles, because a key that expires on its own is much less dangerous to leak.
+
+A role has two policies that answer different questions. Its permissions policy, like the one above, says what the role may do. Its <Term id="trust-policy">trust policy</Term> says who may assume it, for example "the EC2 service" or "the CI system".
+
+Policies attach in two places. An identity-based policy hangs on the principal and says what that principal may do. A <Term id="resource-based-policy">resource-based policy</Term> hangs on the resource, such as a bucket policy, and names which principals may touch it.
+
+IAM then evaluates every request with three rules:
+
+1. Everything starts as denied.
+2. An `Allow` in any matching policy lifts the denial. Inside one account, an identity policy or a resource policy is enough.
+3. An explicit `Deny` anywhere wins over every `Allow`.
+
+Step through a program that assumes a role and reads a secret.
+
+<Sequence
+  client:visible
+  title="shop-api assumes a role and reads a secret"
+  caption="STS checks the trust policy and hands out temporary credentials. The secrets service then checks the permissions policy."
+  actors={[
+    { id: 'app', label: 'shop-api' },
+    { id: 'sts', label: 'AWS STS' },
+    { id: 'secrets', label: 'Secrets Manager' },
+  ]}
+  messages={[
+    { from: 'app', to: 'sts', label: 'AssumeRole shop-api-role', note: 'STS, the Security Token Service, hands out temporary credentials. The app names the role it wants to act as.' },
+    { from: 'sts', to: 'app', label: 'Temporary credentials, 1 hour', note: 'STS checked the trust policy of shop-api-role and found that this caller is allowed to assume it. The key starts with ASIA and expires on its own.' },
+    { from: 'app', to: 'secrets', label: 'GetSecretValue shop/payments-key', note: 'The request is signed with the temporary credentials, so AWS sees the caller as the role.' },
+    { from: 'secrets', to: 'app', label: '200 OK, secret value', note: 'The permissions policy on the role allows this action on this secret, and no policy denies it.' },
+  ]}
+/>
+
+The other clouds use the same ideas with different words.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Identity a program runs as | IAM role | Service account | Managed identity |
+| Bundle of permissions | Policy | Role | Role definition |
+| Giving it to someone | Attach the policy to a principal | Role binding in an allow policy | Role assignment at a scope |
+| Who am I right now | `aws sts get-caller-identity` | `gcloud auth list` | `az account show` |
+
+The [workload identity](/identity/workload-identity/) lesson shows how CI and pods get these identities without a stored key.
+
+## See it yourself
+
+When a call fails, first ask AWS who you are.
+
+```sh frame="terminal" title="Who am I"
+aws sts get-caller-identity
+```
+
+```json
+{
+    "UserId": "AROAEXAMPLEROLEID:dev-session",
+    "Account": "123456789012",
+    "Arn": "arn:aws:sts::123456789012:assumed-role/shop-api-role/dev-session"
+}
+```
+
+`assumed-role` means these are temporary credentials from `shop-api-role`. The last part, `dev-session`, is the session name the caller chose.
+
+Now a call that fails.
+
+```sh frame="terminal" title="A refused call"
+aws secretsmanager get-secret-value --secret-id shop/stripe-key
+```
+
+```text
+An error occurred (AccessDeniedException) when calling the GetSecretValue operation: User: arn:aws:sts::123456789012:assumed-role/shop-api-role/dev-session is not authorized to perform: secretsmanager:GetSecretValue on resource: arn:aws:secretsmanager:us-east-1:123456789012:secret:shop/stripe-key-AbCdEf because no identity-based policy allows the secretsmanager:GetSecretValue action
+```
+
+Read it one part at a time.
+
+| Part | In this message | What it tells you |
+|---|---|---|
+| Error code and operation | `AccessDeniedException`, `GetSecretValue` | The API call that was refused |
+| `User:` | `arn:aws:sts::...:assumed-role/shop-api-role/dev-session` | Who AWS thinks you are. Check that it is the role you expected |
+| `not authorized to perform:` | `secretsmanager:GetSecretValue` | The exact action a policy must allow |
+| `on resource:` | `...:secret:shop/stripe-key-AbCdEf` | The exact thing. The policy above only covers `shop/payments-key-*` |
+| `because no identity-based policy allows` | An implicit deny | Nobody wrote an `Allow`. Adding one to the role fixes it |
+
+If the end reads `with an explicit deny in a service control policy` or another policy type instead, someone wrote a `Deny`. Adding an `Allow` will not help, because a deny always wins. Find the owner of that policy.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `AccessDenied` and the `User:` ARN is not the role you expected | The program picked up other credentials, such as a developer profile or an old environment variable | `aws sts get-caller-identity` from the same shell or pod |
+| `because no identity-based policy allows` | The role lacks an `Allow` for that action or that resource | The role's policies, and whether the `Resource` pattern matches the ARN in the error |
+| `with an explicit deny in a ... policy` | A `Deny` sits in the named policy type, often set by a platform team | The policy type named in the message, and who owns it |
+| `not authorized to perform: sts:AssumeRole` | The role's trust policy does not list your principal | The trust policy of the target role |
+| `ExpiredToken` | The temporary credentials passed their expiry time | Assume the role again, or refresh your login |
+
+## Words to know
+
+<Terms ids={['iam-principal', 'iam-policy', 'iam-role', 'trust-policy', 'resource-based-policy', 'arn']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'explicit-deny',
+      question: 'An error ends with `with an explicit deny in a service control policy`. You add an `Allow` to your role. What happens?',
+      options: [
+        'The call now works',
+        'The call still fails, because an explicit deny wins over any allow',
+        'The call works for one hour',
+        'The role is deleted',
+      ],
+      answer: 1,
+      explanation: 'IAM checks for a matching `Deny` first. If one exists, no number of `Allow` statements can override it.',
+    },
+    {
+      id: 'wrong-principal',
+      question: 'The `User:` part of an AccessDenied shows `assumed-role/dev-laptop-role` but your pod should run as `shop-api-role`. What is the first thing to fix?',
+      options: [
+        'Add more permissions to `dev-laptop-role`',
+        'Find out why the pod is using the wrong credentials',
+        'Make the secret public',
+        'Restart the cloud provider',
+      ],
+      answer: 1,
+      explanation: 'The error tells you who AWS thinks you are. When that is wrong, changing permissions treats the symptom and leaves the real bug in place.',
+    },
+    {
+      id: 'trust-vs-permissions',
+      question: 'CI gets `not authorized to perform: sts:AssumeRole`. Which policy needs the change?',
+      options: [
+        'The permissions policy of the role',
+        'The trust policy of the role',
+        'The bucket policy',
+        'No policy, because the role is broken',
+      ],
+      answer: 1,
+      explanation: 'The trust policy answers who may assume the role. The permissions policy only matters after the assume succeeds.',
+    },
+    {
+      id: 'resource-mismatch',
+      question: 'A policy allows `secretsmanager:GetSecretValue` on `secret:shop/payments-key-*`. Why does reading `shop/stripe-key` fail?',
+      options: [
+        'Secrets can never be read by roles',
+        'The resource pattern does not match the secret being read',
+        'The action name is wrong',
+        'Temporary credentials cannot read secrets',
+      ],
+      answer: 1,
+      explanation: 'An `Allow` only covers the resources it names. The ARN in the error is the one to compare against the pattern.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Troubleshoot access denied error messages](https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html) lists every form of the message and what each policy type means.
+- [aws sts get-caller-identity](https://docs.aws.amazon.com/cli/latest/reference/sts/get-caller-identity.html) shows the command that answers "who am I" and why it never needs permission.
+- [aws sts assume-role](https://docs.aws.amazon.com/cli/latest/reference/sts/assume-role.html) explains trust policies, session names and how long temporary credentials last.

@@ -1,0 +1,173 @@
+---
+title: Regions and zones
+description: Where on the map your servers run, how far a request travels to reach them, and what survives when a data center fails.
+sidebar:
+  order: 2
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Every cloud resource runs somewhere physical. A region is a city-sized area with several data centers, and a zone is one isolated part of a region. You run into them when a page is slow for users far away, when one data center has an outage, or when a contract says customer data must stay in one country.
+
+<FrontendTerms to="function regions on a hosting platform">
+  Hosting platforms for frontend apps often ask which region your server functions should run in, and the advice is to pick one close to your database. That is the same choice a cloud region is: where the code runs decides how far each request travels.
+
+  **Where it stops being true.** A hosting platform may copy your static files to many places for you. In a cloud account nothing is copied anywhere unless you set it up, and spreading a service across zones is a decision you make on purpose.
+</FrontendTerms>
+
+## How it works
+
+A <Term id="region">region</Term> is a geographic area where a provider runs data centers, such as `eu-west-1` in Ireland or `us-east-2` in Ohio. Regions are built to be independent of each other, so a fault in one does not spread to the next. Most resources live in exactly one region. A server in `us-east-2` does not appear in the `eu-west-1` console.
+
+An <Term id="availability-zone">availability zone</Term> is one or more separate data centers inside a region, with their own power and network. A fire or a power cut in one zone leaves the other zones running, and the zones in a region are joined by fast private links. AWS builds at least three zones into each region.
+
+That leads to the standard layout: run copies of your service in two or three zones, and put a load balancer in front that sends traffic only to the healthy copies.
+
+<Flow
+  title="One service spread across three zones in a region"
+  caption="If zone b fails, the load balancer stops sending traffic there and zones a and c keep serving."
+  nodes={[
+    { id: 'users', label: 'Your users' },
+    { id: 'lb', label: 'Load balancer', highlight: true },
+    { id: 'web-a', label: 'shop-web', detail: 'zone a' },
+    { id: 'web-b', label: 'shop-web', detail: 'zone b' },
+    { id: 'web-c', label: 'shop-web', detail: 'zone c' },
+  ]}
+  edges={[
+    { from: 'users', to: 'lb' },
+    { from: 'lb', to: 'web-a' },
+    { from: 'lb', to: 'web-b' },
+    { from: 'lb', to: 'web-c' },
+  ]}
+  boundaries={[
+    { id: 'region', label: 'Region us-east-2', nodes: ['lb', 'web-a', 'web-b', 'web-c'] },
+  ]}
+/>
+
+### Latency follows distance
+
+Light in fiber covers roughly 200 kilometers per millisecond. A user 6,000 kilometers from your region waits at least 30 milliseconds each way, so about 60 milliseconds for every round trip, before your server does any work. A page that makes several requests in a row pays that cost each time. Zones inside one region are close, so calls between them stay fast.
+
+The trade-off runs the other way for failure. Spreading across zones protects you from one data center going down. Spreading across regions protects you from a whole region failing, but it costs far more, because your data now has to be copied over long distances.
+
+### Data residency
+
+<Term id="data-residency">Data residency</Term> is a rule about which country or region stored data must stay in. It comes from laws, such as privacy laws in the European Union, or from customer contracts. Picking the region is how you meet it: data stored in `eu-central-1` stays in Germany unless you copy it out. Backups, logs and analytics copies count too.
+
+### Zone names and zone IDs
+
+On AWS a zone has a name, such as `us-east-2a`, and an ID, such as `use2-az1`. In some of the oldest regions, accounts created before November 2025 have their names mapped to physical zones separately, so `us-east-1a` in your account may be a different building from `us-east-1a` in another account. The zone ID is the same place in every account. Use it when two teams compare notes. Azure does the same with its numbered zones, which map to physical zones differently in each subscription.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Region | Region, such as `us-east-2` | Region, such as `us-central1` | Region, such as `westeurope` |
+| Zone | Availability Zone, such as `us-east-2a` | Zone, such as `us-central1-a` | Availability zone, numbered per subscription |
+
+## See it yourself
+
+List the zones in a region with both their names and IDs.
+
+```sh frame="terminal" title="List zones in one region"
+aws ec2 describe-availability-zones \
+  --filters Name=zone-type,Values=availability-zone \
+  --region us-east-2 \
+  --query "AvailabilityZones[].{ZoneName:ZoneName,ZoneId:ZoneId}"
+```
+
+```json
+[
+    {
+        "ZoneName": "us-east-2a",
+        "ZoneId": "use2-az1"
+    },
+    {
+        "ZoneName": "us-east-2b",
+        "ZoneId": "use2-az2"
+    },
+    {
+        "ZoneName": "us-east-2c",
+        "ZoneId": "use2-az3"
+    }
+]
+```
+
+Read each pair as "my name for it" and "the real place". The `--filters` line leaves out smaller zone types, such as Local Zones, that sit in a single city.
+
+Then check which region your CLI sends commands to when you do not say.
+
+```sh frame="terminal" title="Show the default region"
+aws configure get region
+```
+
+```text
+us-east-2
+```
+
+On the other clouds, `gcloud compute zones list` lists zones and `az account list-locations` lists the regions your subscription can use.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A resource exists in the console but the CLI says it was not found | The CLI is pointed at a different region | `aws configure get region`, and the region picker in the console |
+| Every API call is slow from the frontend, though the server is fast | The app runs in a region far from its users, or far from its database | Where the users are, which region the app runs in, and which region the database runs in |
+| One data center outage takes the whole service down | Every copy of the service, or the database, sits in one zone | Which zone each server and database replica is in |
+| Two teams argue about which zone had the problem | They are comparing zone names that map to different physical zones | Compare zone IDs, not zone names |
+
+## Words to know
+
+<Terms ids={['region', 'availability-zone', 'data-residency']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'one-zone',
+      question: 'Your three servers all run in `us-east-2a`. The zone has a power failure. What happens?',
+      options: [
+        'Traffic moves to the other zones by itself',
+        'The service goes down, because no copy runs in another zone',
+        'The region moves the servers to another zone in a few seconds',
+        'Nothing, because regions never fail',
+      ],
+      answer: 1,
+      explanation: 'Zones give you protection only when copies run in more than one. The cloud does not move servers between zones for you.',
+    },
+    {
+      id: 'far-region',
+      question: 'Users in Australia say every click is slow. The servers are fast and run in Ireland. What is the likely cause?',
+      options: ['Too many zones', 'The distance adds a long round trip to every request', 'The region has no internet gateway', 'Australian browsers block the site'],
+      answer: 1,
+      explanation: 'Light needs tens of milliseconds to cross that distance each way. Every request in a row pays it again.',
+    },
+    {
+      id: 'zone-id',
+      question: 'Two AWS accounts both have a server in `us-east-1a`. Are they in the same building?',
+      options: ['Yes, always', 'Not necessarily. Compare the zone IDs', 'No, never', 'Only if both use the same VPC'],
+      answer: 1,
+      explanation: 'In older regions, zone names can map to different physical zones per account. The zone ID names the physical zone.',
+    },
+    {
+      id: 'residency',
+      question: 'A contract says customer data must stay in the EU. Your database is in `eu-central-1`. What can still break the rule?',
+      options: [
+        'Nothing, the region guarantees it',
+        'Backups or logs copied to a region outside the EU',
+        'Users visiting from outside the EU',
+        'Running the database in two EU zones',
+      ],
+      answer: 1,
+      explanation: 'Data residency covers every stored copy. A backup or log export to another region moves the data out.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [AWS Availability Zones, AWS Regions and Availability Zones guide](https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-availability-zones.html) explains zone names, zone IDs and the per-account mapping.
+- [Regions and zones, Google Cloud Compute Engine](https://docs.cloud.google.com/compute/docs/regions-zones) defines regions and zones and how zone names are built.
+- [What are availability zones, Microsoft Learn](https://learn.microsoft.com/en-us/azure/reliability/availability-zones-overview) covers Azure zones and the logical zone numbers in each subscription.

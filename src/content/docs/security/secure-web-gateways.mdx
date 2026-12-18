@@ -1,0 +1,178 @@
+---
+title: Zero trust and secure web gateways
+description: How a corporate proxy reads your HTTPS traffic, why two tools on one laptop can leave from two addresses, and what trusting its certificate does and does not fix.
+sidebar:
+  order: 6
+interchange: [network]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+On a company laptop, your web traffic often passes through a corporate proxy before it reaches the internet. That proxy is called a <Term id="secure-web-gateway">secure web gateway</Term>. It is why `npm install` fails with a certificate error on day one, why one tool reaches a partner and another does not, and why a WebSocket drops after a minute.
+
+<FrontendTerms to="the dev-server proxy">
+  The `proxy` option in a Vite or webpack dev server takes your browser's request to `/api` and sends it on to the real backend. The browser talks to the proxy, and the proxy talks to the server. A secure web gateway sits in the same middle seat for every web request your laptop makes.
+
+  **Where it stops being true.** Your dev proxy is plain HTTP on your own machine. A gateway sits in the middle of HTTPS, which is meant to stop anyone in the middle from reading it. To read the traffic anyway, it has to make your laptop trust it.
+</FrontendTerms>
+
+## How it works
+
+### Zero trust
+
+The old model trusted everything inside the office network and guarded the edge. <Term id="zero-trust">Zero trust</Term> drops that idea. No network counts as safe, not even your own. Every request is checked against a policy, using who the user is, what device they use and whether that device is healthy. A secure web gateway is one piece of this. It applies the policy to outbound web traffic from company devices wherever they are, at home or in the office.
+
+### TLS inspection
+
+HTTPS encrypts the request between your laptop and the server. A gateway that only forwards encrypted bytes can see the host name and little else. To scan downloads for malware or block uploads of company data, it uses <Term id="tls-inspection">TLS inspection</Term>. It ends your TLS connection, reads the request, and opens a second TLS connection to the real server.
+
+<Sequence
+  client:visible
+  title="A gateway inspects an HTTPS request"
+  caption="Your tool sees a certificate the gateway signed, not the one the registry owns."
+  actors={[
+    { id: 'tool', label: 'npm on your laptop' },
+    { id: 'swg', label: 'Secure web gateway' },
+    { id: 'server', label: 'registry.example.org' },
+  ]}
+  messages={[
+    { from: 'tool', to: 'swg', label: 'Open TLS to registry.example.org', note: 'The laptop agent steers this connection to the gateway instead of sending it straight out.' },
+    { from: 'swg', to: 'server', label: 'Open TLS, check real certificate', note: 'The gateway connects to the real registry and checks the registry\'s own certificate.' },
+    { from: 'swg', to: 'tool', label: 'Certificate signed by Example Corp CA', note: 'The gateway makes a certificate for registry.example.org on the spot and signs it with its own certificate authority.' },
+    { from: 'tool', to: 'swg', label: 'GET /react', note: 'If npm trusts the Example Corp CA, the handshake succeeds. The gateway decrypts the request, checks it against policy and passes it on.' },
+    { from: 'swg', to: 'server', label: 'GET /react, re-encrypted', note: 'The request leaves through the gateway, so the registry sees the gateway\'s public address.' },
+  ]}
+/>
+
+A certificate authority, or CA, is an organisation whose signature a client trusts. The [TLS lesson](/network/tls-and-certificates/) covers it in full. Company IT installs the gateway's CA in the operating system's trust store, so Chrome and Safari accept the re-signed certificates. Many developer tools do not read that store. Node, Python, Java and git each carry their own list, so each one has to be told about the gateway's CA.
+
+### Traffic steering
+
+<Term id="traffic-steering">Traffic steering</Term> decides which connections go through the gateway. An agent on the laptop does this, using a proxy configuration file or a local tunnel. It usually steers only web traffic on ports 80 and 443. SSH on port 22, database clients and other protocols often go straight out through your local network. Some destinations are also exempt on purpose, such as video calls.
+
+So two tools on one laptop can leave from two different public addresses.
+
+<Flow
+  title="Two tools, two ways out"
+  caption="A partner that allowlists only the gateway address sees the browser but refuses the database client."
+  nodes={[
+    { id: 'browser', label: 'Browser and npm', detail: 'HTTPS, steered' },
+    { id: 'sql', label: 'SSH and SQL client', detail: 'ports 22 and 5432, not steered' },
+    { id: 'swg', label: 'Secure web gateway', detail: 'exit 198.51.100.40', highlight: true },
+    { id: 'home', label: 'Home router', detail: 'exit 203.0.113.7' },
+    { id: 'partner', label: 'Partner firewall', detail: 'allows 198.51.100.40' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'swg' },
+    { from: 'sql', to: 'home' },
+    { from: 'swg', to: 'partner', label: 'allowed' },
+    { from: 'home', to: 'partner', label: 'refused' },
+  ]}
+  boundaries={[{ id: 'laptop', label: 'Your laptop', nodes: ['browser', 'sql'] }]}
+/>
+
+When something works in the browser and fails from the terminal, check which way each one leaves. The [IP allowlisting lesson](/security/ip-allowlisting/) explains why the partner only sees the exit address.
+
+### What trusting the CA fixes, and what it does not
+
+Trusting the gateway's CA fixes one kind of error, a certificate the tool does not trust. It does not fix a connection the gateway itself closes. Gateways often end connections they cannot inspect or that break policy: a WebSocket that stays open for a long time, a protocol other than HTTP inside port 443, an upload over a size limit, or a site category that is blocked. The tool then sees a reset connection or a block page, and no CA setting changes that. The fix is a policy change in the gateway, such as an inspection bypass for that host, which IT owns.
+
+## See it yourself
+
+Check who signed the certificate your tool receives. `-servername` sends the host name the gateway needs, and the second `openssl` prints the issuer.
+
+```sh frame="terminal" title="Who signed this certificate"
+openssl s_client -connect registry.example.org:443 -servername registry.example.org </dev/null 2>/dev/null \
+  | openssl x509 -noout -issuer
+```
+
+```text
+issuer=C=US, O=Example Corp, CN=Example Corp TLS Inspection CA
+```
+
+If the issuer is your company and not a public CA, the gateway is inspecting this traffic. Point Node and npm at the gateway's CA file.
+
+```sh frame="terminal" title="Trust the gateway CA in Node and npm"
+export NODE_EXTRA_CA_CERTS="$HOME/certs/example-corp-ca.pem"
+npm config set cafile "$HOME/certs/example-corp-ca.pem"
+```
+
+`NODE_EXTRA_CA_CERTS` adds to Node's built-in list and is read once when Node starts. Node only uses the `HTTP_PROXY` and `HTTPS_PROXY` variables when `NODE_USE_ENV_PROXY=1` is set, which needs Node 24 or later, or Node 22.21 or later.
+
+Last, compare exit addresses. `curl` does not read the browser's proxy settings, so it may go straight out.
+
+```sh frame="terminal" title="Exit address from the terminal"
+curl -s https://checkip.amazonaws.com
+```
+
+```text
+203.0.113.7
+```
+
+Open `https://checkip.amazonaws.com` in the browser too. If it shows `198.51.100.40`, your browser and your terminal leave from different addresses.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` or `SELF_SIGNED_CERT_IN_CHAIN` from npm or Node | The gateway re-signed the certificate and Node does not trust its CA | The issuer with `openssl s_client`, then `NODE_EXTRA_CA_CERTS` |
+| `curl: (60) SSL certificate problem: unable to get local issuer certificate` | Same cause, in curl's trust store | The issuer, then `--cacert` with the gateway CA |
+| A partner accepts browser calls but refuses the script | The two tools leave through different exit addresses | `curl -s https://checkip.amazonaws.com` from the script's machine and from the browser |
+| A WebSocket or long download resets, even with the CA trusted | The gateway closed a connection it will not inspect or allow | Ask IT for the gateway's block log and an inspection bypass for that host |
+
+## Words to know
+
+<Terms ids={['zero-trust', 'secure-web-gateway', 'tls-inspection', 'traffic-steering', 'allowlist']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'issuer-corp',
+      question: '`openssl s_client` shows a certificate for a public site issued by your company\'s CA. What does that mean?',
+      options: [
+        'The site is hacked',
+        'A gateway is inspecting the connection and re-signed the certificate',
+        'The site moved to your company',
+        'DNS is broken',
+      ],
+      answer: 1,
+      explanation: 'TLS inspection makes a fresh certificate for each site and signs it with the gateway\'s own CA.',
+    },
+    {
+      id: 'two-exits',
+      question: 'Your browser reaches a partner API, but `psql` to the partner database from the same laptop is refused. What is the likely cause?',
+      options: [
+        'psql does not support TLS',
+        'Only web traffic goes through the gateway, so psql leaves from your home address, which the partner does not allow',
+        'The partner blocks Postgres',
+        'The browser cached the answer',
+      ],
+      answer: 1,
+      explanation: 'Steering usually covers HTTP and HTTPS only. Other protocols leave from the local network with a different public address.',
+    },
+    {
+      id: 'ca-not-enough',
+      question: 'You trusted the gateway CA, but a WebSocket still drops after a minute. What helps?',
+      options: [
+        'Install the CA a second time',
+        'Turn off TLS in the app',
+        'A gateway policy change, such as an inspection bypass for that host',
+        'Clear the browser cache',
+      ],
+      answer: 2,
+      explanation: 'The CA only fixes trust errors. A connection the gateway closes needs a change to the gateway policy.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [SP 800-207, Zero Trust Architecture, NIST](https://csrc.nist.gov/pubs/sp/800/207/final) is the reference definition of zero trust.
+- [Zero trust architecture design principles, NCSC](https://www.ncsc.gov.uk/collection/zero-trust-architecture) explains the principles in plain terms.
+- [Command-line API, Node.js](https://nodejs.org/api/cli.html) documents `NODE_EXTRA_CA_CERTS`, `NODE_USE_ENV_PROXY` and `--use-system-ca`.

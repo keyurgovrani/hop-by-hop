@@ -1,0 +1,210 @@
+---
+title: StatefulSets, DaemonSets and Jobs
+description: The workload kinds for databases, per-node agents, one-off tasks and scheduled tasks, and when each one fits.
+sidebar:
+  order: 14
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Figure from '@components/Figure.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A [Deployment](/kubernetes/deployments/) fits a web server like `shop-api`, where every copy is the same and any copy can die. Some work does not fit that shape. A database needs each copy to keep its own name and disk, a log agent needs one copy on every machine, and a migration needs to run once and stop. Kubernetes has a workload kind for each.
+
+<FrontendTerms to="the scripts in package.json">
+  `npm start` runs a server that should stay up. `npm run migrate` runs once and exits. A scheduled GitHub Actions workflow runs a script every night. Kubernetes splits work the same way: a Deployment for the server, a Job for the one-off and a CronJob for the nightly task.
+
+  **Where it stops being true.** npm runs a script on your machine and stops at the first error. Kubernetes picks the machine, retries a failed Job a set number of times, and keeps the server running after a crash. It also has two kinds with no npm match, for databases and for per-machine agents.
+</FrontendTerms>
+
+## How it works
+
+There are four kinds to know besides the Deployment.
+
+| Kind | Runs | Fits | Example in the shop |
+|---|---|---|---|
+| <Term id="statefulset">StatefulSet</Term> | A set number of pods, each with a fixed name and its own disk | Databases, queues, anything where copies are not the same | `shop-db`, a database with one primary and one replica |
+| <Term id="daemonset">DaemonSet</Term> | One pod on every node, or on every node that matches a rule | Agents that watch the machine itself | `log-agent`, which ships each node's container logs |
+| <Term id="job">Job</Term> | Pods until a set number finish with success | One-off tasks | `db-migrate`, run before a release |
+| <Term id="cronjob">CronJob</Term> | A new Job on a schedule | Repeating tasks | `cart-cleanup`, which deletes old carts every night |
+
+The drawing shows how the long-running kinds land on three nodes.
+
+<Figure title="Where each workload kind places its pods" caption="log-agent runs once per node. shop-api pods go wherever there is room. Each shop-db pod keeps its own name and its own disk.">
+  <svg viewBox="0 0 660 290" width="660" height="290">
+    <g>
+      <rect class="hbh-box" x="10" y="10" width="200" height="180" rx="4" />
+      <text class="hbh-text" x="110" y="34" text-anchor="middle">Node 1</text>
+      <rect class="hbh-box hbh-box--accent" x="25" y="48" width="170" height="34" rx="4" />
+      <text class="hbh-text" x="110" y="70" text-anchor="middle">log-agent</text>
+      <rect class="hbh-box" x="25" y="92" width="170" height="34" rx="4" />
+      <text class="hbh-text" x="110" y="114" text-anchor="middle">shop-api</text>
+      <rect class="hbh-box" x="25" y="136" width="170" height="34" rx="4" />
+      <text class="hbh-text" x="110" y="158" text-anchor="middle">shop-db-0</text>
+      <rect class="hbh-box" x="230" y="10" width="200" height="180" rx="4" />
+      <text class="hbh-text" x="330" y="34" text-anchor="middle">Node 2</text>
+      <rect class="hbh-box hbh-box--accent" x="245" y="48" width="170" height="34" rx="4" />
+      <text class="hbh-text" x="330" y="70" text-anchor="middle">log-agent</text>
+      <rect class="hbh-box" x="245" y="136" width="170" height="34" rx="4" />
+      <text class="hbh-text" x="330" y="158" text-anchor="middle">shop-db-1</text>
+      <rect class="hbh-box" x="450" y="10" width="200" height="180" rx="4" />
+      <text class="hbh-text" x="550" y="34" text-anchor="middle">Node 3</text>
+      <rect class="hbh-box hbh-box--accent" x="465" y="48" width="170" height="34" rx="4" />
+      <text class="hbh-text" x="550" y="70" text-anchor="middle">log-agent</text>
+      <rect class="hbh-box" x="465" y="92" width="170" height="34" rx="4" />
+      <text class="hbh-text" x="550" y="114" text-anchor="middle">shop-api</text>
+      <path class="hbh-edge" d="M110 170v54" />
+      <path class="hbh-edge" d="M330 170v54" />
+      <rect class="hbh-box" x="35" y="224" width="150" height="34" rx="4" />
+      <text class="hbh-text--muted" x="110" y="246" text-anchor="middle">disk data-shop-db-0</text>
+      <rect class="hbh-box" x="255" y="224" width="150" height="34" rx="4" />
+      <text class="hbh-text--muted" x="330" y="246" text-anchor="middle">disk data-shop-db-1</text>
+      <text class="hbh-text--muted" x="330" y="282" text-anchor="middle">Highlighted boxes belong to the DaemonSet</text>
+    </g>
+  </svg>
+</Figure>
+
+### StatefulSet
+
+A Deployment names its pods with a random suffix such as `shop-api-7d9c6b8f5d-4xk2p`, and a replacement pod gets a new name. A StatefulSet names them in order, `shop-db-0`, `shop-db-1`, and a replacement for `shop-db-0` is again `shop-db-0`, attached to the same disk. It starts pods one at a time in that order, which lets the database start its primary before its replicas.
+
+Each pod also gets its own <Term id="dns">DNS</Term> name through a <Term id="headless-service">headless Service</Term>, a Service with `clusterIP: None` that returns pod addresses instead of one shared address. `shop-db-0.shop-db.shop.svc.cluster.local` always reaches the first pod. The disks come from `volumeClaimTemplates`, covered in [Persistent storage](/kubernetes/storage/).
+
+Running a database in a cluster is a real commitment. Many teams use a managed database from their cloud instead and keep StatefulSets for what has no managed option.
+
+### DaemonSet
+
+A DaemonSet has no `replicas` field. The node count decides how many pods run. When a node joins, it gets a pod. When a node leaves, its pod goes with it. Log shippers, metrics agents and network plugins run this way.
+
+### Job and CronJob
+
+A Job runs a pod until it exits with code 0. If the pod fails, the Job starts a new one, up to `backoffLimit` times, 6 by default, then marks itself failed. A CronJob creates a Job on a schedule written in cron format.
+
+```yaml title="cart-cleanup-cronjob.yaml"
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cart-cleanup
+  namespace: shop
+spec:
+  schedule: "0 3 * * *"
+  timeZone: "Etc/UTC"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: cart-cleanup
+              image: registry.example.com/shop-api:1.4.0
+              command: ["node", "scripts/cleanup-carts.js"]
+```
+
+`0 3 * * *` means 03:00 every day. Without `timeZone`, the schedule follows the clock of the control plane. `concurrencyPolicy: Forbid` skips a run if the last one has not finished, so two cleanups never touch the same carts.
+
+## See it yourself
+
+See the fixed names of a StatefulSet.
+
+```sh frame="terminal" title="StatefulSet pods"
+kubectl get pods -n shop -l app=shop-db
+```
+
+```text
+NAME        READY   STATUS    RESTARTS   AGE
+shop-db-0   1/1     Running   0          12d
+shop-db-1   1/1     Running   0          12d
+```
+
+No random suffix. Delete `shop-db-1` and the pod that comes back has the same name.
+
+Check that a DaemonSet put one pod on each node.
+
+```sh frame="terminal" title="DaemonSet pods per node"
+kubectl get pods -n kube-system -l app=log-agent -o wide
+```
+
+```text
+NAME              READY   STATUS    RESTARTS   AGE   IP          NODE     NOMINATED NODE   READINESS GATES
+log-agent-8xq2v   1/1     Running   0          3d    10.0.1.14   node-1   <none>           <none>
+log-agent-fk7mz   1/1     Running   0          3d    10.0.2.9    node-2   <none>           <none>
+log-agent-w2d4c   1/1     Running   0          3d    10.0.3.21   node-3   <none>           <none>
+```
+
+Read the `NODE` column. Each node appears once.
+
+Run a CronJob now instead of waiting for 03:00, then read its output.
+
+```sh frame="terminal" title="Run a CronJob by hand"
+kubectl create job cart-cleanup-manual -n shop --from=cronjob/cart-cleanup
+kubectl logs -n shop job/cart-cleanup-manual
+```
+
+```text
+job.batch/cart-cleanup-manual created
+Deleted 412 carts older than 30 days
+```
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A Job shows failed, and `kubectl describe job` says the backoff limit was reached | The pod failed more times than `backoffLimit` allows | `kubectl logs -n shop job/<name>` for the error in the last pod |
+| A CronJob ran at the wrong hour | No `timeZone` is set, so it uses the control plane's clock | Add `timeZone` with a name such as `Etc/UTC` |
+| `shop-db-1` never starts after a restart | StatefulSet pods start in order, and `shop-db-0` is not ready | `kubectl describe pod shop-db-0 -n shop` |
+| A new node has no `log-agent` pod | The DaemonSet only targets nodes with certain labels, or the node has a taint the pod does not tolerate | `kubectl describe daemonset log-agent -n kube-system` and the node's taints |
+| Two runs of a nightly task overlap | `concurrencyPolicy` is `Allow`, the default | Set it to `Forbid` |
+
+## Words to know
+
+<Terms ids={['statefulset', 'daemonset', 'job', 'cronjob', 'headless-service']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'pick-migration',
+      question: 'You need to run a database migration once before each release. Which kind fits?',
+      options: ['Deployment', 'DaemonSet', 'Job', 'StatefulSet'],
+      answer: 2,
+      explanation: 'A Job runs a pod until it succeeds, then stops. A Deployment would restart the migration again and again.',
+    },
+    {
+      id: 'pick-agent',
+      question: 'A security agent must read files on every machine in the cluster, including machines added next month. Which kind fits?',
+      options: ['A Deployment with one replica per node today', 'A DaemonSet', 'A CronJob', 'A StatefulSet'],
+      answer: 1,
+      explanation: 'A DaemonSet adds a pod to every node that joins. A fixed replica count would fall behind as nodes are added.',
+    },
+    {
+      id: 'stable-name',
+      question: 'Why does a database replica need `shop-db-1` to keep its name after a restart?',
+      options: [
+        'Pod names must be short',
+        'Other replicas and its own disk are tied to that identity',
+        'Random names cost more',
+        'Deployments do not allow restarts',
+      ],
+      answer: 1,
+      explanation: 'The replica reconnects to the same disk and the other members find it by the same DNS name. A new random name would break both.',
+    },
+    {
+      id: 'cron-overlap',
+      question: 'A nightly CronJob sometimes takes longer than 24 hours, and the next run starts while it is still going. What stops the overlap?',
+      options: ['`backoffLimit: 0`', '`concurrencyPolicy: Forbid`', '`restartPolicy: Never`', '`suspend: false`'],
+      answer: 1,
+      explanation: 'Forbid skips the next run while the previous one is still active.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [StatefulSets](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/) explains stable names, ordering and storage.
+- [DaemonSet](https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/) shows how to run a pod on every node, or on some of them.
+- [Jobs](https://kubernetes.io/docs/concepts/workloads/controllers/job/) covers retries, parallel pods and cleanup.
+- [CronJob](https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/) explains the schedule format, time zones and concurrency.

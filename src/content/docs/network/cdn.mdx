@@ -1,0 +1,212 @@
+---
+title: CDNs and the edge
+description: How copies of your site sit in data centres near every user, and how cache headers decide what gets copied.
+sidebar:
+  order: 13
+express: 3
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="cdn">CDN</Term>, a content delivery network, is a fleet of servers in many cities that keep copies of your site's files close to the people who ask for them. Your built JavaScript bundle almost certainly ships from one. You meet the CDN when a deploy does not show up for users, or when a response that should be private gets shared.
+
+<FrontendTerms to="the browser cache">
+  When you build with hashed file names such as `app.3f9a1c.js` and send `Cache-Control: max-age=31536000, immutable`, the browser keeps the file for a year and never asks again. A CDN does the same thing one step earlier. It keeps one copy in a city and hands it to everyone there.
+
+  **Where it stops being true.** Your browser cache serves only you. A CDN cache is shared, so a personal response cached there goes to strangers. You can also empty a CDN cache on demand, but you cannot reach into a user's browser.
+</FrontendTerms>
+
+## How it works
+
+A CDN runs many <Term id="point-of-presence">points of presence</Term>, or PoPs, which are data centres in different cities. The servers in them are often called the edge, because they sit at the edge of the CDN's network, nearest the users. DNS points `shop.example.com` at the CDN, and the CDN steers each user to a nearby PoP. The real server behind it all is the <Term id="origin-server">origin</Term>, which may be your load balancer or a storage bucket.
+
+The edge is a reverse proxy, as covered in the [proxies lesson](/network/proxies/). It ends TLS close to the user, which saves round trips, and it answers from its cache when it can. Step through two visitors asking for the same file.
+
+<Sequence
+  client:visible
+  title="A cache miss, then a cache hit"
+  caption="The first visitor pays for the trip to the origin. The second gets the stored copy from the edge."
+  actors={[
+    { id: 'first', label: 'Visitor 1' },
+    { id: 'second', label: 'Visitor 2' },
+    { id: 'edge', label: 'Edge PoP' },
+    { id: 'origin', label: 'Origin' },
+  ]}
+  messages={[
+    { from: 'first', to: 'edge', label: 'GET /assets/app.3f9a1c.js', note: 'The edge builds a cache key from the request and looks it up. Nothing is stored yet, so this is a miss.' },
+    { from: 'edge', to: 'origin', label: 'GET /assets/app.3f9a1c.js', note: 'On a miss, the edge asks the origin, which may be on another continent.' },
+    { from: 'origin', to: 'edge', label: '200, max-age=31536000', note: 'The Cache-Control header says the file may be stored for a year, so the edge keeps a copy.' },
+    { from: 'edge', to: 'first', label: '200, cache miss', note: 'Visitor 1 waited for the full trip to the origin and back.' },
+    { from: 'second', to: 'edge', label: 'GET /assets/app.3f9a1c.js', note: 'Visitor 2 is in the same city and asks for the same URL, so the cache key matches.' },
+    { from: 'edge', to: 'second', label: '200, cache hit, age 40', note: 'The edge answers from its copy without calling the origin. The Age header says the copy is 40 seconds old.' },
+  ]}
+/>
+
+A <Term id="cache-hit">cache hit</Term> is a request the edge answers from its copy. A miss goes to the origin.
+
+### The cache key
+
+The <Term id="cache-key">cache key</Term> decides which requests count as "the same". By default it is usually the host, the path and the query string. Two requests with the same key get the same stored response. Cookies and the `Authorization` header are usually not part of the key, which is why a personal response must never be stored at the edge. A `Vary` response header adds request headers to the key, such as `Vary: Accept-Encoding` for compressed and uncompressed copies.
+
+### Cache headers
+
+The origin controls caching with the <Term id="cache-control">`Cache-Control`</Term> response header. Each directive is a short instruction.
+
+| Directive | What it means |
+|---|---|
+| `max-age=N` | Browsers and CDNs may reuse the response for N seconds |
+| `s-maxage=N` | Shared caches, such as a CDN, use N instead of `max-age`. Browsers ignore it |
+| `private` | Only the browser may store it, never a CDN |
+| `no-cache` | Any cache may store it, but must check with the origin before each reuse |
+| `no-store` | Nobody stores it |
+| `immutable` | The content will not change while it is fresh, so do not even check |
+
+The `Age` header on a response tells you how many seconds the copy has sat in a shared cache.
+
+### Static assets versus API calls
+
+A frontend build has three kinds of response, and each wants different headers.
+
+| Response | Example | Header that fits |
+|---|---|---|
+| Hashed static files | `/assets/app.3f9a1c.js` | `public, max-age=31536000, immutable`. A new build gets a new name |
+| The HTML entry page | `/index.html` | `no-cache`, so every load checks for a new deploy |
+| Personal API responses | `GET /api/cart` | `private, no-store` |
+
+Some API responses are public and the same for everyone, such as a product list. A short `s-maxage=60` lets the CDN absorb traffic spikes while users see changes within a minute.
+
+### Purging
+
+A <Term id="cache-purge">purge</Term>, also called an invalidation, tells the CDN to drop stored copies before they expire. It takes seconds to minutes to reach every PoP. With hashed file names you rarely need it. You purge the HTML, and the HTML points at new file names.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| The CDN | CloudFront | Cloud CDN | Front Door |
+| Removing cached copies | Invalidation | Cache invalidation | Purge |
+
+Many CDNs also run a web application firewall at the edge, covered in the [WAF lesson](/security/waf/).
+
+## See it yourself
+
+Ask for the same file twice and read the cache headers. `curl -I` sends a `HEAD` request and prints only the headers.
+
+```sh frame="terminal" title="A miss, then a hit"
+curl -sI https://shop.example.com/assets/app.3f9a1c.js | grep -iE '^(cache-control|age|cache-status):'
+curl -sI https://shop.example.com/assets/app.3f9a1c.js | grep -iE '^(cache-control|age|cache-status):'
+```
+
+```text
+cache-control: public, max-age=31536000, immutable
+cache-status: ExampleCDN; fwd=uri-miss
+cache-control: public, max-age=31536000, immutable
+age: 6
+cache-status: ExampleCDN; hit
+```
+
+The first answer says the edge forwarded the request because it had no copy of that URL. The second is a hit, and its copy is 6 seconds old. `Cache-Status` is the standard header for this. Many CDNs use their own name instead, such as `x-cache` on CloudFront or `cf-cache-status` on Cloudflare.
+
+Check the HTML entry page too.
+
+```sh frame="terminal" title="Headers on the HTML page"
+curl -sI https://shop.example.com/ | grep -i '^cache-control:'
+```
+
+```text
+cache-control: no-cache
+```
+
+Every visit revalidates the page, so a new deploy shows up on the next load.
+
+To purge on CloudFront, create an invalidation for the paths that changed.
+
+```sh frame="terminal" title="Purge one path"
+aws cloudfront create-invalidation --distribution-id <distribution-id> --paths "/index.html" \
+  --query 'Invalidation.{Id: Id, Status: Status}'
+```
+
+```json
+{
+    "Id": "I2J0I21PCUYOIK",
+    "Status": "InProgress"
+}
+```
+
+The status moves to `Completed` once every edge location has dropped its copy.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| The deploy is live, but users still get the old page | The HTML is cached at the edge or in browsers with a long `max-age` | `cache-control` and `age` on `/`. Purge the HTML and send `no-cache` from now on |
+| A user sees another user's cart or name | A personal response was stored in the shared cache | `cache-control` on that API response. It needs `private` or `no-store` |
+| Every request is a miss | Something unique is in the cache key, such as a timestamp in the query string or `Vary: User-Agent` | The `Vary` header and the exact URLs in the CDN's logs |
+| A `ChunkLoadError` or 404 for a script right after a deploy | An old cached HTML page points at hashed files the deploy deleted | Keep the previous build's assets at the origin for a while after each deploy |
+
+## Words to know
+
+<Terms ids={['cdn', 'point-of-presence', 'origin-server', 'cache-hit', 'cache-key', 'cache-control', 'cache-purge']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'hashed-year',
+      question: 'Why is it safe to cache `app.3f9a1c.js` for a whole year?',
+      options: [
+        'CDNs ignore max-age for JavaScript',
+        'A changed file gets a new hash, so a new name and a new cache key',
+        'Browsers always revalidate JavaScript',
+        'The file is too small to matter',
+      ],
+      answer: 1,
+      explanation: 'The URL changes whenever the content changes. The old copy just stops being asked for.',
+    },
+    {
+      id: 'public-cart',
+      question: '`GET /api/cart` returns `Cache-Control: public, max-age=300`. What can go wrong behind a CDN?',
+      options: [
+        'Nothing, carts are small',
+        'The CDN may store one user\'s cart and serve it to others for 5 minutes',
+        'The browser refuses the response',
+        'The CDN turns it into a POST',
+      ],
+      answer: 1,
+      explanation: 'The cookie that identifies the user is usually not in the cache key, so every user asking for `/api/cart` gets the same stored copy.',
+    },
+    {
+      id: 'smaxage',
+      question: 'A response has `Cache-Control: max-age=0, s-maxage=60`. What happens?',
+      options: [
+        'Nobody caches it',
+        'The browser revalidates every time, and the CDN may reuse it for 60 seconds',
+        'The browser keeps it for 60 seconds, and the CDN never stores it',
+        'Both keep it for 60 seconds',
+      ],
+      answer: 1,
+      explanation: '`s-maxage` applies only to shared caches such as a CDN. Browsers use `max-age`.',
+    },
+    {
+      id: 'what-to-purge',
+      question: 'You deploy a new build with hashed asset names. What do you need to purge?',
+      options: [
+        'Every file on the CDN',
+        'Only the HTML pages that point at the new asset names',
+        'Only the JavaScript files',
+        'Nothing, ever',
+      ],
+      answer: 1,
+      explanation: 'New assets have new URLs, so nothing stale is stored for them. Only the HTML still holds the old names.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [What is a CDN, Cloudflare Learning Center](https://www.cloudflare.com/learning/cdn/what-is-a-cdn/) explains points of presence, origins and caching at the edge.
+- [HTTP caching, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching) covers private and shared caches, cache keys and cache busting.
+- [Cache-Control header, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control) lists every directive.
+- [RFC 9211, The Cache-Status HTTP response header](https://www.rfc-editor.org/rfc/rfc9211) defines the standard hit and miss header.

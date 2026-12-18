@@ -1,0 +1,193 @@
+---
+title: Image security
+description: What makes an image risky, how scanners find known flaws, and the habits that keep images small, non-root and traceable.
+sidebar:
+  order: 9
+interchange: [security]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Your image holds far more than your code. It holds an operating system, Node.js and hundreds of packages, and any of them can have a known security flaw. Image security is about knowing what is inside, keeping it small, and limiting the damage if someone breaks in. A scanner that blocks your pull request is often where you first meet it.
+
+<FrontendTerms to="npm audit">
+  `npm audit` compares your dependency tree with a database of known flaws and tells you which packages to upgrade. An image scanner does the same for a whole image. It checks the operating system packages from the base image and the npm packages inside it.
+
+  **Where it stops being true.** `npm audit` reads your lockfile. A scanner reads the built image, so it also finds flaws in packages you never chose, such as the C libraries the base image brought along. Fixing those usually means a newer base image, not an `npm install`.
+</FrontendTerms>
+
+## How it works
+
+### Where the risk comes from
+
+Most flaws in an image are not in your code. They sit in the base image. A known flaw gets an ID called a <Term id="cve">CVE</Term>, short for Common Vulnerabilities and Exposures, such as `CVE-2023-52425`. The [vulnerability management lesson](/security/vulnerability-management/) covers how teams rate and fix them. New CVEs are published every day, so an image that scanned clean last month can have several today, with no change to your code.
+
+That gives you two habits. Rebuild often, so you pick up the patched base image. And keep the image small, so fewer packages can have flaws.
+
+### Scanners
+
+An <Term id="image-scanner">image scanner</Term> lists every package inside an image and matches the list against databases of known CVEs. Docker Scout comes with Docker Desktop. Trivy and Grype are popular open-source scanners. Most registries and build pipelines can run one on every push and fail the build above a severity you choose.
+
+<Flow
+  title="Where a scan fits between build and deploy"
+  caption="The scanner reads the built image before it reaches the registry. A failed scan stops the pipeline, so the flawed image never ships."
+  nodes={[
+    { id: 'build', label: 'docker build', detail: 'shop-web:1.4.0' },
+    { id: 'scan', label: 'Image scanner', detail: 'fail on critical or high', highlight: true },
+    { id: 'registry', label: 'Registry', detail: 'registry.example.com' },
+    { id: 'server', label: 'Server', detail: 'pulls by digest' },
+  ]}
+  edges={[
+    { from: 'build', to: 'scan' },
+    { from: 'scan', to: 'registry', label: 'push if clean' },
+    { from: 'registry', to: 'server', label: 'pull' },
+  ]}
+/>
+
+A scanner finds known flaws only. It says nothing about a mistake in your own code or a flaw nobody has reported yet.
+
+### Minimal images
+
+A <Term id="minimal-image">minimal image</Term> holds only what the app needs to run. Every package you leave out is one fewer to patch and one fewer tool for an attacker.
+
+The [Dockerfile lesson](/containers/dockerfile/) already did most of this. The `-slim` base drops compilers and extra packages. The multi-stage build leaves TypeScript and dev dependencies behind. Going further, distroless images have no shell or package manager at all. The cost is that `docker exec ... sh` no longer works, so debugging takes other tools.
+
+### Run as a non-root user
+
+By default, the process in a container runs as root, user ID 0. Unless the Docker daemon is set up to remap users, root in a container is user ID 0 on the host too, with fewer powers. If someone breaks into your app, root lets them change any file in the container and makes escaping it easier. The official Node.js images include a user called `node` with user ID 1000. One line, `USER node`, near the end of your Dockerfile, makes the app run as that user. An app that listens on port 3000 needs no root at all.
+
+### Multi-platform images
+
+Laptops with Apple chips and many cloud servers use arm64 processors. Other servers use amd64. A binary built for one does not run on the other. A <Term id="multi-platform-image">multi-platform image</Term> is one name that holds a build for each, under a list called a manifest list. Docker pulls the build that matches the machine. Your own image is built only for your machine's processor unless you ask for more with `--platform`.
+
+### SBOMs
+
+An <Term id="sbom">SBOM</Term>, a software bill of materials, is a list of every package and version inside an image, in a standard file format. When a new CVE comes out, an SBOM lets you answer "do we ship that package, and where" without pulling and scanning every image again. The [supply chain lesson](/security/supply-chain/) covers SBOMs beyond images. Docker can attach one to an image when it builds it.
+
+## See it yourself
+
+Scan an image for critical and high CVEs.
+
+```sh frame="terminal" title="Scan with Docker Scout"
+docker scout cves --only-severity critical,high shop-web:1.4.0
+```
+
+```text
+    ✗ Detected 2 vulnerable packages with a total of 3 vulnerabilities
+...
+   0C     2H     0M     0L  expat 2.5.0-1
+...
+```
+
+The output above is trimmed, and yours will list other packages. The letters count CVEs by severity, from critical down to high, medium and low. The package name and version tell you what to upgrade, and the full output gives the fixed version for each CVE. If the package came from the base image, rebuild on a newer base. Next, check which user the app runs as.
+
+```sh frame="terminal" title="Which user does the image run as?"
+docker run --rm shop-web:1.4.0 id
+```
+
+```text
+uid=1000(node) gid=1000(node) groups=1000(node)
+```
+
+`uid=1000(node)` means the `USER node` line worked. `uid=0(root)` would mean the app runs as root. Last, see which platforms an image supports. The second command builds your own image for two platforms, attaches an SBOM and pushes both under one tag.
+
+```sh frame="terminal" title="Platforms and SBOM"
+docker buildx imagetools inspect node:24-slim
+docker buildx build --platform linux/amd64,linux/arm64 --sbom=true -t registry.example.com/shop/shop-web:1.4.0 --push .
+```
+
+```text
+Name:      docker.io/library/node:24-slim
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:2c8e5f1a9b4d7e0c3f6a8b1d4e7f0a2c5b8d1e4f7a0c3e6b9d2f5a8c1e4b7d0f
+
+Manifests:
+  Name:        docker.io/library/node:24-slim@sha256:6a1d4f7b0e3c9a2d5f8b1e4c7a0d3f6b9e2c5a8d1f4b7e0c3a6d9f2b5e8c1a4d
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/amd64
+
+  Name:        docker.io/library/node:24-slim@sha256:9f2b5e8c1a4d7f0b3e6c9a2d5f8b1e4c7a0d3f6b9e2c5a8d1f4b7e0c3a6d9f2b
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm64/v8
+...
+```
+
+The top digest names the whole list. Each entry under `Manifests` is one build with its own digest and `Platform`. Further down, entries with `Platform: unknown/unknown` are not images you can run. They hold attestations, such as SBOMs, attached to the real builds.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A scan that passed last month now fails, with no code change | New CVEs were published for packages in the base image | Rebuild with `docker build --pull` to get the newest base, then scan again |
+| `exec format error` when a container starts on a server | The image was built for a different processor | `docker image inspect --format '{{.Architecture}}' <image>`, then build with `--platform` |
+| `EACCES: permission denied` after adding `USER node` | The app writes to a folder that root owns | Give that folder to `node` with `COPY --chown=node:node` or write to a mounted volume |
+| The scanner reports hundreds of CVEs | A full base image with many packages you do not use | Switch to a `-slim` or smaller base and use a multi-stage build |
+
+## Words to know
+
+<Terms ids={['cve', 'sbom', 'image-scanner', 'minimal-image', 'multi-platform-image', 'base-image']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'new-cves',
+      question: 'Your image passed a scan in March. In May the same image fails. Nobody changed the code. What happened?',
+      options: [
+        'The scanner broke',
+        'New CVEs were published for packages already in the image',
+        'The tag was deleted',
+        'Docker updated the image in the registry',
+      ],
+      answer: 1,
+      explanation: 'The image did not change. The list of known flaws did. Rebuilding on a patched base image fixes most of them.',
+    },
+    {
+      id: 'non-root-why',
+      question: 'Why add `USER node` to a Node.js image that listens on port 3000?',
+      options: [
+        'Node.js refuses to run as root',
+        'If the app is broken into, the attacker gets a normal user instead of root',
+        'It makes the image smaller',
+        'Ports below 4000 need a non-root user',
+      ],
+      answer: 1,
+      explanation: 'A non-root user limits what an attacker can change and makes escaping the container harder. Port 3000 needs no root.',
+    },
+    {
+      id: 'arm-laptop',
+      question: 'You build on an arm64 laptop and push. An amd64 server fails with `exec format error`. What fixes it?',
+      options: [
+        'Use a different tag',
+        'Build with `--platform linux/amd64,linux/arm64`',
+        'Run the container with `--rm`',
+        'Add `EXPOSE`',
+      ],
+      answer: 1,
+      explanation: 'The image only had an arm64 build. A multi-platform build adds the amd64 one under the same name.',
+    },
+    {
+      id: 'sbom-use',
+      question: 'A new CVE is announced in a popular library. What does an SBOM per image let you do?',
+      options: [
+        'Fix the CVE automatically',
+        'Find which images ship that library without pulling and scanning each one',
+        'Block the CVE at the firewall',
+        'Make the image multi-platform',
+      ],
+      answer: 1,
+      explanation: 'An SBOM is the list of what is inside. Searching the lists answers "where do we ship this" quickly.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Building best practices, Docker docs](https://docs.docker.com/build/building/best-practices/) covers base images, pinning, rebuilding and `USER`.
+- [docker scout cves, Docker docs](https://docs.docker.com/reference/cli/docker/scout/cves/) lists the scan command and its filters.
+- [Multi-platform builds, Docker docs](https://docs.docker.com/build/building/multi-platform/) explains `--platform` and manifest lists.
+- [SBOM attestations, Docker docs](https://docs.docker.com/build/metadata/attestations/sbom/) shows how to attach and read an SBOM.

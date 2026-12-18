@@ -1,0 +1,186 @@
+---
+title: Cluster DNS
+description: How code in a pod finds a Service by name, what the full name looks like, and why short names stop working across namespaces.
+sidebar:
+  order: 7
+interchange: [network]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+Inside a cluster, every Service gets a <Term id="dns">DNS</Term> name. Code in a pod calls `http://shop-api` instead of an IP address, and a DNS server inside the cluster answers with the Service's address. You meet this when server-side code, such as a Next.js route or a backend for your frontend, calls an internal API, and when that same name fails in the browser.
+
+<FrontendTerms to="API base URLs per environment">
+  Your frontend reads an API base URL from config, such as `http://localhost:8080` in development and `https://shop.example.com/api` in production. Inside the cluster, `http://shop-api` is that base URL for any pod in the same namespace.
+
+  **Where it stops being true.** The name only works inside the cluster. A browser on a user's laptop asks public DNS, which has never heard of `shop-api`. Code that runs on the server can use the internal name. Code that runs in the browser needs the public URL.
+</FrontendTerms>
+
+## How it works
+
+Most clusters run <Term id="coredns">CoreDNS</Term>, a DNS server, as pods in the `kube-system` namespace. A Service called `kube-dns` sits in front of those pods. The name is older than CoreDNS and was kept so nothing breaks. When a pod starts, the kubelet writes its `/etc/resolv.conf`, the file that tells programs where to send DNS lookups.
+
+```text title="/etc/resolv.conf in a pod in the shop namespace"
+search shop.svc.cluster.local svc.cluster.local cluster.local
+nameserver 10.96.0.10
+options ndots:5
+```
+
+- `nameserver` is the address of the `kube-dns` Service.
+- `search` is the <Term id="dns-search-list">search list</Term>. These are suffixes the resolver adds to a short name. The first one carries the pod's own namespace.
+- `options ndots:5` sets <Term id="ndots">ndots</Term>. A name with fewer than five dots is tried with each search suffix before it is tried as written.
+
+### The name of a Service
+
+Every Service gets a <Term id="service-dns-name">Service DNS name</Term> in the form `<service>.<namespace>.svc.cluster.local`. `cluster.local` is the cluster domain, the default that most clusters keep. The search list lets you drop parts of the name.
+
+| Name in your code | Works from | Why |
+|---|---|---|
+| `shop-api` | Pods in the `shop` namespace only | The first search suffix adds `shop.svc.cluster.local` |
+| `shop-api.shop` | Any pod | The second suffix adds `svc.cluster.local` |
+| `shop-api.shop.svc` | Any pod | The third suffix adds `cluster.local` |
+| `shop-api.shop.svc.cluster.local` | Any pod | The full name, with nothing added |
+
+The first row is the catch. A short name means "this Service in my own namespace". A pod in the `billing` namespace that asks for `shop-api` gets `shop-api.billing.svc.cluster.local`, which does not exist. Include the namespace whenever you call across namespaces.
+
+A normal Service name resolves to its ClusterIP. The pod then connects to that address, and the [Service](/kubernetes/services/) passes the connection to one pod. Step through the whole call.
+
+<Sequence
+  client:visible
+  title="shop-web calls http://shop-api/api/cart"
+  caption="One DNS answer, then a normal connection to the Service address."
+  actors={[
+    { id: 'web', label: 'shop-web pod' },
+    { id: 'dns', label: 'CoreDNS' },
+    { id: 'svc', label: 'Service shop-api' },
+    { id: 'api', label: 'shop-api pod' },
+  ]}
+  messages={[
+    { from: 'web', to: 'dns', label: 'A? shop-api.shop.svc.cluster.local', note: 'The code asked for shop-api. It has fewer than five dots, so the resolver adds the first search suffix and sends the lookup to 10.96.0.10.' },
+    { from: 'dns', to: 'web', label: '10.96.142.7', note: 'CoreDNS knows every Service from the API server and answers with the ClusterIP. No public DNS server is involved.' },
+    { from: 'web', to: 'svc', label: 'Connect 10.96.142.7:80', note: 'The pod opens a TCP connection to the Service address, the same as for any IP.' },
+    { from: 'svc', to: 'api', label: 'Forward to 10.244.1.17:8080', note: 'The node rewrites the destination to one ready pod. The HTTP request for /api/cart goes over this connection.' },
+  ]}
+/>
+
+Lookups for names outside the cluster, such as `api.partner.example.com`, also go to CoreDNS, which forwards them to an upstream resolver. Because that name has only three dots, the resolver first tries it with each search suffix, such as `api.partner.example.com.shop.svc.cluster.local`, and gets "no such name" each time. Each external lookup can turn into several. A name that ends with a dot, `api.partner.example.com.`, counts as complete and skips the search list. The [DNS](/network/dns/) lesson covers resolvers and records in general.
+
+## See it yourself
+
+The Kubernetes docs publish a small pod with DNS tools. It starts in the `default` namespace, which makes it good for testing names across namespaces.
+
+```sh frame="terminal" title="Start a DNS test pod"
+kubectl apply -f https://k8s.io/examples/admin/dns/dnsutils.yaml
+kubectl exec -it dnsutils -- cat /etc/resolv.conf
+```
+
+```text
+pod/dnsutils created
+search default.svc.cluster.local svc.cluster.local cluster.local
+nameserver 10.96.0.10
+options ndots:5
+```
+
+The first search suffix is `default`, the pod's own namespace. Now look up `shop-api` with and without the namespace.
+
+```sh frame="terminal" title="Short name versus namespace"
+kubectl exec -it dnsutils -- nslookup shop-api
+kubectl exec -it dnsutils -- nslookup shop-api.shop
+```
+
+```text
+Server:		10.96.0.10
+Address:	10.96.0.10#53
+
+** server can't find shop-api: NXDOMAIN
+
+Server:		10.96.0.10
+Address:	10.96.0.10#53
+
+Name:	shop-api.shop.svc.cluster.local
+Address: 10.96.142.7
+```
+
+`NXDOMAIN` means "no such name". From the `default` namespace, `shop-api` expanded to `shop-api.default.svc.cluster.local`, which does not exist. Adding `.shop` found the Service, and the answer shows the full name and the ClusterIP.
+
+Check the DNS server itself.
+
+```sh frame="terminal" title="Find CoreDNS"
+kubectl get svc -n kube-system kube-dns
+kubectl get pods -n kube-system -l k8s-app=kube-dns
+```
+
+```text
+NAME       TYPE        CLUSTER-IP   EXTERNAL-IP   PORT(S)                  AGE
+kube-dns   ClusterIP   10.96.0.10   <none>        53/UDP,53/TCP,9153/TCP   30d
+NAME                       READY   STATUS    RESTARTS   AGE
+coredns-6f6b679f8f-5hsxb   1/1     Running   0          30d
+coredns-6f6b679f8f-mvmmt   1/1     Running   0          30d
+```
+
+The Service address matches the `nameserver` line. Port 53 is DNS. The pods carry the label `k8s-app=kube-dns`, another name kept from before CoreDNS.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `getaddrinfo ENOTFOUND shop-api` in a Node.js server log | The caller is in another namespace, or no Service has that name | Use `shop-api.shop`, then `kubectl get svc -n shop` |
+| `net::ERR_NAME_NOT_RESOLVED` in the browser for `http://shop-api/...` | Browser code got the internal name, which public DNS cannot resolve | Give browser code the public URL. Keep the internal URL for server code only |
+| `connection timed out; no servers could be reached` from `nslookup` | The pod cannot reach CoreDNS. CoreDNS is down, or a network policy blocks port 53 | `kubectl get pods -n kube-system -l k8s-app=kube-dns`, then the [Network policies](/kubernetes/network-policies/) lesson |
+| Calls to an outside API are slow before the first byte | The search list turns each external name into several lookups | Use a trailing dot on the name, or lower `ndots` in the pod's `dnsConfig` |
+| The name resolves but the connection fails | DNS is fine. The problem is the Service or its pods | See the [Services](/kubernetes/services/) lesson |
+
+## Words to know
+
+<Terms ids={['coredns', 'service-dns-name', 'dns-search-list', 'ndots', 'dns']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'cross-namespace-short-name',
+      question: 'A pod in the `billing` namespace calls `http://shop-api`. The Service lives in `shop`. What happens?',
+      options: [
+        'It works, because short names search every namespace',
+        'The lookup fails, because the short name expands with the caller namespace',
+        'It reaches the first Service called shop-api in the cluster',
+        'CoreDNS redirects it to the right namespace',
+      ],
+      answer: 1,
+      explanation: 'The first search suffix is the caller namespace, so `shop-api` becomes `shop-api.billing.svc.cluster.local`. Use `shop-api.shop`.',
+    },
+    {
+      id: 'ssr-vs-browser',
+      question: 'A page fetches `http://shop-api/api/cart`. It works when the server renders the page and fails when the browser runs the same code. Why?',
+      options: [
+        'The browser blocks port 80',
+        'The internal name only resolves inside the cluster, and the browser runs outside it',
+        'CORS blocks it',
+        'The Service is down for browsers',
+      ],
+      answer: 1,
+      explanation: 'Server code runs in a pod and uses cluster DNS. The browser uses public DNS, which has no record for `shop-api`.',
+    },
+    {
+      id: 'dns-answer',
+      question: 'What address does `shop-api.shop.svc.cluster.local` resolve to for a normal Service?',
+      options: [
+        'The IP of one pod, picked at random',
+        'The ClusterIP of the Service',
+        'The node IP',
+        'The load balancer IP',
+      ],
+      answer: 1,
+      explanation: 'A normal Service name resolves to its ClusterIP. The Service then picks a pod for each connection.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [DNS for Services and Pods, Kubernetes docs](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/) covers name formats, namespaces and the pod's resolver settings.
+- [Debugging DNS Resolution, Kubernetes docs](https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/) is the source of the `dnsutils` pod and the checks above.

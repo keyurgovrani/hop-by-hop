@@ -1,0 +1,88 @@
+- id: iaas
+  term: IaaS
+  short: Infrastructure as a service. The provider rents you virtual machines, disks and networks, and you run everything on top of them.
+  lesson: /cloud/cloud-basics/
+- id: paas
+  term: PaaS
+  short: Platform as a service. You hand the provider your code or container, and it runs the servers and operating system for you.
+  lesson: /cloud/cloud-basics/
+- id: saas
+  term: SaaS
+  short: Software as a service. A finished application you use through a browser or an API, such as a hosted email or issue tracker.
+  lesson: /cloud/cloud-basics/
+- id: managed-service
+  term: Managed service
+  short: A cloud product the provider installs, patches and scales for you, such as a hosted database. You configure it and call it.
+  lesson: /cloud/cloud-basics/
+- id: shared-responsibility-model
+  term: Shared responsibility model
+  short: The split of security work between the cloud provider, which secures the data centers and hardware, and you, who secure what you build on them.
+  lesson: /cloud/cloud-basics/
+- id: region
+  term: Region
+  short: A geographic area where a cloud provider runs data centers, such as eu-west-1. Most resources live in exactly one region.
+  lesson: /cloud/regions-and-zones/
+- id: availability-zone
+  term: Availability zone
+  short: One or more separate data centers inside a region, with their own power and network, so one zone can fail without the others.
+  lesson: /cloud/regions-and-zones/
+- id: data-residency
+  term: Data residency
+  short: A rule, often from a law or a contract, about which country or region stored data must stay in.
+  lesson: /cloud/regions-and-zones/
+- id: vpc
+  term: VPC
+  short: Virtual private cloud. A private network you define inside a cloud provider, with your own address range, subnets and rules.
+  lesson: /cloud/vpc/
+- id: default-vpc
+  term: Default VPC
+  short: A VPC the provider creates for you so you can launch machines at once. Convenient for trying things, but rarely what you want in production.
+  lesson: /cloud/vpc/
+- id: public-subnet
+  term: Public subnet
+  short: A subnet whose route table sends internet traffic to an internet gateway, so machines in it with a public address can be reached from the internet.
+  lesson: /cloud/subnets-and-route-tables/
+- id: private-subnet
+  term: Private subnet
+  short: A subnet with no route to an internet gateway. Machines in it cannot be reached from the internet and leave through a NAT gateway, if at all.
+  lesson: /cloud/subnets-and-route-tables/
+- id: internet-gateway
+  term: Internet gateway
+  short: The VPC component that connects a VPC to the internet. A route to it is what makes a subnet public.
+  lesson: /cloud/subnets-and-route-tables/
+- id: nat-gateway
+  term: NAT gateway
+  short: A managed service that lets machines in private subnets open connections to the internet while staying unreachable from it.
+  lesson: /cloud/nat-gateways-and-egress-ips/
+- id: egress-ip
+  term: Egress IP
+  short: The public address your outbound traffic appears to come from. A partner allowlists this address, so it must not change.
+  lesson: /cloud/nat-gateways-and-egress-ips/
+- id: security-group
+  term: Security group
+  short: A stateful firewall attached to a machine's network interface. It holds allow rules only, and return traffic is allowed on its own.
+  lesson: /cloud/security-groups-and-nacls/
+- id: network-acl
+  term: Network ACL
+  short: A stateless firewall on a whole subnet. It has numbered allow and deny rules, checked lowest number first, and needs rules for both directions.
+  lesson: /cloud/security-groups-and-nacls/
+- id: listener
+  term: Listener
+  short: The part of a cloud load balancer that waits on one protocol and port, such as HTTPS on 443, and decides where each request goes.
+  lesson: /cloud/cloud-load-balancers/
+- id: target-group
+  term: Target group
+  short: A list of machines, IP addresses or containers that a load balancer sends traffic to, with one health check for all of them.
+  lesson: /cloud/cloud-load-balancers/
+- id: vpc-peering
+  term: VPC peering
+  short: A private link between two VPCs so they can reach each other by private address. It does not pass traffic on to a third VPC.
+  lesson: /cloud/private-connectivity/
+- id: transit-hub
+  term: Transit hub
+  short: A central router that many VPCs and on-premises networks attach to, so each network needs one connection and not one per partner.
+  lesson: /cloud/private-connectivity/
+- id: private-endpoint
+  term: Private endpoint
+  short: A network interface with a private address inside your VPC that leads to one service, so you reach it without the internet.
+  lesson: /cloud/private-connectivity/

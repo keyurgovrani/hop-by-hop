@@ -1,0 +1,132 @@
+- id: on-premises
+  term: On-premises
+  short: Servers a company owns and runs in its own building or data center, as opposed to in a cloud. Often shortened to on-prem.
+  lesson: /cloud/hybrid-and-on-prem/
+- id: hybrid-cloud
+  term: Hybrid cloud
+  short: A setup where part of a system runs in a cloud and part runs on-premises, with a private link joining the two networks.
+  lesson: /cloud/hybrid-and-on-prem/
+- id: dedicated-connection
+  term: Dedicated connection
+  short: A private fiber line from a data center to a cloud provider that never crosses the public internet. AWS Direct Connect, Cloud Interconnect and ExpressRoute are examples.
+  lesson: /cloud/hybrid-and-on-prem/
+- id: customer-hosted-deployment
+  term: Customer-hosted deployment
+  short: A deployment where your software runs in the customer's own data center or cloud account, on a network your company does not control.
+  lesson: /cloud/hybrid-and-on-prem/
+- id: virtual-desktop
+  term: Virtual desktop
+  short: A computer that runs inside a remote network and streams its screen to you. Only pixels and keystrokes cross, so files stay inside.
+  lesson: /cloud/hybrid-and-on-prem/
+- id: managed-kubernetes
+  term: Managed Kubernetes
+  short: A cloud service such as EKS, GKE or AKS where the provider runs the Kubernetes control plane and you run the pods.
+  lesson: /cloud/managed-kubernetes/
+- id: node-group
+  term: Node group
+  short: A set of identical cluster machines built from one template and scaled together. GKE and AKS call it a node pool.
+  lesson: /cloud/managed-kubernetes/
+- id: eks-access-entry
+  term: Access entry
+  short: An EKS record that lets one IAM role or user into a cluster and attaches access policies to it, for the whole cluster or chosen namespaces.
+  lesson: /cloud/managed-kubernetes/
+- id: iam-principal
+  term: Principal
+  short: Whoever makes a call to a cloud API, such as a person, a CI job or a program running as a role.
+  lesson: /cloud/cloud-iam/
+- id: iam-policy
+  term: IAM policy
+  short: A JSON document of statements, each with an Effect of Allow or Deny, a list of actions and the resources they cover.
+  lesson: /cloud/cloud-iam/
+- id: iam-role
+  term: IAM role
+  short: An identity with policies attached but no password or long-lived key. A principal assumes it to get temporary credentials.
+  lesson: /cloud/cloud-iam/
+- id: trust-policy
+  term: Trust policy
+  short: The policy on an IAM role that says which principals may assume it.
+  lesson: /cloud/cloud-iam/
+- id: resource-based-policy
+  term: Resource-based policy
+  short: A policy attached to a resource, such as a bucket policy, that names which principals may act on it.
+  lesson: /cloud/cloud-iam/
+- id: arn
+  term: ARN
+  short: Amazon Resource Name. A string such as arn:aws:iam::123456789012:role/shop-api-role that names one thing across all of AWS.
+  lesson: /cloud/cloud-iam/
+- id: instance-metadata-service
+  term: Instance metadata service
+  short: A service at 169.254.169.254 that tells a cloud machine about itself and hands out temporary credentials for its role.
+  lesson: /cloud/instance-metadata/
+- id: link-local-address
+  term: Link-local address
+  short: An address from 169.254.0.0/16 that only works on the local link and is never routed, so nothing outside the machine's own network segment can reach it.
+  lesson: /cloud/instance-metadata/
+- id: instance-profile
+  term: Instance profile
+  short: The AWS wrapper that attaches one IAM role to an EC2 instance, so the metadata service can hand out that role's credentials.
+  lesson: /cloud/instance-metadata/
+- id: imdsv2
+  term: IMDSv2
+  short: Version 2 of the AWS instance metadata service. A caller must PUT for a session token before any GET, which blocks most SSRF attacks.
+  lesson: /cloud/instance-metadata/
+- id: hop-limit
+  term: Hop limit
+  short: The number of network hops a packet may cross before it is dropped. IMDSv2 sets it to 1 on token replies so they cannot leave the machine.
+  lesson: /cloud/instance-metadata/
+- id: object-storage
+  term: Object storage
+  short: A cloud service that stores files of any size under a key and serves them over an HTTPS API. Amazon S3 is the best known.
+  lesson: /cloud/object-storage/
+- id: storage-bucket
+  term: Bucket
+  short: A named container in object storage. It holds objects under keys such as avatars/42.png, with no real folders.
+  lesson: /cloud/object-storage/
+- id: block-public-access
+  term: Block Public Access
+  short: Four S3 switches that overrule any policy or access list that would make a bucket or its objects public.
+  lesson: /cloud/object-storage/
+- id: presigned-url
+  term: Presigned URL
+  short: A URL signed with someone's credentials that allows one action on one object until it expires. Anyone holding it can use it.
+  lesson: /cloud/object-storage/
+- id: infrastructure-as-code
+  term: Infrastructure as code
+  short: Describing cloud resources in text files kept in git, and letting a tool such as Terraform create and change the real resources to match.
+  lesson: /cloud/infrastructure-as-code/
+- id: terraform-state
+  term: Terraform state
+  short: The file where Terraform records which real resource each block in your configuration created. It can hold secrets, so it needs protecting.
+  lesson: /cloud/infrastructure-as-code/
+- id: state-lock
+  term: State lock
+  short: A lock a Terraform backend holds during a run, so two runs cannot change the same resources and state at once.
+  lesson: /cloud/infrastructure-as-code/
+- id: terraform-plan
+  term: Plan
+  short: The list of creates, changes and deletes Terraform would make to bring the real resources in line with your files.
+  lesson: /cloud/infrastructure-as-code/
+- id: configuration-drift
+  term: Drift
+  short: Any difference between what your infrastructure files say and what really exists, usually from a change made by hand.
+  lesson: /cloud/infrastructure-as-code/
+- id: cloud-audit-log
+  term: Cloud audit log
+  short: The record a cloud keeps of calls to its API, with who made each call, what it did, to which resource and when.
+  lesson: /cloud/audit-logs/
+- id: management-event
+  term: Management event
+  short: An audit entry for a change to the setup of a resource, such as creating a bucket or editing a role. Recorded by default.
+  lesson: /cloud/audit-logs/
+- id: data-event
+  term: Data event
+  short: An audit entry for touching what is inside a resource, such as reading one object from a bucket. Usually off by default.
+  lesson: /cloud/audit-logs/
+- id: log-retention
+  term: Log retention
+  short: How long log entries are kept before the system deletes them.
+  lesson: /cloud/audit-logs/
+- id: cloudtrail-trail
+  term: Trail
+  short: A CloudTrail setting that copies audit events into an S3 bucket, so they last longer than the 90-day built-in history.
+  lesson: /cloud/audit-logs/

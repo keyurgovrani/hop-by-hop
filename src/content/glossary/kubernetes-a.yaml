@@ -1,0 +1,200 @@
+- id: kubernetes
+  term: Kubernetes
+  short: A system that runs containers across a group of machines and keeps them in the state you described.
+  lesson: /kubernetes/why-kubernetes/
+- id: desired-state
+  term: Desired state
+  short: What you told Kubernetes should exist, such as three copies of one image. It lives in an object's spec field.
+  lesson: /kubernetes/why-kubernetes/
+- id: reconciliation
+  term: Reconciliation
+  short: The repeating check where a controller compares desired state with what is running and acts to close the gap.
+  lesson: /kubernetes/why-kubernetes/
+- id: controller
+  term: Controller
+  short: A program that watches one kind of Kubernetes object and keeps changing the cluster until it matches that object's spec.
+  lesson: /kubernetes/why-kubernetes/
+- id: manifest
+  term: Manifest
+  short: A YAML or JSON file that describes a Kubernetes object you want to exist.
+  lesson: /kubernetes/why-kubernetes/
+- id: cluster
+  term: Cluster
+  short: A set of machines that Kubernetes manages as one, made of a control plane and nodes.
+  lesson: /kubernetes/cluster-architecture/
+- id: node
+  term: Node
+  short: One machine in a cluster, physical or virtual, that runs pods.
+  lesson: /kubernetes/cluster-architecture/
+- id: control-plane
+  term: Control plane
+  short: The parts of a cluster that store state and make decisions, such as the API server, etcd, the scheduler and the controllers.
+  lesson: /kubernetes/cluster-architecture/
+- id: api-server
+  term: API server
+  short: The HTTPS API at the centre of a cluster. kubectl, controllers and kubelets all read and write the cluster's state through it.
+  lesson: /kubernetes/cluster-architecture/
+- id: etcd
+  term: etcd
+  short: The key-value database where the API server stores every object in the cluster.
+  lesson: /kubernetes/cluster-architecture/
+- id: scheduler
+  term: Scheduler
+  short: The control plane part that picks a node for each new pod, based on free CPU, memory and other rules.
+  lesson: /kubernetes/cluster-architecture/
+- id: kubelet
+  term: kubelet
+  short: The agent on every node that starts the containers of the pods assigned to that node and reports their status.
+  lesson: /kubernetes/cluster-architecture/
+- id: kubectl
+  term: kubectl
+  short: The command-line tool that sends requests to a cluster's API server.
+  lesson: /kubernetes/kubectl/
+- id: kubeconfig
+  term: kubeconfig
+  short: The file kubectl reads to find clusters, credentials and contexts. By default it is ~/.kube/config.
+  lesson: /kubernetes/kubectl/
+- id: kubeconfig-context
+  term: Context
+  short: A named entry in a kubeconfig that pairs one cluster, one user and a default namespace.
+  lesson: /kubernetes/kubectl/
+- id: port-forward
+  term: Port forward
+  short: A kubectl command that opens a local port and tunnels it through the API server to a pod or Service.
+  lesson: /kubernetes/kubectl/
+- id: pod
+  term: Pod
+  short: The smallest unit Kubernetes runs. One or more containers that share one IP address and can share storage.
+  lesson: /kubernetes/pods/
+- id: pod-ip
+  term: Pod IP
+  short: The private IP address a pod gets when it starts. A replacement pod gets a new one.
+  lesson: /kubernetes/pods/
+- id: pod-phase
+  term: Pod phase
+  short: A one-word summary of where a pod is in its life. Pending, Running, Succeeded, Failed or Unknown.
+  lesson: /kubernetes/pods/
+- id: label
+  term: Label
+  short: A key and value attached to an object, such as app=shop-api, used to group and select objects.
+  lesson: /kubernetes/pods/
+- id: label-selector
+  term: Label selector
+  short: A query on labels, such as app=shop-api, that a Service, Deployment or kubectl command uses to pick objects.
+  lesson: /kubernetes/pods/
+- id: kubernetes-deployment
+  term: Deployment
+  short: A Kubernetes object that keeps a set number of identical pods running and replaces them gradually on each new version.
+  lesson: /kubernetes/deployments/
+- id: replicaset
+  term: ReplicaSet
+  short: The object a Deployment creates for each version of its pod template. It keeps the right number of those pods running.
+  lesson: /kubernetes/deployments/
+- id: pod-template
+  term: Pod template
+  short: The part of a Deployment that describes the pods to create. Changing it starts a new rollout.
+  lesson: /kubernetes/deployments/
+- id: rollout-revision
+  term: Revision
+  short: A numbered version of a Deployment's pod template, kept so you can roll back to it.
+  lesson: /kubernetes/deployments/
+- id: kubernetes-service
+  term: Service
+  short: A Kubernetes object that gives a set of pods one stable name and address and spreads calls across them.
+  lesson: /kubernetes/services/
+- id: cluster-ip
+  term: ClusterIP
+  short: The default Service type. It gets a virtual IP address that only works inside the cluster.
+  lesson: /kubernetes/services/
+- id: node-port
+  term: NodePort
+  short: A Service type that opens the same port, by default from 30000 to 32767, on every node.
+  lesson: /kubernetes/services/
+- id: load-balancer-service
+  term: LoadBalancer Service
+  short: A Service type that asks the cloud provider for a load balancer with an address reachable from outside the cluster.
+  lesson: /kubernetes/services/
+- id: endpointslice
+  term: EndpointSlice
+  short: An object that lists the IP addresses and ports of the ready pods behind a Service.
+  lesson: /kubernetes/services/
+- id: target-port
+  term: targetPort
+  short: The port on the pod that a Service sends traffic to. The Service's own port can differ.
+  lesson: /kubernetes/services/
+- id: coredns
+  term: CoreDNS
+  short: The DNS server that runs inside most clusters and answers lookups for Service names.
+  lesson: /kubernetes/cluster-dns/
+- id: service-dns-name
+  term: Service DNS name
+  short: The name every Service gets, in the form service.namespace.svc.cluster.local.
+  lesson: /kubernetes/cluster-dns/
+- id: dns-search-list
+  term: Search list
+  short: The suffixes a pod's resolver adds to a short name, so shop-api can resolve to shop-api.shop.svc.cluster.local.
+  lesson: /kubernetes/cluster-dns/
+- id: ndots
+  term: ndots
+  short: A resolver setting. A name with fewer dots than this number is tried with the search list first. Kubernetes sets it to 5.
+  lesson: /kubernetes/cluster-dns/
+- id: ingress-resource
+  term: Ingress
+  short: A Kubernetes object with host and path rules that send HTTP and HTTPS traffic from outside the cluster to Services.
+  lesson: /kubernetes/ingress/
+- id: ingress-controller
+  term: Ingress controller
+  short: A reverse proxy running in the cluster that reads Ingress objects and routes traffic by their rules.
+  lesson: /kubernetes/ingress/
+- id: ingress-class
+  term: IngressClass
+  short: A cluster object that names one ingress controller. An Ingress picks it with ingressClassName.
+  lesson: /kubernetes/ingress/
+- id: path-type
+  term: Path type
+  short: How an Ingress path matches a request. Exact matches one path, Prefix matches whole path segments.
+  lesson: /kubernetes/ingress/
+- id: gateway-api
+  term: Gateway API
+  short: A set of Kubernetes resources for routing traffic, split into GatewayClass, Gateway and route kinds such as HTTPRoute.
+  lesson: /kubernetes/gateway-api/
+- id: custom-resource
+  term: Custom resource
+  short: A kind of object that is not built into Kubernetes and is added to a cluster by installing its definition, a CRD.
+  lesson: /kubernetes/gateway-api/
+- id: gateway-class
+  term: GatewayClass
+  short: A cluster object that names the controller that runs Gateways of that class.
+  lesson: /kubernetes/gateway-api/
+- id: gateway
+  term: Gateway
+  short: A Gateway API object that asks for an entry point into the cluster, with listeners for ports, protocols and host names.
+  lesson: /kubernetes/gateway-api/
+- id: gateway-listener
+  term: Gateway listener
+  short: One port, protocol and optional host name on a Gateway, plus which namespaces may attach routes to it.
+  lesson: /kubernetes/gateway-api/
+- id: httproute
+  term: HTTPRoute
+  short: A Gateway API object with rules that match HTTP requests and send them to Services.
+  lesson: /kubernetes/gateway-api/
+- id: reference-grant
+  term: ReferenceGrant
+  short: A Gateway API object in one namespace that lets objects in another namespace refer to it, such as a route to a Service.
+  lesson: /kubernetes/gateway-api/
+- id: kubernetes-namespace
+  term: Namespace
+  short: A named group of objects inside one cluster. Names must be unique within a namespace, not across them.
+  lesson: /kubernetes/namespaces/
+- id: cluster-scoped
+  term: Cluster-scoped
+  short: Describes an object that belongs to no namespace, such as a Node, a Namespace or an IngressClass.
+  lesson: /kubernetes/namespaces/
+- id: resource-quota
+  term: ResourceQuota
+  short: An object that caps the total CPU, memory, pods or other resources one namespace can claim.
+  lesson: /kubernetes/namespaces/
+- id: limit-range
+  term: LimitRange
+  short: An object that sets default and allowed CPU and memory values for each container in a namespace.
+  lesson: /kubernetes/namespaces/
