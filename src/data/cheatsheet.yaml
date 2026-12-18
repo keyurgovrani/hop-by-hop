@@ -1,0 +1,831 @@
+# One entry per command. See "Adding a command to the cheat sheet" in README.md.
+# The command is copied from the lesson it links to. cheatsheet.test.ts fails if the lesson moves or changes it.
+#
+# group:    one of the ids in GROUPS (src/data/cheatsheet.ts)
+# question: what the reader is asking, in plain words
+# command:  copied from a code block in the lesson, in the lesson's own form
+# look:     one or two sentences on what to look for in the output
+# lesson:   /<line>/<slug>/
+
+# Where does the request fail?
+- group: where-it-fails
+  question: What did the server send back, header by header?
+  command: |-
+    curl -sv -o /dev/null https://shop.example.com/ 2>&1 | grep -E '^[<>]'
+  look: >-
+    Lines starting with `>` are what curl sent. Lines starting with `<` are what came back.
+  lesson: /network/http/
+
+- group: where-it-fails
+  question: Which step of one request breaks, DNS, TCP, TLS or HTTP?
+  command: |-
+    curl -v https://shop.example.com/api/health
+  look: >-
+    Read it top to bottom. `Trying` is the address and port, `Connected` means the TCP connection is open, `SSL connection` is TLS, and the `>` and `<` lines are HTTP.
+  lesson: /network/layers/
+
+- group: where-it-fails
+  question: Which phase of the request is slow?
+  command: |-
+    curl -s -o /dev/null -w 'dns %{time_namelookup}\nconnect %{time_connect}\ntls %{time_appconnect}\nfirst byte %{time_starttransfer}\ntotal %{time_total}\nversion %{http_version}\n' https://shop.example.com/
+  look: >-
+    Subtract each line from the next. Connect minus DNS is one round trip for TCP, and TLS minus connect is one more.
+  lesson: /operations/performance-and-latency/
+
+- group: where-it-fails
+  question: What address does this name resolve to?
+  command: |-
+    dig shop.example.com +noall +answer
+  look: >-
+    Read each line as name, TTL, class, type and value. An alias line is followed by the A record that holds the address.
+  lesson: /network/dns/
+
+- group: where-it-fails
+  question: What does the authoritative name server say, with no cache in between?
+  command: |-
+    dig @ns1.example.org shop.example.com +noall +answer
+  look: >-
+    The answer skips every cache, so it shows what the record says right now and the full TTL.
+  lesson: /network/dns/
+
+- group: where-it-fails
+  question: What does this name resolve to, when dig is not installed?
+  command: |-
+    nslookup shop.example.com
+  look: >-
+    It does the same job with shorter output. "Non-authoritative" means a resolver passed the answer along, which is normal.
+  lesson: /operations/debugging-toolkit/
+
+- group: where-it-fails
+  question: Which routers does a packet cross on the way to this host?
+  command: |-
+    traceroute -n shop.example.com
+  look: >-
+    Each line is one hop with three round-trip times. `* * *` means that router sent no reply in time, which many routers do on purpose.
+  lesson: /network/routing-and-gateways/
+
+- group: where-it-fails
+  question: Which route will a packet to this IP take?
+  command: |-
+    ip route get 203.0.113.50
+  look: >-
+    `via` is the router that receives the packet next. `src` is the private source address that the router will swap.
+  lesson: /network/ip-addresses/
+
+- group: where-it-fails
+  question: Does this port accept a connection?
+  command: |-
+    nc -vz -w 3 10.0.1.15 8080
+  look: >-
+    `succeeded` means something listens. `Connection refused` means the machine is reachable and usually nothing listens. `timed out` means no reply came at all, which usually points at a firewall.
+  lesson: /operations/debugging-toolkit/
+
+- group: where-it-fails
+  question: Is a firewall dropping this port, or is the port closed?
+  command: |-
+    nc -vz -w 3 203.0.113.40 443
+  look: >-
+    A timeout means nothing answered, which usually means a firewall dropped the packet. `Connection refused` means the packet arrived and no program listens on that port.
+  lesson: /security/firewalls/
+
+- group: where-it-fails
+  question: Which rules does this host's firewall apply to inbound traffic?
+  command: |-
+    sudo iptables -L INPUT -n -v --line-numbers
+  look: >-
+    `policy DROP` is default deny. The `pkts` column shows which rules traffic actually hits.
+  lesson: /security/firewalls/
+
+- group: where-it-fails
+  question: Which certificates does the server send?
+  command: |-
+    openssl s_client -connect shop.example.com:443 -servername shop.example.com </dev/null 2>/dev/null | sed -n '/Certificate chain/,/^---/p'
+  look: >-
+    `s:` is the subject and `i:` is the issuer that signed it. Entry 0 is the leaf. If only entry 0 shows up, the server forgot to send the intermediate.
+  lesson: /network/tls-and-certificates/
+
+- group: where-it-fails
+  question: Which names and dates are on this certificate?
+  command: |-
+    openssl s_client -connect shop.example.com:443 -servername shop.example.com </dev/null 2>/dev/null \
+      | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
+  look: >-
+    The Subject Alternative Name list is what clients match the hostname against. `notAfter` is the expiry date.
+  lesson: /network/tls-and-certificates/
+
+- group: where-it-fails
+  question: Which process is listening on which port?
+  command: |-
+    ss -tlnp
+  look: >-
+    A process on `127.0.0.1` can only be reached from this machine. `0.0.0.0` means every interface. Linux only. On macOS use `lsof`.
+  lesson: /network/ports-and-sockets/
+
+- group: where-it-fails
+  question: Who holds port 3000?
+  command: |-
+    lsof -nP -iTCP:3000 -sTCP:LISTEN
+  look: >-
+    The `PID` column is the process id. `kill` with that id stops the process and frees the port. Works on Linux and macOS.
+  lesson: /network/ports-and-sockets/
+
+- group: where-it-fails
+  question: Do packets reach this host? Watch the TCP handshake.
+  command: |-
+    sudo tcpdump -n -i eth0 -c 3 'tcp port 443 and host 198.51.100.20'
+  look: >-
+    `[S]` is the SYN, `[S.]` is the SYN-ACK and `[.]` is the final ACK. A refused port shows `[R.]`, a reset, as the second line.
+  lesson: /network/tcp-and-udp/
+
+- group: where-it-fails
+  question: Which public address do my calls leave from?
+  command: |-
+    curl -s https://checkip.amazonaws.com
+  look: >-
+    This is the address servers on the internet see after NAT, not your private one. On a VPN or behind a corporate proxy, web traffic and DNS can leave by different addresses.
+  lesson: /operations/debugging-toolkit/
+
+- group: where-it-fails
+  question: Did the CDN serve this file from its cache?
+  command: |-
+    curl -sI https://shop.example.com/assets/app.3f9a1c.js | grep -iE '^(cache-control|age|cache-status):'
+  look: >-
+    Run it twice. A miss means the edge forwarded the request. A hit shows a copy with an `age`. Many CDNs use their own header instead of `Cache-Status`, such as `x-cache` on CloudFront or `cf-cache-status` on Cloudflare.
+  lesson: /network/cdn/
+
+- group: where-it-fails
+  question: What does one backend's health check see?
+  command: |-
+    curl -si http://10.0.1.23:3000/healthz | head -1
+  look: >-
+    Run it from a machine inside the network. If the status is not the `200` the health check expects, the load balancer marks the target unhealthy.
+  lesson: /network/load-balancers/
+
+- group: where-it-fails
+  question: Does the request get through the forward proxy?
+  command: |-
+    curl -sv -o /dev/null -x http://proxy.example.com:3128 https://shop.example.com/ 2>&1 | grep -E 'Connected|CONNECT|^< HTTP/1.1 200'
+  look: >-
+    curl connects to the proxy, not the site. It asks for a tunnel with `CONNECT`. A `200` means the tunnel opened, and TLS then runs through it.
+  lesson: /network/proxies/
+
+- group: where-it-fails
+  question: Does the Ingress route this host and path, before DNS points at the cluster?
+  command: |-
+    curl -s -o /dev/null -w '%{http_code}\n' --resolve shop.example.com:443:203.0.113.40 https://shop.example.com/api/health
+  look: >-
+    `--resolve` tells curl which address to use for the name, so the `Host` header and the TLS name stay correct.
+  lesson: /kubernetes/ingress/
+
+- group: where-it-fails
+  question: Did my app or the edge proxy send this 403?
+  command: |-
+    curl -sS -D - -o /dev/null https://shop.example.com/api/admin/users
+  look: >-
+    An answer from your app has your JSON and a request id. An answer from the edge has an HTML body, a `server` header naming the proxy and no `x-request-id`.
+  lesson: /operations/reading-http-errors/
+
+- group: where-it-fails
+  question: Does the API allow this cross-origin request?
+  command: |-
+    curl -si -X OPTIONS https://api.example.com/orders \
+      -H 'Origin: https://shop.example.com' \
+      -H 'Access-Control-Request-Method: POST' \
+      -H 'Access-Control-Request-Headers: content-type'
+  look: >-
+    The server should name your exact origin in `access-control-allow-origin`. Repeat with `Origin: https://other.example` and that line should disappear.
+  lesson: /security/same-origin-cors-csp/
+
+# What is going on in the cluster?
+- group: cluster
+  question: Which cluster is kubectl pointed at?
+  command: |-
+    kubectl config get-contexts
+  look: >-
+    The `*` marks the current context. `AUTHINFO` is the user.
+  lesson: /kubernetes/kubectl/
+
+- group: cluster
+  question: Which nodes does the cluster have, and are they ready?
+  command: |-
+    kubectl get nodes -o wide
+  look: >-
+    `Ready` means the kubelet on that node reports in. `VERSION` is the kubelet version.
+  lesson: /kubernetes/cluster-architecture/
+
+- group: cluster
+  question: What state is each pod in?
+  command: |-
+    kubectl get pods -n shop
+  look: >-
+    Read `STATUS` and `RESTARTS` first, then describe the pod that is not running.
+  lesson: /kubernetes/troubleshooting-pods/
+
+- group: cluster
+  question: Why is this pod not starting?
+  command: |-
+    kubectl describe pod shop-api-6c8d9f7b4a-t7w3k -n shop
+  look: >-
+    Read the `Events` at the bottom. `not found` means the registry answered and has no such tag. `unauthorized` would point at credentials.
+  lesson: /kubernetes/troubleshooting-pods/
+
+- group: cluster
+  question: Why did the last container crash?
+  command: |-
+    kubectl logs shop-api-6c8d9f7b4a-n2x8q -n shop --previous
+  look: >-
+    This is the log of the previous container. In the lesson the app exits at startup because a setting is missing.
+  lesson: /kubernetes/troubleshooting-pods/
+
+- group: cluster
+  question: Which warnings did this namespace see?
+  command: |-
+    kubectl events -n shop --types=Warning
+  look: >-
+    Lists only Warning events for the whole namespace, so you see problems beyond the one pod you are looking at.
+  lesson: /kubernetes/troubleshooting-pods/
+
+- group: cluster
+  question: What happened in this namespace, in time order?
+  command: |-
+    kubectl get events -n shop --sort-by=.lastTimestamp
+  look: >-
+    Events show what the cluster did, such as a release replacing pods. They are kept for about an hour by default, so copy them early. Errors from your app show up in logs and metrics, not here.
+  lesson: /operations/incidents-and-postmortems/
+
+- group: cluster
+  question: What did the app log last?
+  command: |-
+    kubectl logs -n shop deploy/shop-api --tail=2
+  look: >-
+    Naming the Deployment saves you from copying a pod name. kubectl picks one pod, so the other pods' logs are not here.
+  lesson: /kubernetes/kubectl/
+
+- group: cluster
+  question: Why did the container restart?
+  command: |-
+    kubectl describe pod shop-api-7d9c6b8f5d-4xk2p -n shop
+  look: >-
+    `Last State` shows how the previous container ended. `OOMKilled` with exit code 137 means it went over its memory limit. A liveness kill shows a `Liveness probe failed` event.
+  lesson: /kubernetes/health-and-resources/
+
+- group: cluster
+  question: How much CPU and memory do these pods use?
+  command: |-
+    kubectl top pod -n shop -l app=shop-api
+  look: >-
+    Needs metrics-server. Compare the numbers with the requests and limits. Memory at `410Mi` against a `512Mi` limit leaves little room for a spike.
+  lesson: /kubernetes/health-and-resources/
+
+- group: cluster
+  question: Which Services exist, and what are their addresses?
+  command: |-
+    kubectl get svc -n shop
+  look: >-
+    `EXTERNAL-IP` is `<none>` for a `ClusterIP` Service. `PORT(S)` shows `port`, not `targetPort`.
+  lesson: /kubernetes/services/
+
+- group: cluster
+  question: Which pods are behind this Service?
+  command: |-
+    kubectl get endpointslices -n shop -l kubernetes.io/service-name=shop-api
+  look: >-
+    Each address is a pod IP on the `targetPort`. The list includes pods that are not ready. `<unset>` means no pod matches the selector, so the Service has nowhere to send traffic.
+  lesson: /kubernetes/services/
+
+- group: cluster
+  question: Does the Service answer from inside the cluster?
+  command: |-
+    kubectl run curl-test -n shop --rm -i -q --restart=Never --image=curlimages/curl -- curl -s http://shop-api/healthz
+  look: >-
+    `--rm` deletes the throwaway pod when curl exits, and `-q` hides kubectl's own messages, so only the response prints.
+  lesson: /kubernetes/services/
+
+- group: cluster
+  question: How do I reach a Service from my laptop?
+  command: |-
+    kubectl port-forward -n shop svc/shop-api 8080:80
+  look: >-
+    The left port is on your laptop and the right port is the Service's. Leave it running and call `http://localhost:8080/` from another terminal.
+  lesson: /kubernetes/kubectl/
+
+- group: cluster
+  question: Which rules send traffic to which Service?
+  command: |-
+    kubectl describe ingress shop -n shop
+  look: >-
+    Each backend lists the pod addresses behind its Service. If a backend shows no addresses, requests to that path will fail.
+  lesson: /kubernetes/ingress/
+
+- group: cluster
+  question: Which network policies exist, and which pods does each one select?
+  command: |-
+    kubectl get networkpolicy -n shop
+  look: >-
+    `<none>` means an empty selector, which matches every pod.
+  lesson: /kubernetes/network-policies/
+
+- group: cluster
+  question: Does the network policy allow this call?
+  command: |-
+    kubectl exec -n shop deploy/shop-web -- wget -qO- -T 3 http://shop-api/healthz
+  look: >-
+    A denied call usually times out instead of failing fast, because most plugins drop the packets without an answer.
+  lesson: /kubernetes/network-policies/
+
+- group: cluster
+  question: Which public address does this pod call out from?
+  command: |-
+    kubectl exec deploy/shop-api -- curl -s https://checkip.amazonaws.com
+  look: >-
+    The pod's image needs `curl`. The address printed is the one a partner must allow.
+  lesson: /network/ingress-and-egress/
+
+- group: cluster
+  question: Did the rollout finish?
+  command: |-
+    kubectl rollout status deployment/shop-api -n shop
+  look: >-
+    Blocks until the rollout ends and exits with an error if it fails, so it works as the last step of a deploy pipeline.
+  lesson: /kubernetes/deployments/
+
+- group: cluster
+  question: Which revisions can this Deployment go back to?
+  command: |-
+    kubectl rollout history deployment/shop-api -n shop
+  look: >-
+    `CHANGE-CAUSE` stays empty unless you set the `kubernetes.io/change-cause` annotation yourself.
+  lesson: /kubernetes/deployments/
+
+- group: cluster
+  question: How do I go back to the previous revision?
+  command: |-
+    kubectl rollout undo deployment/shop-api -n shop
+  look: >-
+    `undo` goes to the previous revision and `--to-revision=1` picks a specific one. A rollback is a rollout too, so it swaps pods with the same rolling steps.
+  lesson: /kubernetes/deployments/
+
+- group: cluster
+  question: Can this service account do that?
+  command: |-
+    kubectl auth can-i get configmaps -n shop --as=system:serviceaccount:shop:shop-api
+  look: >-
+    `--as` asks on behalf of another subject, if you are allowed to impersonate it.
+  lesson: /kubernetes/rbac/
+
+- group: cluster
+  question: What may this service account do in the namespace?
+  command: |-
+    kubectl auth can-i --list -n shop --as=system:serviceaccount:shop:shop-api
+  look: >-
+    The first rows come from built-in roles every authenticated caller has. The rows after them come from your Role.
+  lesson: /kubernetes/rbac/
+
+- group: cluster
+  question: What value does this Secret hold?
+  command: |-
+    kubectl get secret shop-api-secrets -n shop -o jsonpath='{.data.DATABASE_PASSWORD}' | base64 --decode
+  look: >-
+    A Secret is only Base64, so this recovers the stored value with no key at all.
+  lesson: /kubernetes/config-and-secrets/
+
+- group: cluster
+  question: Which Services are exposed to the internet?
+  command: |-
+    kubectl get svc -A --field-selector spec.type=LoadBalancer
+  look: >-
+    Each row got a public load balancer. Check that every one is meant to be public.
+  lesson: /security/thinking-about-security/
+
+# What is this container doing?
+- group: containers
+  question: Which containers are running?
+  command: |-
+    docker ps
+  look: >-
+    `STATUS` says `Up` when the process is running. `PORTS` shows the host port sent to the container port.
+  lesson: /containers/running-containers/
+
+- group: containers
+  question: Why did this container stop?
+  command: |-
+    docker inspect --format '{{.State.ExitCode}} {{.State.OOMKilled}}' shop-web-test
+  look: >-
+    Exit code 137 with `OOMKilled` set to `true` means the kernel killed the app for going over its memory limit.
+  lesson: /containers/running-containers/
+
+- group: containers
+  question: Which containers have stopped?
+  command: |-
+    docker ps -a --filter name=shop-web-test
+  look: >-
+    `-a` includes stopped containers.
+  lesson: /containers/running-containers/
+
+- group: containers
+  question: What did the container print last?
+  command: |-
+    docker logs --tail 3 shop-web
+  look: >-
+    Add `-f` to keep following new lines.
+  lesson: /containers/running-containers/
+
+- group: containers
+  question: Which values does the container see?
+  command: |-
+    docker exec shop-web printenv NODE_ENV LOG_LEVEL
+  look: >-
+    A value comes either from the image or from an `-e` flag at `docker run`.
+  lesson: /containers/running-containers/
+
+- group: containers
+  question: Which host port maps to which container port?
+  command: |-
+    docker port shop-web
+  look: >-
+    Lists the published ports. A port shown on `0.0.0.0` or `::` is open on every address of the host.
+  lesson: /containers/container-networking/
+
+- group: containers
+  question: Can one container reach another by name?
+  command: |-
+    docker exec shop-web node -e "fetch('http://shop-api:4000/health').then((response) => response.text()).then(console.log)"
+  look: >-
+    Docker's DNS service turns `shop-api` into its address on the shared network. The `node:24-slim` image has no `curl`, so the check uses Node.js.
+  lesson: /containers/container-networking/
+
+- group: containers
+  question: Which layers make up this image, and how big is each?
+  command: |-
+    docker image history --no-trunc --format 'table {{.CreatedBy}}\t{{.Size}}' shop-web:1.4.0
+  look: >-
+    Newest layer first. Rows of size `0B` only change settings. The large row is usually the dependency install.
+  lesson: /containers/images-and-layers/
+
+- group: containers
+  question: Which digest does this tag point to?
+  command: |-
+    docker image inspect --format '{{index .RepoDigests 0}}' node:24-slim
+  look: >-
+    Use the printed name in a `FROM` line or a `docker pull` to get these exact bytes until you change it. A tag can move, a digest cannot.
+  lesson: /containers/images-and-layers/
+
+- group: containers
+  question: Does this image have known critical vulnerabilities?
+  command: |-
+    docker scout cves --only-severity critical,high shop-web:1.4.0
+  look: >-
+    Each package shows its name and version, then each CVE with its severity and the version that fixes it. If the package came from the base image, rebuild on a newer base.
+  lesson: /containers/image-security/
+
+- group: containers
+  question: Which user does the image run as?
+  command: |-
+    docker run --rm shop-web:1.4.0 id
+  look: >-
+    `uid=0(root)` means the app runs as root. `uid=1000(node)` means the `USER node` line worked.
+  lesson: /containers/image-security/
+
+- group: containers
+  question: Which platforms does this image support?
+  command: |-
+    docker buildx imagetools inspect node:24-slim
+  look: >-
+    Each entry under `Manifests` is one build with its own digest and `Platform`. Entries with `Platform: unknown/unknown` hold attestations such as SBOMs, not runnable images.
+  lesson: /containers/image-security/
+
+- group: containers
+  question: How do I build the image?
+  command: |-
+    docker build -t shop-web:1.4.0 .
+  look: >-
+    `-t` gives the image a name and tag. Each line of output is one step, and `CACHED` means Docker reused the layer.
+  lesson: /containers/dockerfile/
+
+- group: containers
+  question: How do I build and start every Compose service?
+  command: |-
+    docker compose up -d --build
+  look: >-
+    Runs in the background. Check the result with `docker compose ps`.
+  lesson: /containers/compose/
+
+- group: containers
+  question: Which Compose services are up?
+  command: |-
+    docker compose ps
+  look: >-
+    A service that waits on another starts once its healthcheck passes. A port such as `5432/tcp` with no arrow is not published to the host.
+  lesson: /containers/compose/
+
+- group: containers
+  question: How do I open a database shell in a Compose service?
+  command: |-
+    docker compose exec db psql -U shop -d shop
+  look: >-
+    Runs `psql` inside the running `db` service, with the user and database named in the flags.
+  lesson: /containers/compose/
+
+- group: containers
+  question: How do I stop and remove everything Compose started?
+  command: |-
+    docker compose down
+  look: >-
+    Removes the containers and the network. The volume stays for the next `up`. Add `-v` only when you also want to delete the database.
+  lesson: /containers/compose/
+
+# What does the cloud account say?
+- group: cloud
+  question: Which AWS identity am I using?
+  command: |-
+    aws sts get-caller-identity
+  look: >-
+    `Account` is the AWS account the call went to and `Arn` is the identity that signed it. If the account is not the one you expected, every later command acts on the wrong account.
+  lesson: /cloud/cloud-basics/
+
+- group: cloud
+  question: Which subnets does this VPC have, and how many addresses are free?
+  command: |-
+    aws ec2 describe-subnets \
+      --filters Name=vpc-id,Values=vpc-0abc1234 \
+      --query 'Subnets[].{Id:SubnetId,Zone:AvailabilityZone,Cidr:CidrBlock,Free:AvailableIpAddressCount,PublicIp:MapPublicIpOnLaunch}'
+  look: >-
+    `Free` is how many addresses are left. `PublicIp` says whether new machines get a public address by default.
+  lesson: /cloud/subnets-and-route-tables/
+
+- group: cloud
+  question: Where does this subnet send its traffic?
+  command: |-
+    aws ec2 describe-route-tables \
+      --filters Name=association.subnet-id,Values=subnet-0priv5555eeee6666f \
+      --query 'RouteTables[].Routes[]'
+  look: >-
+    A `0.0.0.0/0` route that targets a NAT gateway means the subnet is private. An empty list means the subnet has no table of its own and uses the main route table.
+  lesson: /cloud/subnets-and-route-tables/
+
+- group: cloud
+  question: Which inbound rules does this security group have?
+  command: |-
+    aws ec2 describe-security-groups \
+      --group-ids sg-0api1234 \
+      --query 'SecurityGroups[].IpPermissions[]'
+  look: >-
+    Read each rule as this protocol and port range, from these sources.
+  lesson: /cloud/security-groups-and-nacls/
+
+- group: cloud
+  question: Which NAT gateways does the VPC use, and which public IPs do they have?
+  command: |-
+    aws ec2 describe-nat-gateways \
+      --filter Name=vpc-id,Values=vpc-0abc1234 \
+      --query 'NatGateways[].{Id:NatGatewayId,Subnet:SubnetId,State:State,Public:NatGatewayAddresses[].PublicIp}'
+  look: >-
+    Two gateways mean two egress addresses, and a partner needs to allow both. This command takes `--filter`, singular, where most `describe` commands take `--filters`.
+  lesson: /cloud/nat-gateways-and-egress-ips/
+
+- group: cloud
+  question: Are both tunnels of the VPN up?
+  command: |-
+    aws ec2 describe-vpn-connections --query 'VpnConnections[].VgwTelemetry[]'
+  look: >-
+    Each object is one tunnel. With one `UP` traffic still flows, but there is no backup left. `AcceptedRouteCount` is how many routes the data center announced over BGP.
+  lesson: /cloud/hybrid-and-on-prem/
+
+- group: cloud
+  question: Does the partner's name resolve to a private address from inside the VPC?
+  command: |-
+    dig +short api.payments-partner.example
+  look: >-
+    It should resolve to the endpoint's private address. A public address means the call leaves through the internet, not the endpoint.
+  lesson: /cloud/private-connectivity/
+
+- group: cloud
+  question: How do I point kubectl at an EKS cluster?
+  command: |-
+    aws eks update-kubeconfig --region us-east-1 --name shop-cluster
+  look: >-
+    Writes a kubeconfig entry with the API server address, its certificate and the token helper. Google Cloud and Azure have their own commands for the same step.
+  lesson: /cloud/managed-kubernetes/
+
+- group: cloud
+  question: Which IAM roles can get into this EKS cluster?
+  command: |-
+    aws eks list-access-entries --cluster-name shop-cluster
+  look: >-
+    Each line is one IAM role the cluster knows. If the role from `aws sts get-caller-identity` is not in this list, `kubectl` answers `Unauthorized`.
+  lesson: /cloud/managed-kubernetes/
+
+- group: cloud
+  question: Is this bucket locked down?
+  command: |-
+    aws s3api get-public-access-block --bucket example-shop-assets
+  look: >-
+    All four `true` means no policy or access list can make this bucket public.
+  lesson: /cloud/object-storage/
+
+- group: cloud
+  question: Has someone changed the infrastructure by hand?
+  command: |-
+    terraform plan -refresh-only
+  look: >-
+    `true -> false` is a change made by hand. A normal `terraform apply` would set it back.
+  lesson: /cloud/infrastructure-as-code/
+
+- group: cloud
+  question: Who changed this bucket's policy? (AWS)
+  command: |-
+    aws cloudtrail lookup-events \
+      --region us-east-1 \
+      --lookup-attributes AttributeKey=EventName,AttributeValue=PutBucketPolicy \
+      --max-results 1
+  look: >-
+    The `CloudTrailEvent` field is the full entry as one JSON string. Its `userIdentity` block names the caller.
+  lesson: /cloud/audit-logs/
+
+- group: cloud
+  question: Who changed it? (Google Cloud)
+  command: |-
+    gcloud logging read "logName : projects/<project-id>/logs/cloudaudit.googleapis.com" --project=<project-id>
+  look: >-
+    Google Cloud's version of the CloudTrail lookup. Read the caller in each audit entry.
+  lesson: /cloud/audit-logs/
+
+- group: cloud
+  question: Who changed it? (Azure)
+  command: |-
+    az monitor activity-log list --offset 14d
+  look: >-
+    Azure's version of the CloudTrail lookup. It lists the activity log for the last 14 days.
+  lesson: /cloud/audit-logs/
+
+- group: cloud
+  question: Which load balancer targets are healthy? (AWS)
+  command: |-
+    aws elbv2 describe-target-health --target-group-arn <target-group-arn> \
+      --query 'TargetHealthDescriptions[].[Target.Id, TargetHealth.State, TargetHealth.Reason]' --output text
+  look: >-
+    `Target.ResponseCodeMismatch` means the health check got an answer, but not the status code it expects, which is `200` by default.
+  lesson: /network/load-balancers/
+
+# What shipped, and how do I undo it?
+- group: delivery
+  question: Did the last pipeline runs pass?
+  command: |-
+    gh run list --workflow ci.yml --limit 4
+  look: >-
+    A tick is a pass and an `X` is a failure.
+  lesson: /delivery/ci-cd/
+
+- group: delivery
+  question: Does the cluster match what is in Git?
+  command: |-
+    argocd app get shop-web
+  look: >-
+    `Synced` means the cluster matches the commit in the deploy repository. `Healthy` means the pods passed their checks.
+  lesson: /delivery/deploying-to-kubernetes/
+
+- group: delivery
+  question: Which revisions has this Helm release been through?
+  command: |-
+    helm history shop-web -n shop
+  look: >-
+    `deployed` marks what runs now. A rollback does not delete a revision. It adds a new one with the old contents, so the history stays complete.
+  lesson: /kubernetes/helm/
+
+- group: delivery
+  question: How do I roll a Helm release back?
+  command: |-
+    helm rollback shop-web -n shop
+  look: >-
+    With no revision it goes to the revision before the current one.
+  lesson: /delivery/rollbacks-and-feature-flags/
+
+- group: delivery
+  question: How do I copy a fix onto the release branch?
+  command: |-
+    git cherry-pick -x 9d1e7b3
+  look: >-
+    The new commit has its own id. `-x` adds a line to its message that names the original commit.
+  lesson: /delivery/release-management/
+
+- group: delivery
+  question: How do I publish a release with notes?
+  command: |-
+    gh release create v2.4.1 --generate-notes --verify-tag
+  look: >-
+    The notes come from the merged pull requests. `--verify-tag` makes the command fail if the tag is not on the remote, so the release always points at a pushed commit.
+  lesson: /delivery/release-management/
+
+- group: delivery
+  question: Which dependencies have known vulnerabilities?
+  command: |-
+    npm audit
+  look: >-
+    The first line is the package and the affected range. The link is the advisory to read before you act. When it says `npm audit fix --force`, the fix needs a new major version, so read the changelog first.
+  lesson: /security/vulnerability-management/
+
+- group: delivery
+  question: Which dependency pulls this package in?
+  command: |-
+    npm ls example-parser
+  look: >-
+    Shows who pulls the package in, so you know which upgrade fixes it.
+  lesson: /security/vulnerability-management/
+
+- group: delivery
+  question: What would npm publish upload?
+  command: |-
+    npm publish --dry-run
+  look: >-
+    Read the file list. A stray `.env` or a test fixture with real data shows up here before it reaches the registry.
+  lesson: /delivery/publishing-packages/
+
+# Who is calling, and are they allowed in?
+- group: identity
+  question: How do I make a new SSH key?
+  command: |-
+    ssh-keygen -t ed25519 -C "you@example.com"
+  look: >-
+    The comment says whose key it is. Upload the public half to your git host.
+  lesson: /identity/ssh-keys/
+
+- group: identity
+  question: What is this key's fingerprint?
+  command: |-
+    ssh-keygen -lf ~/.ssh/id_ed25519.pub
+  look: >-
+    The output is the key size in bits, the fingerprint, the comment and the type. Compare the fingerprint with the one your git host lists for your account.
+  lesson: /identity/ssh-keys/
+
+- group: identity
+  question: Does GitHub accept my SSH key?
+  command: |-
+    ssh -T git@github.com
+  look: >-
+    Git hosts accept the key and refuse a shell, so a greeting is the success case.
+  lesson: /identity/ssh-keys/
+
+- group: identity
+  question: Which settings will ssh use for this host?
+  command: |-
+    ssh -G db-admin | grep -E '^(user|hostname|localforward|proxyjump) '
+  look: >-
+    `-G` prints the final settings after every `Host` block is applied, without connecting.
+  lesson: /network/ssh/
+
+- group: identity
+  question: How do I reach an internal tool through a bastion?
+  command: |-
+    ssh -N -L 3000:10.0.5.12:3000 <your-user>@203.0.113.20
+  look: >-
+    It prints nothing and keeps running. Open `http://localhost:3000` in your browser and press Ctrl+C to close the tunnel.
+  lesson: /security/exposed-admin-tools/
+
+- group: identity
+  question: What is inside this JWT?
+  command: |-
+    node -e 'const [header, payload] = process.argv[1].split("."); for (const part of [header, payload]) console.log(JSON.parse(Buffer.from(part, "base64url")))' "$TOKEN"
+  look: >-
+    `exp` minus `iat` is how long the token lives. Never paste a real token into a website to decode it.
+  lesson: /identity/sessions-and-tokens/
+
+- group: identity
+  question: Which scopes does this GitHub token have?
+  command: |-
+    curl -sI https://api.github.com/user -H "Authorization: Bearer $GITHUB_TOKEN" | grep -i '^x-oauth-scopes'
+  look: >-
+    The `x-oauth-scopes` header lists the scopes of a classic token. `repo` and `workflow` mean it can push code and change CI in every private repository you can reach.
+  lesson: /identity/api-keys-and-access-tokens/
+
+- group: identity
+  question: Is this request missing a credential, or is the credential not allowed?
+  command: |-
+    curl -si https://api.example.com/orders/42 | head -n 4
+  look: >-
+    A 401 with a `www-authenticate` header says the server does not know who you are. A 403 after a valid token means a permission change, not a new token.
+  lesson: /identity/authentication-and-authorization/
+
+- group: identity
+  question: Which cookies does the server set, and with which flags?
+  command: |-
+    curl -si https://shop.example.com/ | grep -i '^set-cookie'
+  look: >-
+    A session cookie should carry `HttpOnly` and `Secure`. Check `SameSite` too.
+  lesson: /security/cookies-and-sessions/
+
+- group: identity
+  question: Who signed the certificate this server presents?
+  command: |-
+    openssl s_client -connect registry.example.org:443 -servername registry.example.org </dev/null 2>/dev/null \
+      | openssl x509 -noout -issuer
+  look: >-
+    If the issuer is your company and not a public CA, a gateway is inspecting this traffic. Point Node and npm at the gateway's CA file.
+  lesson: /security/secure-web-gateways/
+
+- group: identity
+  question: Which commits ever contained this secret?
+  command: |-
+    git log -S '<first-8-characters-of-the-key>' --all --oneline
+  look: >-
+    `-S` searches the changes, not only the current files. A key stays public from the moment it was pushed, so removing it later does not help. Rotate it.
+  lesson: /security/incident-response/
