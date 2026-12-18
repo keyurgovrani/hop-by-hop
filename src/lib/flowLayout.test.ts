@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assignRanks, layoutFlow, wrapText } from './flowLayout';
+import { textWidth } from './textWidth';
 
 const chain = [
   { id: 'browser', label: 'Browser' },
@@ -100,6 +101,96 @@ describe('layoutFlow', () => {
     expect(outer.y).toBeLessThan(inner.y);
     expect(layout.nodes.every((node) => node.x >= 0 && node.y >= 0)).toBe(true);
     expect(layout.boundaries.every((boundary) => boundary.x >= 0 && boundary.y >= 0)).toBe(true);
+  });
+
+  it('sizes a box from the measured width of its widest line', () => {
+    const narrow = layoutFlow({ nodes: [{ id: 'a', label: 'Browser, 192.168.1.20:52814' }], edges: [] });
+    const [box] = narrow.nodes;
+    const widest = Math.max(...box.lines.map((line) => textWidth({ text: line, size: 14 })));
+    expect(box.width).toBeGreaterThanOrEqual(widest + 2 * 14);
+  });
+
+  it('grows a boundary to hold its own label', () => {
+    const layout = layoutFlow({
+      nodes: [{ id: 'a', label: 'A' }],
+      edges: [],
+      boundaries: [{ id: 'b', label: 'Virtual private cloud, 10.0.0.0/16', nodes: ['a'] }],
+    });
+    expect(layout.boundaries[0].width).toBeGreaterThanOrEqual(textWidth({ text: 'Virtual private cloud, 10.0.0.0/16', size: 12 }) + 20);
+  });
+
+  it('keeps a node outside a boundary out of its border', () => {
+    const nodes = [
+      { id: 'edge', label: 'External store' },
+      { id: 'config', label: 'ConfigMap' },
+      { id: 'secret', label: 'Secret' },
+      { id: 'pod', label: 'Pod' },
+    ];
+    const layout = layoutFlow({
+      nodes,
+      edges: [
+        { from: 'edge', to: 'secret' },
+        { from: 'secret', to: 'pod' },
+        { from: 'config', to: 'pod' },
+      ],
+      boundaries: [{ id: 'ns', label: 'Namespace', nodes: ['config', 'secret', 'pod'] }],
+    });
+    const [boundary] = layout.boundaries;
+    const stranger = layout.nodes.find((node) => node.id === 'edge');
+    const apart =
+      stranger!.y + stranger!.height <= boundary.y ||
+      stranger!.y >= boundary.y + boundary.height ||
+      stranger!.x + stranger!.width <= boundary.x ||
+      stranger!.x >= boundary.x + boundary.width;
+    expect(apart).toBe(true);
+  });
+
+  it('stacks several nodes pushed out of one boundary instead of overlapping them', () => {
+    const layout = layoutFlow({
+      nodes: [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+        { id: 'c', label: 'C' },
+        { id: 'd', label: 'D' },
+      ],
+      edges: [
+        { from: 'a', to: 'b' },
+        { from: 'b', to: 'c' },
+        { from: 'b', to: 'd' },
+      ],
+      boundaries: [{ id: 'inside', label: 'Inside', nodes: ['a', 'b'] }],
+    });
+    const [first, second] = ['c', 'd'].map((id) => layout.nodes.find((node) => node.id === id)!);
+    expect(Math.abs(first.y - second.y)).toBeGreaterThanOrEqual(first.height);
+  });
+
+  it('draws fan-out edges from one trunk and puts each label on its own leg', () => {
+    const layout = layoutFlow({
+      nodes: [
+        { id: 'api', label: 'API' },
+        { id: 'db', label: 'DB' },
+        { id: 'cache', label: 'Cache' },
+      ],
+      edges: [
+        { from: 'api', to: 'db', label: 'reads' },
+        { from: 'api', to: 'cache', label: 'lookups' },
+      ],
+    });
+    const [dbEdge, cacheEdge] = layout.edges;
+    const riserOf = (path: string) => path.match(/Q[\d. ]+ ([\d.]+) /)?.[1];
+    expect(dbEdge.path.match(/V|L/)).not.toBeNull();
+    expect(riserOf(dbEdge.path)).toBe(riserOf(cacheEdge.path));
+    expect(dbEdge.label!.y).not.toBe(cacheEdge.label!.y);
+  });
+
+  it('starts lane edges below the boundary border', () => {
+    const layout = layoutFlow({
+      nodes: chain,
+      edges: [...chainEdges, { from: 'browser', to: 'origin', label: 'skip' }],
+      boundaries: [{ id: 'all', label: 'All', nodes: ['browser', 'cdn', 'origin'] }],
+    });
+    const [boundary] = layout.boundaries;
+    expect(layout.edges[2].label!.y - 14).toBeGreaterThan(boundary.y + boundary.height);
   });
 
   it('rejects unknown nodes and self loops', () => {

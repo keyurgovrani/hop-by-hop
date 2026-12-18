@@ -7,14 +7,27 @@
 
 .hbh-figure-scroll {
   overflow-x: auto;
+  /* Edge shadows that show only on a side that has more to scroll to. */
+  background:
+    linear-gradient(to right, var(--hbh-page), transparent) left center / 2rem 100% no-repeat local,
+    linear-gradient(to left, var(--hbh-page), transparent) right center / 2rem 100% no-repeat local,
+    linear-gradient(to right, color-mix(in srgb, var(--hbh-ink) 22%, transparent), transparent) left center / 0.75rem 100% no-repeat scroll,
+    linear-gradient(to left, color-mix(in srgb, var(--hbh-ink) 22%, transparent), transparent) right center / 0.75rem 100% no-repeat scroll;
 }
 
-/* Scales down to 72% of its drawn width, then scrolls. */
+/* A diagram wider than the text column may run past it, by up to 16rem, when the screen has room. */
+@media (min-width: 90rem) {
+  .hbh-figure {
+    margin-inline-end: calc(-1 * clamp(0px, var(--natural, 0px) - 100%, 16rem));
+  }
+}
+
+/* Scales down to 80% of its drawn width, then scrolls. Smaller and 12px detail text drops under 9px. */
 .hbh-svg {
   display: block;
   width: 100%;
   max-width: var(--natural, 100%);
-  min-width: calc(var(--natural, 600px) * 0.72);
+  min-width: calc(var(--natural, 600px) * 0.8);
   height: auto;
 }
 

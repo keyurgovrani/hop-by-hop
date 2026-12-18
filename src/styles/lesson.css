@@ -193,8 +193,9 @@
   transition: opacity 0.2s;
 }
 
+/* Dimmed, but still 4.5:1 against the page. */
 .hbh-message[data-state='future'] {
-  opacity: 0.25;
+  opacity: 0.7;
 }
 
 .hbh-message[data-state='current'] .hbh-edge {

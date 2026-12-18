@@ -75,10 +75,10 @@ export default function Quiz({ questions, title = 'Check yourself' }: QuizProps)
                   <Label
                     key={optionIndex}
                     htmlFor={`${groupId}-${question.id}-${optionIndex}`}
-                    className="items-start gap-3 rounded-sm border border-transparent p-2 text-base leading-snug font-normal has-[[data-state=checked]]:border-border has-[[data-state=checked]]:bg-background"
+                    className="min-w-0 items-start gap-3 rounded-sm border border-transparent p-2 text-base leading-snug font-normal has-[[data-state=checked]]:border-border has-[[data-state=checked]]:bg-background"
                   >
                     <RadioGroupItem id={`${groupId}-${question.id}-${optionIndex}`} value={String(optionIndex)} className="mt-0.5" />
-                    <span>
+                    <span className="min-w-0 wrap-anywhere">
                       <InlineText text={option} />
                     </span>
                   </Label>

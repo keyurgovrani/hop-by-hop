@@ -10,14 +10,13 @@ const uid = `flow-${_kebabCase(title)}`;
 const description = _map(edges, (edge) => `${edge.from} to ${edge.to}${edge.label ? `, ${edge.label}` : ''}`).join('. ');
 ---
 
-<figure class="hbh-figure hbh-flow not-content">
+<figure class="hbh-figure hbh-flow not-content" style={`--natural:${layout.width}px`}>
   <div class="hbh-figure-scroll">
     <svg
       class="hbh-svg"
       viewBox={`0 0 ${layout.width} ${layout.height}`}
       width={layout.width}
       height={layout.height}
-      style={`--natural:${layout.width}px`}
       role="img"
       aria-labelledby={`${uid}-title ${uid}-desc`}
     >
@@ -31,7 +30,7 @@ const description = _map(edges, (edge) => `${edge.from} to ${edge.to}${edge.labe
       {
         layout.boundaries.map((boundary) => (
           <g class="hbh-boundary-group">
-            <rect class="hbh-boundary" x={boundary.x} y={boundary.y} width={boundary.width} height={boundary.height} rx="4" />
+            <rect class="hbh-boundary" data-label={boundary.label} data-members={boundary.members.join(' ')} x={boundary.x} y={boundary.y} width={boundary.width} height={boundary.height} rx="4" />
             <text class="hbh-boundary-label" x={boundary.x + 10} y={boundary.y + 16}>
               {boundary.label}
             </text>
@@ -41,7 +40,7 @@ const description = _map(edges, (edge) => `${edge.from} to ${edge.to}${edge.labe
       {
         layout.edges.map((edge) => (
           <g>
-            <path class="hbh-edge" d={edge.path} marker-end={`url(#${uid}-arrow)`} />
+            <path class="hbh-edge" data-edge={edge.key} d={edge.path} marker-end={`url(#${uid}-arrow)`} />
             {edge.label && (
               <text class="hbh-edge-label" x={edge.label.x} y={edge.label.y} text-anchor={edge.label.anchor}>
                 {edge.label.text}
@@ -52,7 +51,7 @@ const description = _map(edges, (edge) => `${edge.from} to ${edge.to}${edge.labe
       }
       {
         layout.nodes.map((node) => (
-          <g class="hbh-node" data-highlight={node.highlight || undefined}>
+          <g class="hbh-node" data-node-id={node.id} data-highlight={node.highlight || undefined}>
             <rect class="hbh-box" x={node.x} y={node.y} width={node.width} height={node.height} rx="4" />
             <text class="hbh-node-label" x={node.x + node.width / 2} y={node.y + node.labelBaseline} text-anchor="middle">
               {node.lines.map((line, index) => (

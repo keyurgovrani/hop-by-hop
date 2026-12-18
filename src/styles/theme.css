@@ -126,7 +126,8 @@
   width: 1.75rem;
   height: 1.75rem;
   border-radius: 50%;
-  background: var(--bullet, var(--hbh-ink));
+  /* Same 20% ink mix as --hbh-line-text, so the letter stays at 4.5:1 or better. */
+  background: color-mix(in srgb, var(--bullet, var(--hbh-ink)) 80%, var(--hbh-ink));
   color: var(--hbh-page);
   font-size: var(--hbh-step-0);
   font-weight: 700;
