@@ -27,7 +27,9 @@ const stops = _map(stations, (station, index) => ({
 // The express line is the tour followed by its case files. Every other line is one run of stations.
 const [tour, ...cases] = stops;
 const groups =
-  line === 'express' && tour
+  stops.length === 0
+    ? []
+    : line === 'express'
     ? [
         { id: 'tour', heading: 'Start with the tour', intro: undefined, stops: [tour] },
         {
