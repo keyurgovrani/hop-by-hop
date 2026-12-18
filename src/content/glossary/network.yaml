@@ -1,0 +1,40 @@
+- id: ip-address
+  term: IP address
+  short: The number that names one machine on a network, so packets know where to go.
+  lesson: /network/ip-addresses/
+- id: ipv4
+  term: IPv4
+  short: Version 4 of the Internet Protocol. Its addresses are 32 bits, written as four numbers such as 192.0.2.10.
+  lesson: /network/ip-addresses/
+- id: ipv6
+  term: IPv6
+  short: Version 6 of the Internet Protocol. Its addresses are 128 bits, written in hexadecimal such as 2001:db8::10.
+  lesson: /network/ip-addresses/
+- id: private-address
+  term: Private address
+  short: An address from a reserved range (10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16) that only works inside one network.
+  lesson: /network/ip-addresses/
+- id: loopback
+  term: Loopback address
+  short: The address 127.0.0.1, which always points at the machine you are on. localhost is its name.
+  lesson: /network/ip-addresses/
+- id: dhcp
+  term: DHCP
+  short: The exchange where a device asks a network for an address and a server hands one out for a limited time.
+  lesson: /network/ip-addresses/
+- id: allowlist
+  term: Allowlist
+  short: A list of addresses a server accepts calls from. Everything else is refused.
+  lesson: /security/ip-allowlisting/
+- id: cidr
+  term: CIDR
+  short: A way to write a range of IP addresses as one address and a prefix length, such as 10.0.0.0/16.
+  lesson: /network/cidr-and-subnets/
+- id: dns
+  term: DNS
+  short: The system that turns a name such as shop.example.com into an IP address.
+  lesson: /network/dns/
+- id: nat
+  term: NAT
+  short: Network address translation. A router rewrites private source addresses to a public one when traffic leaves.
+  lesson: /network/nat/

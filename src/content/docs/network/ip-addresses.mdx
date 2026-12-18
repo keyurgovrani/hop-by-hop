@@ -1,0 +1,225 @@
+---
+title: IP addresses
+description: The number that names one machine on a network, and why some addresses only work inside one.
+sidebar:
+  order: 1
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Figure from '@components/Figure.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+An IP address is the number that names one machine on a network. A packet, which is one small chunk of data, carries the address it is going to. You meet IP addresses when a request times out or when a partner asks which address your server calls from.
+
+<FrontendTerms to="localhost:3000">
+  `localhost` is a name for the address `127.0.0.1`, which always means this machine. Every other IP address works the same way, except it points at a different machine. The `3000` after the colon is a port, a number that picks one program on that machine.
+
+  **Where it stops being true.** `127.0.0.1` never leaves your computer. Any other address has to be reachable across a real network, and that is where routes, firewalls and private ranges start to matter.
+</FrontendTerms>
+
+## How it works
+
+An <Term id="ipv4">IPv4</Term> address is 32 bits. A bit is a 0 or a 1. You write the 32 bits as four numbers from 0 to 255 with dots between them, and each number is one octet, which is 8 bits.
+
+<Figure title="The address 192.0.2.10 split into four octets" caption="Each octet is 8 bits. Four of them make the 32 bits of an IPv4 address.">
+  <svg viewBox="0 0 560 130" width="560" height="130">
+    <g>
+      <rect class="hbh-box" x="10" y="20" width="110" height="60" rx="4" />
+      <text class="hbh-text" x="65" y="50" text-anchor="middle" font-size="22">192</text>
+      <text class="hbh-text--muted" x="65" y="70" text-anchor="middle">11000000</text>
+      <rect class="hbh-box" x="160" y="20" width="110" height="60" rx="4" />
+      <text class="hbh-text" x="215" y="50" text-anchor="middle" font-size="22">0</text>
+      <text class="hbh-text--muted" x="215" y="70" text-anchor="middle">00000000</text>
+      <rect class="hbh-box--accent hbh-box" x="310" y="20" width="110" height="60" rx="4" />
+      <text class="hbh-text" x="365" y="50" text-anchor="middle" font-size="22">2</text>
+      <text class="hbh-text--muted" x="365" y="70" text-anchor="middle">00000010</text>
+      <rect class="hbh-box" x="450" y="20" width="100" height="60" rx="4" />
+      <text class="hbh-text" x="500" y="50" text-anchor="middle" font-size="22">10</text>
+      <text class="hbh-text--muted" x="500" y="70" text-anchor="middle">00001010</text>
+      <text class="hbh-text" x="140" y="58" text-anchor="middle" font-size="22">.</text>
+      <text class="hbh-text" x="290" y="58" text-anchor="middle" font-size="22">.</text>
+      <text class="hbh-text" x="435" y="58" text-anchor="middle" font-size="22">.</text>
+      <path class="hbh-edge" d="M10 100h540" />
+      <text class="hbh-text--muted" x="280" y="122" text-anchor="middle">32 bits in total, 8 per octet</text>
+    </g>
+  </svg>
+</Figure>
+
+An <Term id="ipv6">IPv6</Term> address is 128 bits, written in hexadecimal with colons, such as `2001:db8::10`. IPv6 exists because 32 bits give only about 4.3 billion addresses. Everything below applies to both, and the examples use IPv4 because it is shorter.
+
+Not every address works everywhere. The table shows the four kinds you will see.
+
+| Kind | Ranges | Where it works |
+|---|---|---|
+| Public | Every address not listed below | Anywhere on the internet |
+| Private | `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` | Only inside one network. Internet routers drop packets sent to them |
+| Loopback | `127.0.0.0/8` | Only on the machine itself |
+| Documentation | `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` | Nowhere. Examples use them so no real machine is named |
+
+The slash form is <Term id="cidr">CIDR</Term>, a way to write a whole range as one address and a prefix length. `192.168.0.0/16` means every address that starts with `192.168`. A later lesson covers it in full.
+
+A laptop at home usually has a private address. The router, a device that forwards packets between networks, swaps it for a public address when traffic leaves. That swap is called <Term id="nat">NAT</Term>.
+
+<Flow
+  title="A request from a laptop to a server"
+  caption="The laptop uses a private address. The server only sees the router's public address."
+  nodes={[
+    { id: 'laptop', label: 'Your browser', detail: '192.168.1.20', highlight: true },
+    { id: 'router', label: 'Home router', detail: '192.168.1.1 inside, 203.0.113.7 outside' },
+    { id: 'server', label: 'shop-web', detail: '198.51.100.20' },
+  ]}
+  edges={[
+    { from: 'laptop', to: 'router', label: 'private address' },
+    { from: 'router', to: 'server', label: 'public address' },
+  ]}
+  boundaries={[{ id: 'home', label: 'Home network, 192.168.1.0/24', nodes: ['laptop', 'router'] }]}
+/>
+
+The laptop got `192.168.1.20` by asking for it. <Term id="dhcp">DHCP</Term>, the Dynamic Host Configuration Protocol, is the exchange where a device asks the network for an address and the router answers. Step through it.
+
+<Sequence
+  client:visible
+  title="How a laptop gets an address from DHCP"
+  caption="Four messages between a laptop and the router that runs the DHCP service."
+  actors={[
+    { id: 'laptop', label: 'Laptop' },
+    { id: 'router', label: 'Router (DHCP)' },
+  ]}
+  messages={[
+    { from: 'laptop', to: 'router', label: 'Discover', note: 'The laptop has no address yet, so it shouts to everyone on the network and asks whether a DHCP service is listening.' },
+    { from: 'router', to: 'laptop', label: 'Offer 192.168.1.20', note: 'The router picks a free address from its range and offers it, along with its own address as the way out.' },
+    { from: 'laptop', to: 'router', label: 'Request 192.168.1.20', note: 'The laptop accepts that one offer. Other DHCP services on the network, if any, see that theirs was not chosen.' },
+    { from: 'router', to: 'laptop', label: 'Acknowledge, lease 24 hours', note: 'The router confirms. The address is a lease, so the laptop must renew it before 24 hours pass or give it up.' },
+  ]}
+/>
+
+The lease is why a machine's address can change from one day to the next.
+
+Cloud providers sell the same two ideas under different names. A public address that stays yours until you release it is the kind a partner can add to an <Term id="allowlist">allowlist</Term>, which is a list of addresses a server accepts calls from.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Public address you keep | Elastic IP address | Static external IP address | Public IP address with static assignment |
+| Private address inside your network | Private IPv4 address | Internal IP address | Private IP address |
+
+## See it yourself
+
+These commands run on Linux. On macOS, `ifconfig en0` replaces `ip addr`. Start with the address your machine uses.
+
+```sh frame="terminal" title="Show your address"
+ip -4 addr show dev eth0
+```
+
+```text
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000
+    inet 192.168.1.20/24 brd 192.168.1.255 scope global dynamic eth0
+       valid_lft 86102sec preferred_lft 86102sec
+```
+
+Read the `inet` line. `192.168.1.20/24` is the address and its range. `dynamic` means DHCP gave it. `valid_lft` is the lease time left, in seconds, so this lease has about 24 hours to run.
+
+Next, ask which address your machine would put on a packet for a server, and where the packet goes first.
+
+```sh frame="terminal" title="Pick a route"
+ip route get 203.0.113.50
+```
+
+```text
+203.0.113.50 via 192.168.1.1 dev eth0 src 192.168.1.20 uid 1000
+    cache
+```
+
+`via 192.168.1.1` is the router that receives the packet next. `src 192.168.1.20` is the private source address, which the router will swap.
+
+Last, look up a name and watch `curl` connect to the address it got back.
+
+```sh frame="terminal" title="Resolve a name and connect"
+dig +short shop.example.com
+curl -sv -o /dev/null https://shop.example.com/ 2>&1 | grep -E 'Trying|Connected'
+```
+
+```text
+203.0.113.50
+*   Trying 203.0.113.50:443...
+* Connected to shop.example.com (203.0.113.50) port 443
+```
+
+<Term id="dns">DNS</Term> turned the name into `203.0.113.50`, and `curl` connected to that number on port 443.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `curl: (7) Failed to connect`, with `Network is unreachable` | The machine has no route to that address, often because an interface is down | `ip route` should show a line starting with `default via`. If not, check `ip addr` for an interface in state UP |
+| A request to `10.0.4.7` times out from your laptop | The address is private, and your laptop is not on the network that owns it | Connect to the VPN, then run `ip route get 10.0.4.7` to see which interface the packet takes |
+| The laptop shows an address starting with `169.254` | DHCP found no server, so the laptop gave itself a link-local address, one that only works on the same cable or Wi-Fi | Check the Wi-Fi or cable, then renew the lease |
+| A partner rejects calls that worked yesterday | The public address your calls leave from changed, and the partner's allowlist still holds the old one | Find the public address your server's traffic leaves from, then compare it with what the partner allows |
+
+## Words to know
+
+<Terms ids={['ip-address', 'ipv4', 'ipv6', 'private-address', 'loopback', 'dhcp', 'cidr', 'nat', 'allowlist']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'private-timeout',
+      question: 'You call `http://10.0.4.7/health` from your laptop and it times out. What is the most likely reason?',
+      options: [
+        'The address is private and your laptop is not on that network',
+        'The server certificate has expired',
+        'The port number is too large',
+        'DNS returned the wrong name',
+      ],
+      answer: 0,
+      explanation: 'Addresses in `10.0.0.0/8` only work inside the network that owns them. A timeout is what you get when packets never find a route.',
+    },
+    {
+      id: 'link-local',
+      question: 'A laptop shows `169.254.31.8`. What happened?',
+      options: [
+        'The router assigned a public address',
+        'DHCP found no server and the laptop picked its own address',
+        'The laptop is using IPv6',
+        'The lease has 24 hours left',
+      ],
+      answer: 1,
+      explanation: 'Addresses that start with `169.254` are link-local. A machine falls back to one when its DHCP request gets no answer.',
+    },
+    {
+      id: 'container-loopback',
+      question: 'Code inside a container calls `127.0.0.1:3000`. What does it reach?',
+      options: [
+        'The host machine that runs the container',
+        'The container itself',
+        'Another container on the same network',
+        'The router',
+      ],
+      answer: 1,
+      explanation: 'Loopback always means the machine, or the container, that sends the packet. Reaching the host takes a different address.',
+    },
+    {
+      id: 'allowlist-changed',
+      question: 'A partner allowlists your server. After a redeploy its calls fail. What is the most likely change?',
+      options: [
+        'The server got a different private address',
+        'The server moved to IPv4',
+        'The public address the calls leave from changed',
+        'The partner switched from DHCP to DNS',
+      ],
+      answer: 2,
+      explanation: 'The partner sees the public address, not your private one. A new address on the way out breaks the allowlist match.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [IP address, MDN glossary](https://developer.mozilla.org/en-US/docs/Glossary/IP_Address) gives a short definition with links to related terms.
+- [RFC 1918, Address allocation for private internets](https://www.rfc-editor.org/rfc/rfc1918) sets aside the three private ranges.
+- [RFC 2131, Dynamic Host Configuration Protocol](https://www.rfc-editor.org/rfc/rfc2131) defines the lease exchange from the sequence above.
+- [IP addresses, Google Cloud Compute Engine](https://cloud.google.com/compute/docs/ip-addresses) explains internal and external addresses in one cloud.
