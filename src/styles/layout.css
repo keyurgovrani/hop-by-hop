@@ -367,3 +367,32 @@ starlight-theme-select select {
     grid-column: 1;
   }
 }
+
+/* Reference pages sit outside the nine lines, so the header and the home page link to them. */
+.hbh-site-links {
+  display: none;
+  gap: 1.25rem;
+  margin-inline-start: 1.5rem;
+  white-space: nowrap;
+}
+.hbh-site-links a {
+  color: var(--hbh-ink);
+  font-size: var(--hbh-step-1);
+  text-decoration: none;
+}
+.hbh-site-links a:hover,
+.hbh-site-links a:focus-visible {
+  text-decoration: underline;
+}
+@media (min-width: 64rem) {
+  .hbh-site-links {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+.hbh-home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}

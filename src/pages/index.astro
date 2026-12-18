@@ -23,9 +23,13 @@ const [tour] = stations.express;
   <div class="hbh-home">
     <a class="hbh-skip-link" data-target="stations" href="#hbh-map-stations">Skip to the map</a>
     <a class="hbh-skip-link" data-target="list" href="#hbh-map-list">Skip to the map</a>
-    <div class="hbh-home-theme"><ThemeSelect /></div>
     <p class="hbh-lede">Each hop the request makes is a lesson, and each lesson is a stop on the map.</p>
-    {tour && <p><a class="hbh-button" href={tour.href}>Start with the guided tour</a></p>}
+    <p class="hbh-home-actions">
+      {tour && <a class="hbh-button" href={tour.href}>Start with the guided tour</a>}
+      <a href="/cheatsheet/">Command cheat sheet</a>
+      <a href="/glossary/">Glossary</a>
+    </p>
+    <div class="hbh-home-theme"><ThemeSelect /></div>
     <h2 class="sr-only">The map</h2>
     <TransitMap />
     <h2 class="sr-only">Step through one request</h2>
