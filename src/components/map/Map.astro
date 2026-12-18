@@ -80,6 +80,7 @@ const trunkY = _find(LINES, { style: 'double' })?.geometry.waypoints[0]?.y ?? 0;
 
 <script>
   import _forEach from 'lodash/forEach';
+  import { mapScale } from '@lib/mapScale';
   import { readVisited } from '@lib/visited';
 
   const map = document.querySelector<HTMLElement>('[data-map]');
@@ -101,7 +102,8 @@ const trunkY = _find(LINES, { style: 'double' })?.geometry.waypoints[0]?.y ?? 0;
     const canvas = map.querySelector<HTMLElement>('.hbh-map-canvas');
     if (scroll && canvas) {
       const mapWidth = Number(canvas.dataset.width);
-      const fit = () => canvas.style.setProperty('--map-scale', String(Math.min(1, scroll.clientWidth / mapWidth)));
+      // At phone width the container is display:none and measures 0. The strips show instead, so leave the scale alone.
+      const fit = () => scroll.clientWidth > 0 && canvas.style.setProperty('--map-scale', String(mapScale({ available: scroll.clientWidth, width: mapWidth })));
       new ResizeObserver(fit).observe(scroll);
       fit();
     }

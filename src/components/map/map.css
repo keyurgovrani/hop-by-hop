@@ -387,6 +387,21 @@
   font-size: var(--hbh-step-0);
 }
 
+/* A chevron tells the reader the strip opens. It turns when open. */
+.hbh-strip summary::after {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--hbh-muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.hbh-strip[open] summary::after {
+  transform: rotate(-135deg);
+}
+
 .hbh-strip .hbh-rail {
   padding-inline-start: 0.625rem;
 }
