@@ -48,8 +48,8 @@ describe('layoutSequence', () => {
     expect(layout.messages[0].labelAnchor).toBe('start');
   });
 
-  it('wraps a label that is wider than its arrow and gives the row more height', () => {
-    const label = 'GET /latest/meta-data/iam/security-credentials/shop-api-role with the session token';
+  it('wraps a label that is wider than its arrow and drops the arrow to fit the lines', () => {
+    const label = 'GET the temporary credentials for the attached role with the session token';
     const layout = layoutSequence({
       actors,
       messages: [
@@ -60,7 +60,8 @@ describe('layoutSequence', () => {
     const [long] = layout.messages;
     expect(long.labelLines.length).toBeGreaterThan(1);
     long.labelLines.forEach((line) => expect(textWidth({ text: line, size: 13 })).toBeLessThanOrEqual(190 - 24));
-    expect(layout.messages[1].y - long.y).toBeGreaterThan(52);
+    // The extra label lines sit above the arrow, so the arrow drops to make room for them.
+    expect(long.y).toBeGreaterThan(layout.headerHeight + 36);
   });
 
   it('widens the columns when one word is wider than the arrow', () => {
