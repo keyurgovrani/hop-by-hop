@@ -24,14 +24,19 @@ export default function Sequence({ title, caption, actors, messages }: SequenceP
   };
 
   return (
-    <figure className="hbh-figure hbh-sequence not-content" role="group" aria-label={title} onKeyDown={onKeyDown}>
+    <figure
+      className="hbh-figure hbh-sequence not-content"
+      style={{ '--natural': `${layout.width}px` } as React.CSSProperties}
+      role="group"
+      aria-label={title}
+      onKeyDown={onKeyDown}
+    >
       <div className="hbh-figure-scroll">
         <svg
           className="hbh-svg"
           viewBox={`0 0 ${layout.width} ${layout.height}`}
           width={layout.width}
           height={layout.height}
-          style={{ '--natural': `${layout.width}px` } as React.CSSProperties}
           aria-hidden="true"
         >
           <defs>

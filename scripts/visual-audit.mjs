@@ -203,7 +203,8 @@ function auditInPage({ tinyTextPx }) {
     if (!parent || parent === document.body || parent === root) continue;
     const parentRect = rectOf(parent);
     if (getComputedStyle(parent).display === 'contents') continue;
-    if (element.matches('starlight-theme-select select')) continue;
+    // Wide figures break out of the text column on purpose; their own scroll box handles the rest.
+    if (element.matches('starlight-theme-select select, figure.hbh-figure')) continue;
     if (rect.right > parentRect.right + 5 || rect.left < parentRect.left - 5) {
       add('wider-than-container', element, `${Math.round(rect.width)}px inside a ${Math.round(parentRect.width)}px ${parent.localName}`);
     }
@@ -257,6 +258,12 @@ function auditInPage({ tinyTextPx }) {
         if (overlapArea(shrink(left), shrink(right)) > 2) {
           add('text-overlap', texts[first].element, `overlaps "${(texts[second].element.textContent || '').trim().slice(0, 30)}"`);
         }
+      }
+    }
+    for (let first = 0; first < boxes.length; first++) {
+      for (let second = first + 1; second < boxes.length; second++) {
+        const nested = contains({ outer: boxes[first].rect, inner: boxes[second].rect, slack: 1 }) || contains({ outer: boxes[second].rect, inner: boxes[first].rect, slack: 1 });
+        if (!nested && overlapArea(boxes[first].rect, boxes[second].rect) > 16) add('boxes-overlap', boxes[first].element, 'overlaps another box');
       }
     }
     for (const box of boxes) {

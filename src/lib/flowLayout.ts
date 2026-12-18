@@ -5,6 +5,7 @@ import _groupBy from 'lodash/groupBy';
 import _keyBy from 'lodash/keyBy';
 import _map from 'lodash/map';
 import _max from 'lodash/max';
+import _mapValues from 'lodash/mapValues';
 import _min from 'lodash/min';
 import _sum from 'lodash/sum';
 import _times from 'lodash/times';
@@ -98,6 +99,7 @@ const LANE_START = 20;
 const LANE_GAP = 22;
 const CORNER_RADIUS = 8;
 const MARGIN = 6;
+const MAX_CLEAR_PASSES = 6;
 
 // Greedy word wrap. A word longer than the limit keeps its own line.
 export function wrapText({ text, maxChars }: { text: string; maxChars: number }): string[] {
@@ -147,6 +149,55 @@ function boundaryLevels(boundaries: readonly FlowBoundaryInput[]): Record<string
   };
   _forEach(boundaries, (boundary) => levelOf(boundary));
   return levels;
+}
+
+interface Spot {
+  main: number;
+  cross: number;
+}
+
+// A boundary is drawn around its members, so a node outside it that sits in the same span
+// would end up inside the border. Push each such node clear along the cross axis.
+export function clearBoundaries({
+  placed,
+  boundaries,
+  room,
+  mainSize,
+  crossSize,
+}: {
+  placed: Record<string, Spot>;
+  boundaries: readonly FlowBoundaryInput[];
+  room: (boundary: FlowBoundaryInput) => number;
+  mainSize: number;
+  crossSize: number;
+}): Record<string, Spot> {
+  const next = _mapValues(placed, (spot) => ({ ...spot }));
+  // Pushing one node clear can drop it into another boundary, so repeat until nothing moves.
+  _times(MAX_CLEAR_PASSES, () => {
+    _forEach(boundaries, (boundary) => {
+      const members = _map(boundary.nodes, (id) => next[id]);
+      const pad = room(boundary);
+      const mainStart = (_min(_map(members, 'main')) ?? 0) - pad;
+      const mainEnd = (_max(_map(members, 'main')) ?? 0) + mainSize + pad;
+      const crossStart = (_min(_map(members, 'cross')) ?? 0) - pad;
+      const crossEnd = (_max(_map(members, 'cross')) ?? 0) + crossSize + pad;
+      _forEach(next, (spot, id) => {
+        if (boundary.nodes.includes(id)) return;
+        const crosses = spot.main < mainEnd && spot.main + mainSize > mainStart && spot.cross < crossEnd && spot.cross + crossSize > crossStart;
+        if (!crosses) return;
+        const isNearStart = spot.cross + crossSize / 2 < (crossStart + crossEnd) / 2;
+        spot.cross = isNearStart ? crossStart - crossSize : crossEnd;
+        // Keep going the same way past any node already waiting there.
+        _forEach(next, (other, otherId) => {
+          const isSame = otherId === id || other === spot;
+          const shares = other.main < spot.main + mainSize && other.main + mainSize > spot.main && other.cross < spot.cross + crossSize + CROSS_GAP && other.cross + crossSize + CROSS_GAP > spot.cross;
+          if (isSame || !shares) return;
+          spot.cross = isNearStart ? other.cross - crossSize - CROSS_GAP : other.cross + crossSize + CROSS_GAP;
+        });
+      });
+    });
+  });
+  return next;
 }
 
 function roundedPath(points: readonly Point[]): string {
@@ -228,7 +279,8 @@ export function layoutFlow({
           .filter((edge) => edge.label && ranks[edge.from] === rank && ranks[edge.to] === rank + 1)
           .map((edge) => textWidth({ text: edge.label as string, size: EDGE_LABEL_SIZE })),
       ) ?? 0;
-    return Math.max(MAIN_GAP + roomMain, isRow ? labelWidth + EDGE_LABEL_ROOM : 0);
+    // The label must also fit between the dashed borders of the boundaries on either side.
+    return Math.max(MAIN_GAP + roomMain, isRow ? labelWidth + EDGE_LABEL_ROOM + roomMain : 0);
   });
   const mainStart = _times(rankCount, (rank) => rank * mainSize + _sum(rankGaps.slice(0, rank)));
   const crossStep = crossSize + CROSS_GAP + roomCross;
@@ -236,7 +288,7 @@ export function layoutFlow({
   const maxExtent = _max(_times(rankCount, rankExtent)) ?? 0;
 
   // Abstract coordinates: main runs along the ranks, cross runs across them.
-  const placed: Record<string, { main: number; cross: number }> = _fromPairs(
+  const centred: Record<string, Spot> = _fromPairs(
     _flatMap(nodesByRank, (rankNodes, rank) =>
       _map(rankNodes, (node, index) => [
         node.id,
@@ -244,11 +296,19 @@ export function layoutFlow({
       ]),
     ),
   );
+  const placed = clearBoundaries({
+    placed: centred,
+    boundaries,
+    room: (boundary) => padOf(boundary) + BOUNDARY_LABEL_ROW + CROSS_GAP / 2,
+    mainSize,
+    crossSize,
+  });
+  const crossEnd = (_max(_map(placed, (spot) => spot.cross)) ?? 0) + crossSize;
   const toPoint = ({ main, cross }: { main: number; cross: number }): Point =>
     isRow ? { x: main, y: cross } : { x: cross, y: main };
 
   const laneEdges = edges.filter((edge) => ranks[edge.to] - ranks[edge.from] > 1 || ranks[edge.to] < ranks[edge.from]);
-  const laneCross = (index: number) => maxExtent + LANE_START + index * LANE_GAP;
+  const laneCross = (index: number) => crossEnd + LANE_START + index * LANE_GAP;
 
   const placedEdges = edges.map((edge) => {
     const from = placed[edge.from];
@@ -290,7 +350,9 @@ export function layoutFlow({
               { main: middle, cross: endCross },
               { main: to.main, cross: endCross },
             ];
-      labelAt = { main: middle, cross: (startCross + endCross) / 2 };
+      // In a row the label sits on the middle of the elbow. In a column it sits beside the last leg,
+      // so it never lands on the trunk that sibling edges share.
+      labelAt = isRow ? { main: middle, cross: (startCross + endCross) / 2 } : { main: startCross === endCross ? middle : (middle + to.main) / 2, cross: endCross };
     }
     const label = labelText
       ? {

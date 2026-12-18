@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { layoutSequence } from './sequenceLayout';
+import { layoutSequence, wrapToWidth } from './sequenceLayout';
+import { textWidth } from './textWidth';
 import { clampStep, stepForKey } from './sequenceState';
 
 describe('stepForKey', () => {
@@ -47,7 +48,52 @@ describe('layoutSequence', () => {
     expect(layout.messages[0].labelAnchor).toBe('start');
   });
 
+  it('wraps a label that is wider than its arrow and gives the row more height', () => {
+    const label = 'GET /latest/meta-data/iam/security-credentials/shop-api-role with the session token';
+    const layout = layoutSequence({
+      actors,
+      messages: [
+        { from: 'browser', to: 'dns', label },
+        { from: 'dns', to: 'browser', label: 'ok' },
+      ],
+    });
+    const [long] = layout.messages;
+    expect(long.labelLines.length).toBeGreaterThan(1);
+    long.labelLines.forEach((line) => expect(textWidth({ text: line, size: 13 })).toBeLessThanOrEqual(190 - 24));
+    expect(layout.messages[1].y - long.y).toBeGreaterThan(52);
+  });
+
+  it('widens the columns when one word is wider than the arrow', () => {
+    const word = 'x'.repeat(40);
+    const layout = layoutSequence({ actors, messages: [{ from: 'browser', to: 'dns', label: word }] });
+    expect(layout.actors[1].x - layout.actors[0].x).toBeGreaterThan(190);
+  });
+
+  it('wraps a long actor name inside its box and grows the header', () => {
+    const layout = layoutSequence({
+      actors: [{ id: 'ns', label: 'example.com name server' }, { id: 'b', label: 'B' }],
+      messages: [{ from: 'ns', to: 'b', label: 'ok' }],
+    });
+    expect(layout.actors[0].lines.length).toBeGreaterThan(1);
+    layout.actors[0].lines.forEach((line) => expect(textWidth({ text: line, size: 14 })).toBeLessThanOrEqual(layout.actorWidth));
+    expect(layout.headerHeight).toBeGreaterThan(40);
+  });
+
+  it('keeps a loop label inside the drawing width', () => {
+    const layout = layoutSequence({ actors, messages: [{ from: 'dns', to: 'dns', label: 'look the name up in the local cache first' }] });
+    const [loop] = layout.messages;
+    const widest = Math.max(...loop.labelLines.map((line) => textWidth({ text: line, size: 13 })));
+    expect(loop.labelX + widest).toBeLessThanOrEqual(layout.width);
+  });
+
   it('rejects a message that names an unknown actor', () => {
     expect(() => layoutSequence({ actors, messages: [{ from: 'browser', to: 'ghost', label: 'x' }] })).toThrow(/ghost/);
+  });
+});
+
+describe('wrapToWidth', () => {
+  it('breaks on drawn width and keeps a long word whole', () => {
+    expect(wrapToWidth({ text: 'one two three', maxWidth: 40, size: 13 }).length).toBeGreaterThan(1);
+    expect(wrapToWidth({ text: 'internationalization', maxWidth: 10, size: 13 })).toEqual(['internationalization']);
   });
 });

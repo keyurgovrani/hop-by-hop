@@ -9,6 +9,13 @@
   overflow-x: auto;
 }
 
+/* A diagram wider than the text column may run past it, by up to 16rem, when the screen has room. */
+@media (min-width: 90rem) {
+  .hbh-figure {
+    margin-inline-end: calc(-1 * clamp(0px, var(--natural, 0px) - 100%, 16rem));
+  }
+}
+
 /* Scales down to 80% of its drawn width, then scrolls. Smaller and 12px detail text drops under 9px. */
 .hbh-svg {
   display: block;

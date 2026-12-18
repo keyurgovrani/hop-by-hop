@@ -10,14 +10,13 @@ const uid = `flow-${_kebabCase(title)}`;
 const description = _map(edges, (edge) => `${edge.from} to ${edge.to}${edge.label ? `, ${edge.label}` : ''}`).join('. ');
 ---
 
-<figure class="hbh-figure hbh-flow not-content">
+<figure class="hbh-figure hbh-flow not-content" style={`--natural:${layout.width}px`}>
   <div class="hbh-figure-scroll">
     <svg
       class="hbh-svg"
       viewBox={`0 0 ${layout.width} ${layout.height}`}
       width={layout.width}
       height={layout.height}
-      style={`--natural:${layout.width}px`}
       role="img"
       aria-labelledby={`${uid}-title ${uid}-desc`}
     >
