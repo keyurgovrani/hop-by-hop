@@ -5,6 +5,7 @@ import { defineConfig } from 'astro/config';
 import { LINES } from './src/data/lines.ts';
 
 export default defineConfig({
+  site: 'https://hop-by-hop.vercel.app',
   devToolbar: { enabled: false },
   vite: { plugins: [tailwindcss()] },
   integrations: [
