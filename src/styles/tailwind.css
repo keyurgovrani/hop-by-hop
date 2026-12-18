@@ -1,0 +1,104 @@
+/* Tailwind v4 for the React islands. The Astro shell stays on plain CSS.
+   Preflight is left out on purpose: it would reset Starlight's prose and layout.
+   A small scoped reset at the bottom gives the shadcn controls what they expect. */
+@layer base, starlight, theme, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import 'tw-animate-css';
+
+/* Starlight marks the active theme on <html data-theme>. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* shadcn's variable names, pointed at the map tokens in theme.css. Those flip with the
+   theme switch, so nothing here needs a light and a dark copy. */
+:root {
+  --background: var(--hbh-page);
+  --foreground: var(--hbh-ink);
+  --card: var(--hbh-panel);
+  --card-foreground: var(--hbh-ink);
+  --popover: var(--hbh-panel);
+  --popover-foreground: var(--hbh-ink);
+  /* The current line's colour, nudged toward ink so its text keeps 4.5:1 in both themes. */
+  --primary: color-mix(in srgb, var(--hbh-line) 85%, var(--hbh-ink));
+  --primary-foreground: var(--hbh-page);
+  --secondary: var(--hbh-panel);
+  --secondary-foreground: var(--hbh-ink);
+  --muted: var(--hbh-panel);
+  --muted-foreground: var(--hbh-muted);
+  --accent: var(--hbh-line-wash);
+  --accent-foreground: var(--hbh-ink);
+  --destructive: var(--hbh-line-security);
+  --border: var(--hbh-rule);
+  /* Form controls need a 3:1 edge, which the hairline rule does not give. */
+  --input: color-mix(in srgb, var(--hbh-ink) 45%, var(--hbh-panel));
+  --ring: var(--hbh-line-text);
+  --radius: var(--hbh-radius);
+}
+
+@theme inline {
+  --font-sans: var(--hbh-font);
+  --font-mono: var(--hbh-font-mono);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* One radius for every control and panel. Circles use rounded-full. */
+  --radius-xs: var(--radius);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  --radius-4xl: var(--radius);
+
+  /* The map is flat. */
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
+  --shadow-lg: 0 0 #0000;
+  --shadow-xl: 0 0 #0000;
+  --shadow-2xl: 0 0 #0000;
+}
+
+/* Tooltips and select lists render in a portal on <body>, outside .hbh-ui. Every shadcn part
+   carries data-slot, so the reset keys on that as well. */
+@layer base {
+  :where(.hbh-ui, [data-slot]),
+  :where(.hbh-ui, [data-slot]) :where(*, ::before, ::after) {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid var(--border);
+  }
+
+  :where(.hbh-ui, [data-slot]) :where(button, input, select, textarea) {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    background: transparent;
+    border-radius: 0;
+  }
+
+  :where(.hbh-ui, [data-slot]) :where(button:not(:disabled), [role='tab'], [role='radio'], [role='checkbox'], [role='switch'], [role='option'], summary) {
+    cursor: pointer;
+  }
+}

@@ -6,6 +6,7 @@ const fromRoot = (relativePath: string) => fileURLToPath(new URL(relativePath, i
 export default defineConfig({
   resolve: {
     alias: {
+      '@/': fromRoot('./src/'),
       '@components': fromRoot('./src/components'),
       '@lib': fromRoot('./src/lib'),
       '@data': fromRoot('./src/data'),

@@ -9,6 +9,7 @@
     "allowJs": true,
     "checkJs": false,
     "paths": {
+      "@/*": ["./src/*"],
       "@components/*": ["./src/components/*"],
       "@lib/*": ["./src/lib/*"],
       "@data/*": ["./src/data/*"]
