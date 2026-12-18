@@ -1,0 +1,156 @@
+- id: public-address
+  term: Public address
+  short: An IP address that internet routers carry traffic to, so any machine on the internet can send to it.
+  lesson: /network/ip-addresses/
+- id: static-address
+  term: Static address
+  short: An IP address that stays the same until you release it. The opposite is a dynamic address, which a DHCP server can change.
+  lesson: /network/ip-addresses/
+- id: prefix-length
+  term: Prefix length
+  short: The number after the slash in CIDR, such as the 16 in 10.0.0.0/16. It counts the leading bits that every address in the range shares.
+  lesson: /network/cidr-and-subnets/
+- id: subnet-mask
+  term: Subnet mask
+  short: The prefix length written as an address, with 1 bits for the fixed part. A /24 is the mask 255.255.255.0.
+  lesson: /network/cidr-and-subnets/
+- id: subnet
+  term: Subnet
+  short: A smaller address range cut out of a larger one, such as 10.0.1.0/24 inside 10.0.0.0/16. Machines in one subnet reach each other directly.
+  lesson: /network/cidr-and-subnets/
+- id: port
+  term: Port
+  short: A number from 0 to 65535 that picks one program on a machine. The IP address finds the machine and the port finds the program.
+  lesson: /network/ports-and-sockets/
+- id: well-known-port
+  term: Well-known port
+  short: A port from 0 to 1023 that a standard service uses by convention, such as 443 for HTTPS or 22 for SSH.
+  lesson: /network/ports-and-sockets/
+- id: ephemeral-port
+  term: Ephemeral port
+  short: A temporary port the operating system picks for the client side of a connection and frees when the connection closes.
+  lesson: /network/ports-and-sockets/
+- id: socket
+  term: Socket
+  short: One end of a network conversation, named by an IP address, a port and a protocol, such as TCP on 127.0.0.1:3000.
+  lesson: /network/ports-and-sockets/
+- id: osi-model
+  term: OSI model
+  short: A reference model that splits networking into seven numbered layers. Engineers use its numbers, as in layer 4 and layer 7.
+  lesson: /network/layers/
+- id: tcp-ip-model
+  term: TCP/IP model
+  short: The four-layer model the internet is built on, with link, internet, transport and application layers.
+  lesson: /network/layers/
+- id: encapsulation
+  term: Encapsulation
+  short: Each layer wraps the data from the layer above in its own header before passing it down, like an envelope inside an envelope.
+  lesson: /network/layers/
+- id: packet
+  term: Packet
+  short: One chunk of data with an IP header that says where it comes from and where it goes. Large data is split into many packets.
+  lesson: /network/layers/
+- id: layer-4
+  term: Layer 4
+  short: The transport layer, where TCP and UDP add ports. A layer 4 device can see addresses and ports but not URLs or headers.
+  lesson: /network/layers/
+- id: layer-7
+  term: Layer 7
+  short: The application layer, where protocols such as HTTP and DNS live. A layer 7 device can read hosts, paths and headers.
+  lesson: /network/layers/
+- id: tcp
+  term: TCP
+  short: Transmission Control Protocol. It opens a connection with a handshake, then delivers bytes in order and resends any that get lost.
+  lesson: /network/tcp-and-udp/
+- id: udp
+  term: UDP
+  short: User Datagram Protocol. It sends separate messages with no connection, no ordering and no resending.
+  lesson: /network/tcp-and-udp/
+- id: three-way-handshake
+  term: Three-way handshake
+  short: The SYN, SYN-ACK and ACK messages that open a TCP connection. It costs one round trip before any data moves.
+  lesson: /network/tcp-and-udp/
+- id: tcp-reset
+  term: TCP reset
+  short: A TCP message with the RST flag that ends a connection at once. A reset to a new connection shows up as "connection refused".
+  lesson: /network/tcp-and-udp/
+- id: quic
+  term: QUIC
+  short: A transport protocol that runs over UDP with TLS built in. HTTP/3 runs on it.
+  lesson: /network/tcp-and-udp/
+- id: dns-resolver
+  term: DNS resolver
+  short: The server that answers your machine's DNS questions. It asks other servers on your behalf and caches the answers.
+  lesson: /network/dns/
+- id: authoritative-server
+  term: Authoritative name server
+  short: The DNS server that holds the real records for a domain. Every other server only repeats or caches its answers.
+  lesson: /network/dns/
+- id: dns-record
+  term: DNS record
+  short: One entry in DNS, made of a name, a type such as A or CNAME, a TTL and a value.
+  lesson: /network/dns/
+- id: a-record
+  term: A record
+  short: A DNS record that maps a name to an IPv4 address. The AAAA record does the same for an IPv6 address.
+  lesson: /network/dns/
+- id: cname-record
+  term: CNAME record
+  short: A DNS record that says one name is an alias of another name, so the lookup continues with the other name.
+  lesson: /network/dns/
+- id: dns-ttl
+  term: TTL (DNS)
+  short: Time to live. The number of seconds a resolver may cache a DNS answer before it must ask again.
+  lesson: /network/dns/
+- id: reverse-dns
+  term: Reverse DNS
+  short: A lookup from an IP address back to a name, through a PTR record. Whoever owns the address range sets it.
+  lesson: /network/dns/
+- id: hosts-file
+  term: Hosts file
+  short: The file /etc/hosts, which maps names to addresses on one machine. Most systems read it before they ask DNS.
+  lesson: /network/dns/
+- id: router
+  term: Router
+  short: A device that connects networks and forwards each packet one step closer to its destination.
+  lesson: /network/routing-and-gateways/
+- id: route-table
+  term: Route table
+  short: A list of address ranges and where to send packets for each. The most specific matching range wins.
+  lesson: /network/routing-and-gateways/
+- id: default-gateway
+  term: Default gateway
+  short: The router a machine sends every packet to when no more specific route matches. It is the 0.0.0.0/0 route.
+  lesson: /network/routing-and-gateways/
+- id: hop
+  term: Hop
+  short: One step on a packet's path, from one router to the next. traceroute lists the hops.
+  lesson: /network/routing-and-gateways/
+- id: packet-ttl
+  term: TTL (IP)
+  short: A counter in every IPv4 packet that each router lowers by one. A router drops the packet when it reaches zero, so a loop cannot run forever.
+  lesson: /network/routing-and-gateways/
+- id: round-trip-time
+  term: Round-trip time
+  short: The time a packet takes to reach the other side plus the time the reply takes to come back. Also written RTT.
+  lesson: /network/routing-and-gateways/
+- id: latency
+  term: Latency
+  short: The delay before data arrives. Distance sets a floor on it, because light in fibre covers about 200 km per millisecond.
+  lesson: /network/routing-and-gateways/
+- id: source-nat
+  term: Source NAT
+  short: NAT that rewrites the source address of outgoing packets, so many private machines leave through one public address.
+  lesson: /network/nat/
+- id: destination-nat
+  term: Destination NAT
+  short: NAT that rewrites the destination address of incoming packets, so traffic to one public address reaches a private machine.
+  lesson: /network/nat/
+- id: port-translation
+  term: Port translation
+  short: NAT that also rewrites the source port, so thousands of connections can share one public address. Also called NAPT or PAT.
+  lesson: /network/nat/
+- id: cgnat
+  term: Carrier-grade NAT
+  short: NAT run by an internet provider, which puts many customers behind one public address. It uses the range 100.64.0.0/10.
+  lesson: /network/nat/

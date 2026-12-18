@@ -16,7 +16,7 @@
   lesson: /network/ip-addresses/
 - id: loopback
   term: Loopback address
-  short: The address 127.0.0.1, which always points at the machine you are on. localhost is its name.
+  short: An address that always points at the machine you are on, such as 127.0.0.1 or ::1. localhost is its name.
   lesson: /network/ip-addresses/
 - id: dhcp
   term: DHCP
@@ -36,5 +36,5 @@
   lesson: /network/dns/
 - id: nat
   term: NAT
-  short: Network address translation. A router rewrites private source addresses to a public one when traffic leaves.
+  short: Network address translation. A router rewrites the addresses on packets as they pass, most often swapping private source addresses for one public address.
   lesson: /network/nat/

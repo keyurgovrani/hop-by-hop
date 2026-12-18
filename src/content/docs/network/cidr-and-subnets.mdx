@@ -1,0 +1,187 @@
+---
+title: CIDR and subnets
+description: How one line like 10.0.0.0/16 names a whole range of addresses, and how to cut that range into subnets.
+sidebar:
+  order: 2
+interchange: [cloud]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+import CidrExplorer from '@components/widgets/CidrExplorer.tsx';
+
+<Term id="cidr">CIDR</Term>, Classless Inter-Domain Routing, is the way to write a whole range of IP addresses as one address, a slash and a number, such as `10.0.0.0/16`. You meet it when a partner asks which range to allowlist, when you create a cloud network, and when a firewall rule says `0.0.0.0/0`.
+
+<FrontendTerms to="a glob pattern such as src/**/*.ts">
+  A glob is one short pattern that matches many file paths. A CIDR block is one short pattern that matches many addresses. `10.0.0.0/16` matches every address that starts with `10.0`, the way `src/**` matches every file under `src`.
+
+  **Where it stops being true.** A glob matches characters. CIDR matches bits, and the dots in an address are only there for people. So `10.0.0.0/20` ends in the middle of the third number, at `10.0.15.255`, which no glob would ever do.
+</FrontendTerms>
+
+## How it works
+
+An IPv4 address is 32 bits, as the [IP addresses](/network/ip-addresses/) lesson showed. The number after the slash is the <Term id="prefix-length">prefix length</Term>. It says how many bits, counted from the left, are fixed. Every address in the range shares those bits. The bits that are left over are free, and each free bit doubles the number of addresses.
+
+So the size of a range is 2 raised to the number of free bits. `10.0.0.0/16` fixes 16 bits and leaves 16 free, which gives 2<sup>16</sup>, or 65,536 addresses, from `10.0.0.0` to `10.0.255.255`.
+
+| Prefix | Free bits | Addresses | Typical use |
+|---|---|---|---|
+| `/32` | 0 | 1 | One machine, such as a single allowlisted server |
+| `/28` | 4 | 16 | The smallest subnet some clouds allow |
+| `/24` | 8 | 256 | A home network or one small subnet |
+| `/20` | 12 | 4,096 | A subnet for a busy cluster |
+| `/16` | 16 | 65,536 | A whole cloud network |
+| `/0` | 32 | 4,294,967,296 | Every IPv4 address there is |
+
+Two rows deserve a second look. A `/32` is one address. A partner who wants to allow exactly one server writes `198.51.100.20/32`. A `/0` fixes no bits at all, so it matches everything. In a route table it means "anywhere else", and in a firewall rule it means "anyone on the internet".
+
+Older tools show the same idea as a <Term id="subnet-mask">subnet mask</Term>. The mask writes the fixed bits as 1s and the free bits as 0s, in the usual dotted form. A `/24` is `255.255.255.0` and a `/16` is `255.255.0.0`. On macOS, `ifconfig` prints the mask in hexadecimal, so `/24` appears as `0xffffff00`.
+
+### Cutting a range into subnets
+
+A <Term id="subnet">subnet</Term> is a smaller range cut out of a larger one. Each extra bit of prefix halves the range. A `/16` splits into two `/17`s, four `/18`s or 256 `/24`s. Cloud networks use this all the time. You give the whole network one `/16`, then carve subnets for public machines, private machines and databases.
+
+<Flow
+  title="One cloud network split into subnets"
+  caption="The network owns 10.0.0.0/16. Each subnet takes one quarter of it, and each machine gets an address from its own subnet."
+  nodes={[
+    { id: 'web', label: 'shop-web', detail: '10.0.0.10', highlight: true },
+    { id: 'api', label: 'shop-api', detail: '10.0.64.12' },
+    { id: 'db', label: 'Database', detail: '10.0.128.5' },
+  ]}
+  edges={[
+    { from: 'web', to: 'api' },
+    { from: 'api', to: 'db' },
+  ]}
+  boundaries={[
+    { id: 'vpc', label: 'Cloud network, 10.0.0.0/16', nodes: ['web', 'api', 'db'] },
+    { id: 'public', label: 'Public subnet, 10.0.0.0/18', nodes: ['web'] },
+    { id: 'private', label: 'Private subnet, 10.0.64.0/18', nodes: ['api'] },
+    { id: 'data', label: 'Data subnet, 10.0.128.0/18', nodes: ['db'] },
+  ]}
+/>
+
+Subnets inside one network must not overlap, and neither may two networks you plan to join with a VPN or a peering link. If both sides use `10.0.0.0/16`, a packet for `10.0.4.7` has two possible homes, and the machine picks the wrong one.
+
+Not every address in a subnet is yours to use. On a classic network the first address names the network and the last is the broadcast address. Cloud providers keep a few more.
+
+| Provider | Addresses kept in each IPv4 subnet | Smallest IPv4 subnet |
+|---|---|---|
+| AWS | 5: the first four and the last | `/28` |
+| Google Cloud | 4: the first two and the last two | `/29` |
+| Azure | 5: the first four and the last | `/29` |
+
+A `/24` subnet on AWS therefore has 251 usable addresses, not 256.
+
+IPv6 uses the same notation. A single address is `/128`, `::/0` means every IPv6 address, and a normal subnet is a `/64`.
+
+Try it yourself. Type `10.0.0.0/20` and see where the range ends, then test whether `10.0.17.4` falls inside it.
+
+<CidrExplorer client:visible />
+
+## See it yourself
+
+Python's standard library does CIDR maths on Linux and macOS alike. Ask for the mask, the size and the first and last address of a range.
+
+```sh frame="terminal" title="Size up a range"
+python3 -c "import ipaddress; net = ipaddress.ip_network('10.0.0.0/16'); print(net.netmask, net.num_addresses, net[0], net[-1])"
+```
+
+```text
+255.255.0.0 65536 10.0.0.0 10.0.255.255
+```
+
+Split the same range into four subnets, then check whether one address falls inside one of them.
+
+```sh frame="terminal" title="Split a range and test an address"
+python3 -c "import ipaddress; print(list(ipaddress.ip_network('10.0.0.0/16').subnets(new_prefix=18)))"
+python3 -c "import ipaddress; print(ipaddress.ip_address('10.0.130.7') in ipaddress.ip_network('10.0.128.0/18'))"
+```
+
+```text
+[IPv4Network('10.0.0.0/18'), IPv4Network('10.0.64.0/18'), IPv4Network('10.0.128.0/18'), IPv4Network('10.0.192.0/18')]
+True
+```
+
+`new_prefix=18` adds two bits to the prefix, and two bits make four subnets. The second command prints `True` because `10.0.130.7` sits between `10.0.128.0` and `10.0.191.255`.
+
+Last, look at the range your own machine is on. On Linux, `ip -4 addr` prints it as `192.168.1.20/24`. On macOS, use `ifconfig`.
+
+```sh frame="terminal" title="Your own subnet on macOS"
+ifconfig en0 inet
+```
+
+```text
+en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+	options=6460<TSO4,TSO6,CHANNEL_IO,PARTIAL_CSUM,ZEROINVERT_CSUM>
+	inet 192.168.1.20 netmask 0xffffff00 broadcast 192.168.1.255
+```
+
+`0xffffff00` is 24 one-bits, so this machine sits in `192.168.1.0/24`.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| After you join a VPN, private addresses at work or printers at home stop answering | The home network and the work network use overlapping ranges, so one route hides the other | Compare the two ranges in `ip route` or `netstat -rn`. Look for the same range listed twice |
+| The cloud console refuses a new subnet and says the range conflicts or overlaps | Another subnet in the network already holds part of that range | List the existing subnets and pick a range that sits outside all of them |
+| New machines or pods fail to start with a message about no free IP addresses | The subnet is full. Small subnets fill fast once the provider keeps its share | Count the usable addresses for the prefix, then plan a larger subnet |
+| A rule meant for one server lets in a whole range | The rule says `/24` where it should say `/32`, or a tool rounded `203.0.113.7/24` down to `203.0.113.0/24` | Read the stored rule back and check the prefix. One machine is always `/32` |
+
+## Words to know
+
+<Terms ids={['cidr', 'prefix-length', 'subnet-mask', 'subnet', 'private-address', 'ip-address']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'count-22',
+      question: 'How many addresses does `192.168.4.0/22` hold?',
+      options: ['22', '256', '1,024', '4,096'],
+      answer: 2,
+      explanation: 'A /22 leaves 32 minus 22, which is 10 free bits. 2 to the 10th power is 1,024.',
+    },
+    {
+      id: 'inside-range',
+      question: 'Is `10.0.17.4` inside `10.0.0.0/20`?',
+      options: [
+        'Yes, because it starts with 10.0',
+        'No, because a /20 ends at 10.0.15.255',
+        'Yes, because every 10.x address is private',
+        'It depends on the subnet mask',
+      ],
+      answer: 1,
+      explanation: 'A /20 has 4,096 addresses, which is 16 blocks of 256. It runs from 10.0.0.0 to 10.0.15.255, so 10.0.17.4 is outside.',
+    },
+    {
+      id: 'one-server',
+      question: 'A partner will allow exactly one of your servers, at `198.51.100.20`. What should their rule say?',
+      options: ['`198.51.100.20/0`', '`198.51.100.0/24`', '`198.51.100.20/32`', '`198.51.100.20/24`'],
+      answer: 2,
+      explanation: 'A /32 fixes all 32 bits, so it matches one address. A /0 matches every address, and a /24 lets in 256.',
+    },
+    {
+      id: 'overlap',
+      question: 'Two cloud networks both use `10.0.0.0/16`, and you peer them. What goes wrong?',
+      options: [
+        'Nothing, because peering hides the addresses',
+        'Packets slow down because the ranges are large',
+        'An address such as `10.0.4.7` could be in either network, so routing cannot tell where to send it',
+        'Both networks lose their public addresses',
+      ],
+      answer: 2,
+      explanation: 'Routing picks a destination by address range. Two networks with the same range give the same address two homes, so most providers refuse to peer them at all.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [RFC 4632, Classless Inter-domain Routing](https://www.rfc-editor.org/rfc/rfc4632) defines the prefix notation and the idea of a prefix length.
+- [Subnet CIDR blocks, Amazon VPC](https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html) lists the size limits and the five addresses AWS keeps in each subnet.
+- [Subnets, Google Cloud VPC](https://docs.cloud.google.com/vpc/docs/subnets) explains primary ranges and the four addresses Google Cloud keeps.
+- [Azure Virtual Network FAQ](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq) covers subnet sizes and Azure's reserved addresses.

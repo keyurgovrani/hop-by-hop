@@ -1,0 +1,173 @@
+---
+title: Incident response
+description: The order of steps when something may have been breached, from stopping the damage to the review afterwards.
+sidebar:
+  order: 20
+interchange: [operations]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+A security incident is an event where someone may have gained access they should not have, or data may have left where it belongs. Incident response is the order of steps a team follows when that happens. Frontend engineers are often the first to notice, through a key in a public commit, API calls nobody recognises or a script on a page that nobody added.
+
+<FrontendTerms to="rolling back a bad release">
+  When a release breaks production, you roll back first and debug later. Incident response starts the same way. Stop the damage, then find out what happened.
+
+  **Where it stops being true.** A rollback fixes a bug. It does not undo an attacker who already copied a key or created a new account, and those survive any redeploy. And while a broken release can be thrown away, a breached machine holds evidence you need to keep.
+</FrontendTerms>
+
+## How it works
+
+Most teams work through the same stages. They come from the incident handling guide that NIST, the US standards body, published in 2012. Its 2025 revision folds incident response into a wider risk framework, but the stages below are still how most teams run an incident.
+
+1. **Prepare.** Before anything happens, decide who is on call, where logs live and how long they are kept, and who can revoke which credentials.
+2. **Detect and analyse.** Confirm that something really happened, and how far it reaches.
+3. **Contain.** <Term id="containment">Containment</Term> stops the damage from growing. Deactivate a leaked key, disable an account, block an address or take a machine off the network.
+4. **Remove.** <Term id="eradication">Eradication</Term> removes what the attacker left behind, such as a new access key, a new user, an SSH key or a malicious package version.
+5. **Recover.** Bring systems back from known-good sources, with new credentials, and watch them closely.
+6. **Review.** Write down what happened and what will change, without blaming people. The lesson on [incidents and postmortems](/operations/incidents-and-postmortems/) covers running the review.
+
+The most common incident a frontend engineer starts is a leaked credential. Here is that path.
+
+<Sequence
+  client:visible
+  title="A cloud key leaks in a public commit"
+  caption="Contain first, then use the audit log to learn what the key did, then remove anything new before you recover."
+  actors={[
+    { id: 'scanner', label: 'Secret scanner' },
+    { id: 'oncall', label: 'On-call engineer' },
+    { id: 'iam', label: 'Cloud IAM' },
+    { id: 'audit', label: 'Audit log' },
+    { id: 'app', label: 'shop-api' },
+  ]}
+  messages={[
+    { from: 'scanner', to: 'oncall', label: 'Key in public commit', note: "Treat the key as stolen from the moment it was pushed, not from the moment you noticed." },
+    { from: 'oncall', to: 'iam', label: 'Deactivate the key', note: "Containment. shop-api may fail until it has a new key. A short outage costs less than a working stolen key." },
+    { from: 'oncall', to: 'audit', label: 'What did this key do?', note: "Search from the time of the commit until now, filtered by the key id." },
+    { from: 'audit', to: 'oncall', label: 'CreateAccessKey from 203.0.113.50', note: "An unknown address created a second key. That is an indicator of compromise, and the attacker now holds a key you did not leak." },
+    { from: 'oncall', to: 'iam', label: 'Delete the second key', note: "Eradication. Revoking only the leaked key would have left this one working." },
+    { from: 'oncall', to: 'app', label: 'Deploy a new key', note: "Recovery. Issue a fresh credential, ideally a short-lived one, and confirm shop-api is healthy." },
+  ]}
+/>
+
+Three habits decide whether this goes well.
+
+**Rotate everything the attacker could read.** Rotation means issuing a new credential and retiring the old one. For a routine rotation you add the new one first, then retire the old. For a leak you retire the old one first, even if something breaks, because every minute it works helps the attacker. If a whole machine was breached, every secret on that machine counts as leaked. The lesson on [rotation and revocation](/identity/rotation-and-revocation/) covers the order in detail.
+
+**Keep evidence before you clean up.** Copy the logs, take a disk snapshot of a breached machine, and keep a timeline in UTC of what you saw and what you did. An <Term id="indicator-of-compromise">indicator of compromise</Term>, such as an unknown address or a new key, is only useful if you can search for it later. Deleting the machine first destroys the answer to "what did they take?"
+
+**Bring the right people in early.** Many laws and contracts set a deadline for reporting a breach of personal data. Under GDPR the deadline is 72 hours from becoming aware. The lesson on [compliance](/security/compliance/) explains why that clock matters.
+
+## See it yourself
+
+Find every commit that contains a leaked value. `-S` searches the changes, not only the current files.
+
+```sh frame="terminal" title="Find where a secret entered git history"
+git log -S '<first-8-characters-of-the-key>' --all --oneline
+```
+
+```text
+4e1a9c2 Remove debug config
+b73f05d Add deploy script
+```
+
+The older commit, `b73f05d`, added the key and the newer one removed it. The key was public from the moment `b73f05d` was pushed, and removing it later does not change that. Clones and forks already have it, so rotation is the only fix.
+
+Contain the key, then ask the audit log what it did. On AWS, the commands look like this.
+
+```sh frame="terminal" title="Deactivate a key and read its history"
+aws iam update-access-key --user-name deploy-bot --access-key-id <access-key-id> --status Inactive
+aws cloudtrail lookup-events --region us-east-1 \
+  --lookup-attributes AttributeKey=AccessKeyId,AttributeValue=<access-key-id> \
+  --start-time 2026-03-14T08:00:00Z \
+  --query 'Events[].[EventTime,EventName]' --output text
+```
+
+```text
+2026-03-14T09:15:37+00:00	CreateAccessKey
+2026-03-14T09:13:02+00:00	ListBuckets
+2026-03-14T09:12:44+00:00	GetCallerIdentity
+```
+
+The newest event is first. The key checked who it was, listed storage buckets, then created a new access key, which is now your eradication target. This lookup covers the last 90 days of management events in one Region. CloudTrail records IAM calls such as `CreateAccessKey` in `us-east-1`, and most other calls in the Region where they ran, so repeat the lookup for every Region you use. Other clouds keep the same record under other names.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Who called which API, and when | CloudTrail | Cloud Audit Logs | Activity log |
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| The leaked key is revoked, yet unknown calls continue | The attacker created another credential before you contained | The audit log for new keys, users or roles created after the leak |
+| The app fails after you rotate a secret | It still uses the old value, or caches it | Which secret version the running app loaded, then restart or redeploy it |
+| Nobody can say when the incident started | Logs were not kept long enough, or clocks disagree | Log retention settings, and timestamps converted to UTC |
+| A breached server was rebuilt and nothing is left to examine | Cleanup came before evidence | Snapshot and copy logs before any rebuild next time |
+
+## Words to know
+
+<Terms ids={['containment', 'eradication', 'indicator-of-compromise', 'blast-radius']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'leak-order',
+      question: 'A cloud key was pushed to a public repository an hour ago. What comes first?',
+      options: [
+        'Rewrite git history to remove it',
+        'Deactivate the key, even if the app breaks',
+        'Write the postmortem',
+        'Wait to see whether anyone uses it',
+      ],
+      answer: 1,
+      explanation: 'Containment comes first. Rewriting history does not help, because clones and forks already hold the key.',
+    },
+    {
+      id: 'persistence',
+      question: 'You revoked the leaked key, but the audit log shows the attacker created a second key before that. What is the next step?',
+      options: [
+        'Delete the second key and look for any other new credentials or users',
+        'Nothing, the leaked key is revoked',
+        'Rotate the leaked key again',
+        'Restart the app',
+      ],
+      answer: 0,
+      explanation: 'Eradication removes what the attacker added. Revoking only the original key leaves their own key working.',
+    },
+    {
+      id: 'evidence',
+      question: 'Why snapshot a breached server before rebuilding it?',
+      options: [
+        'Snapshots make the rebuild faster',
+        'Cloud providers require it for billing',
+        'The disk and logs are the evidence of what the attacker did and took',
+        'It removes the attacker',
+      ],
+      answer: 2,
+      explanation: 'A rebuild destroys the evidence. Without it, you cannot say what was accessed or whether you removed everything.',
+    },
+    {
+      id: 'routine-vs-leak',
+      question: 'How does rotation after a leak differ from routine rotation?',
+      options: [
+        'It does not differ',
+        'After a leak you keep both credentials active for a week',
+        'Routine rotation needs no new credential',
+        'After a leak you retire the old credential first, accepting a short outage',
+      ],
+      answer: 3,
+      explanation: 'Routine rotation adds the new credential first to avoid downtime. After a leak, every minute the old one works helps the attacker.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [SP 800-61 Rev. 3, Incident Response Recommendations, NIST](https://csrc.nist.gov/pubs/sp/800/61/r3/final) is the current guidance, built on the NIST Cybersecurity Framework 2.0.
+- [lookup-events, AWS CLI reference](https://docs.aws.amazon.com/cli/latest/reference/cloudtrail/lookup-events.html) documents the audit log query used above.
+- [update-access-key, AWS CLI reference](https://docs.aws.amazon.com/cli/latest/reference/iam/update-access-key.html) shows how to deactivate a key without deleting it.

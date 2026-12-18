@@ -1,0 +1,201 @@
+---
+title: Supply chain security
+description: Knowing what code you ship that you did not write, where it came from, and where a vulnerable copy can hide.
+sidebar:
+  order: 18
+interchange: [delivery]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Most of the code you ship, somebody else wrote. Supply chain security means knowing what that code is, where it came from and when it changes. A flaw or a malicious change in any of it runs with the same access as your own code.
+
+<FrontendTerms to="node_modules">
+  You add five packages and `node_modules` fills with eight hundred. Each of them runs inside your app, and some run install scripts on your laptop the moment you install them.
+
+  **Where it stops being true.** `node_modules` only shows npm packages. A build tool can carry its own copies of libraries inside one bundled file. A CLI you download is one compiled binary. A container base image brings operating system packages. None of these show up in your lockfile.
+</FrontendTerms>
+
+## How it works
+
+A <Term id="direct-dependency">direct dependency</Term> is a package you name in your own `package.json`. A <Term id="transitive-dependency">transitive dependency</Term> is one you get because a package you chose depends on it. Most of your tree is transitive, and most findings land there.
+
+<Flow
+  title="Three ways one library reaches your app"
+  caption="example-parser arrives as a normal transitive package, as a copy bundled inside a build tool, and as code compiled into a binary. Only the first is in your lockfile."
+  direction="column"
+  nodes={[
+    { id: 'app', label: 'shop-web', detail: 'your code' },
+    { id: 'preview', label: 'markdown-preview', detail: 'direct dependency' },
+    { id: 'parser', label: 'example-parser', detail: 'transitive, in lockfile' },
+    { id: 'cli', label: 'build-cli', detail: 'direct, ships one dist file' },
+    { id: 'bundled', label: 'example-parser copy', detail: 'bundled inside build-cli', highlight: true },
+    { id: 'binary', label: 'deploy-tool binary', detail: 'library compiled in', highlight: true },
+  ]}
+  edges={[
+    { from: 'app', to: 'preview' },
+    { from: 'preview', to: 'parser' },
+    { from: 'app', to: 'cli' },
+    { from: 'cli', to: 'bundled' },
+    { from: 'app', to: 'binary', label: 'CI downloads' },
+  ]}
+/>
+
+The highlighted copies are the ones people miss. When a tool bundles its dependencies into one file, or compiles them into a binary, the library has no entry in your lockfile and no folder in `node_modules`. `npm audit` cannot see it. Upgrading the library in your own project changes nothing, because the tool carries its own copy. The fix arrives only when the tool's maintainer rebuilds with the fixed library and you install that release. Scan built artifacts, such as images and binaries, as well as lockfiles.
+
+A fix can also arrive for one CPU architecture before another. Code that runs natively is built once per architecture, usually `amd64` for most servers and `arm64` for Apple silicon laptops and many cloud machines. npm packages with native code often publish one package per platform, picked by the `os` and `cpu` fields. A <Term id="multi-platform-image">multi-platform image</Term> is one tag that points at a separate image for each platform. If only one of those gets rebuilt, the same tag is fixed on one machine and still vulnerable on another.
+
+<Flow
+  title="One tag, two platforms, one fix"
+  caption="The amd64 image was rebuilt with the fix. The arm64 image behind the same tag was not."
+  nodes={[
+    { id: 'tag', label: 'shop-api:1.8.2', detail: 'one tag in the registry' },
+    { id: 'amd', label: 'amd64 server', detail: 'new digest, fixed' },
+    { id: 'arm', label: 'arm64 laptop', detail: 'old digest, still vulnerable', highlight: true },
+  ]}
+  edges={[
+    { from: 'tag', to: 'amd', label: 'pull' },
+    { from: 'tag', to: 'arm', label: 'pull' },
+  ]}
+/>
+
+A <Term id="lockfile">lockfile</Term>, `package-lock.json` for npm, records the exact version, download URL and checksum of every package in the tree. Commit it. Run `npm ci` in CI, which installs exactly what the lockfile says, fails when it disagrees with `package.json` and never rewrites it. Without a lockfile, a new transitive version can enter a build that nobody reviewed.
+
+<Term id="typosquatting">Typosquatting</Term> is publishing a harmful package under a name one typo away from a popular one. Copy package names from the project's own docs. Before you add a package, check its registry page for a linked source repository, its publisher and its history. Read new names in lockfile diffs during review.
+
+Malicious versions of real packages also get published, usually after a maintainer account is taken over. They tend to be found and pulled within days. A <Term id="minimum-release-age">minimum release age</Term> makes your installs skip versions younger than a set time.
+
+```ini title=".npmrc"
+# npm: only install versions published more than 3 days ago.
+min-release-age=3
+```
+
+```yaml title="pnpm-workspace.yaml"
+# pnpm: the same rule in minutes, with an exception for an urgent fix.
+minimumReleaseAge: 4320
+minimumReleaseAgeExclude:
+  - example-parser
+```
+
+Install scripts are the other common path in. Setting `ignore-scripts=true` stops npm from running the scripts packages declare, at the cost of breaking the few packages that build native code at install.
+
+Last, keep an <Term id="sbom">SBOM</Term>, a software bill of materials, for everything you ship. It lists every component and version in a standard format, SPDX or CycloneDX. When a new CVE lands, you search your SBOMs instead of every repository. The lesson on [image security](/containers/image-security/) covers SBOMs for images.
+
+## See it yourself
+
+Write an SBOM for an npm project, then search it.
+
+```sh frame="terminal" title="Create and query an SBOM"
+npm sbom --sbom-format cyclonedx --omit dev > sbom.json
+jq '.components | length' sbom.json
+jq -r '.components[] | select(.name == "example-parser") | .version' sbom.json
+```
+
+```text
+312
+1.4.2
+```
+
+The project ships 312 components, and one of them is `example-parser` 1.4.2. Keep this file with each release, so you can answer "did we ship it?" for old versions too.
+
+Next, check each platform behind an image tag.
+
+```sh frame="terminal" title="List the images behind one tag"
+docker buildx imagetools inspect registry.example.com/shop-api:1.8.2
+```
+
+```text
+Name:      registry.example.com/shop-api:1.8.2
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:5d0c2f1e...
+
+Manifests:
+  Name:      registry.example.com/shop-api:1.8.2@sha256:3f1c9a07...
+  MediaType: application/vnd.oci.image.manifest.v1+json
+  Platform:  linux/amd64
+
+  Name:      registry.example.com/shop-api:1.8.2@sha256:9b0e44d2...
+  MediaType: application/vnd.oci.image.manifest.v1+json
+  Platform:  linux/arm64
+```
+
+Each platform has its own digest. Scan each one, because a clean result for `linux/amd64` says nothing about `linux/arm64`.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `npm audit` is clean, but an image scan flags the same library | A copy is bundled in a tool, compiled into a binary or installed by the base image | Which file or layer the image scanner points at |
+| CI on `amd64` is clean, while scans on `arm64` laptops still flag a package | The fix shipped for one architecture first | `docker buildx imagetools inspect`, then scan each platform's digest |
+| `npm ci` fails and says the lockfile is out of sync | `package.json` changed without a matching lockfile | Run `npm install`, then commit both files together |
+| The installer cannot find a version that was released yesterday | The minimum release age skips it | Wait, or add a reviewed exception for an urgent fix |
+| A pull request adds a package whose name is one letter off a popular one | Possible typosquatting | The package's registry page, publisher and source repository |
+
+## Words to know
+
+<Terms ids={['direct-dependency', 'transitive-dependency', 'lockfile', 'typosquatting', 'minimum-release-age', 'sbom', 'multi-platform-image']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'bundled-copy',
+      question: 'You upgrade `example-parser` in your project, but a scanner still finds the old version inside `build-cli`. Why?',
+      options: [
+        'The lockfile was not committed',
+        'build-cli bundles its own copy, which only a new build-cli release can replace',
+        'npm caches old versions forever',
+        'The scanner reads package.json, not the lockfile',
+      ],
+      answer: 1,
+      explanation: 'A bundled or compiled copy belongs to the tool. Your own upgrade does not reach inside it.',
+    },
+    {
+      id: 'arch-fix',
+      question: 'The fixed image is out and CI on amd64 is clean. An arm64 laptop pulling the same tag still runs the old library. What happened?',
+      options: [
+        'Tags are cached on laptops forever',
+        'arm64 cannot run patched code',
+        'Only the amd64 image behind the tag was rebuilt',
+        'The registry is down',
+      ],
+      answer: 2,
+      explanation: 'A multi-platform tag points at one image per platform. Each one has to be rebuilt and scanned.',
+    },
+    {
+      id: 'release-age',
+      question: 'What does a minimum release age protect against?',
+      options: [
+        'A malicious new version that gets found and removed within days of publishing',
+        'Old versions with known CVEs',
+        'Typos in package names',
+        'Slow installs',
+      ],
+      answer: 0,
+      explanation: 'Waiting a few days lets others find a bad release before it reaches your builds.',
+    },
+    {
+      id: 'npm-ci',
+      question: 'Why use `npm ci` in a pipeline instead of `npm install`?',
+      options: [
+        'It is the only command that runs tests',
+        'It installs exactly the lockfile and fails if package.json disagrees, so nothing unreviewed slips in',
+        'It skips transitive dependencies',
+        'It updates every package to the newest version',
+      ],
+      answer: 1,
+      explanation: 'npm ci never rewrites the lockfile. The build gets the tree someone reviewed.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [package-lock.json, npm Docs](https://docs.npmjs.com/cli/v11/configuring-npm/package-lock-json) explains what the lockfile records and why to commit it.
+- [npm config, npm Docs](https://docs.npmjs.com/cli/v11/using-npm/config) documents `min-release-age`, `before` and `ignore-scripts`.
+- [Multi-platform builds, Docker Docs](https://docs.docker.com/build/building/multi-platform/) shows how one tag holds an image per platform.
+- [A03:2025 Software Supply Chain Failures, OWASP](https://top10.owasp.org/2025/A03_2025-Software_Supply_Chain_Failures/) lists the risks and prevention steps for this category.

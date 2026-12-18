@@ -1,0 +1,192 @@
+- id: origin
+  term: Origin
+  short: The scheme, host and port of a URL together, such as https://shop.example.com:443. Two URLs share an origin only when all three match.
+  lesson: /security/same-origin-cors-csp/
+- id: same-origin-policy
+  term: Same-origin policy
+  short: The browser rule that stops a script on one origin from reading responses that come from another origin.
+  lesson: /security/same-origin-cors-csp/
+- id: cors
+  term: CORS
+  short: Cross-Origin Resource Sharing. Response headers a server sends to let pages on named other origins read its responses.
+  lesson: /security/same-origin-cors-csp/
+- id: preflight-request
+  term: Preflight request
+  short: An OPTIONS request the browser sends before a cross-origin request that is not simple, to ask the server whether the real request is allowed.
+  lesson: /security/same-origin-cors-csp/
+- id: csp
+  term: CSP
+  short: Content Security Policy. A response header that tells the browser which scripts and other resources a page may load and run.
+  lesson: /security/same-origin-cors-csp/
+- id: cookie
+  term: Cookie
+  short: A small named value a server stores in the browser with Set-Cookie. The browser sends it back on later requests to that server.
+  lesson: /security/cookies-and-sessions/
+- id: httponly
+  term: HttpOnly
+  short: A cookie attribute that hides the cookie from JavaScript. The browser still sends it with requests.
+  lesson: /security/cookies-and-sessions/
+- id: secure-attribute
+  term: Secure attribute
+  short: A cookie attribute that tells the browser to send the cookie only over HTTPS.
+  lesson: /security/cookies-and-sessions/
+- id: samesite
+  term: SameSite
+  short: A cookie attribute, Strict, Lax or None, that decides whether the browser sends the cookie on requests that start on another site.
+  lesson: /security/cookies-and-sessions/
+- id: session-hijacking
+  term: Session hijacking
+  short: Using someone else's session cookie or token to act as them. The server cannot tell the copy from the original.
+  lesson: /security/cookies-and-sessions/
+- id: xss
+  term: XSS
+  short: Cross-site scripting. A flaw where text from a user reaches a page as code, so the browser runs it with the page's access.
+  lesson: /security/xss-and-injection/
+- id: injection
+  term: Injection
+  short: Any flaw where data is joined into a command, query or page and the receiver reads part of it as instructions.
+  lesson: /security/xss-and-injection/
+- id: output-encoding
+  term: Output encoding
+  short: Turning special characters into a safe form for the place they land, such as &lt; for < in HTML, so the receiver reads them as text.
+  lesson: /security/xss-and-injection/
+- id: parameterized-query
+  term: Parameterized query
+  short: A database query whose text has placeholders such as $1, with the values sent separately, so a value can never change the query.
+  lesson: /security/xss-and-injection/
+- id: template-injection
+  term: Template injection
+  short: A flaw where user text becomes part of a template's source instead of its data, so the template engine runs it.
+  lesson: /security/xss-and-injection/
+- id: ssrf
+  term: SSRF
+  short: Server-side request forgery. A flaw where a user picks the address a server fetches, and makes the server call places only it can reach.
+  lesson: /security/ssrf/
+- id: open-redirect
+  term: Open redirect
+  short: A redirect that sends the visitor to any URL named in the request, so a trusted link can land on a stranger's site.
+  lesson: /security/open-redirects-and-csrf/
+- id: csrf
+  term: CSRF
+  short: Cross-site request forgery. Another site makes the visitor's browser send a request to your app, and the browser attaches your cookies.
+  lesson: /security/open-redirects-and-csrf/
+- id: csrf-token
+  term: CSRF token
+  short: A secret, unpredictable value the server ties to a session and expects back on every request that changes data.
+  lesson: /security/open-redirects-and-csrf/
+- id: owasp-top-ten
+  term: OWASP Top Ten
+  short: A list of the ten most important web application risk categories, published by the OWASP Foundation every few years.
+  lesson: /security/owasp-top-ten/
+- id: cwe
+  term: CWE
+  short: Common Weakness Enumeration. A catalogue of kinds of software weakness, each with a number such as CWE-79 for cross-site scripting.
+  lesson: /security/owasp-top-ten/
+- id: cve
+  term: CVE
+  short: Common Vulnerabilities and Exposures. A public id in the form CVE-year-number that names one known flaw in one product.
+  lesson: /security/vulnerability-management/
+- id: cvss
+  term: CVSS
+  short: Common Vulnerability Scoring System. A score from 0.0 to 10.0, plus a vector string, that rates how severe a flaw is.
+  lesson: /security/vulnerability-management/
+- id: sast
+  term: SAST
+  short: Static application security testing. Tools that read source code without running it and flag risky patterns.
+  lesson: /security/vulnerability-management/
+- id: dast
+  term: DAST
+  short: Dynamic application security testing. Tools that send requests to a running app from the outside and watch how it answers.
+  lesson: /security/vulnerability-management/
+- id: sca
+  term: SCA
+  short: Software composition analysis. Tools that list the packages your code uses and match their versions against known flaws.
+  lesson: /security/vulnerability-management/
+- id: penetration-test
+  term: Penetration test
+  short: A time-boxed test where hired security testers try to break into a system the way an attacker would, then report what worked.
+  lesson: /security/vulnerability-management/
+- id: false-positive
+  term: False positive
+  short: A finding a tool reports that turns out not to be a real, reachable flaw in your system.
+  lesson: /security/vulnerability-management/
+- id: accepted-exception
+  term: Accepted exception
+  short: A known finding that the owner decides not to fix yet, written down with a reason, an approver and an expiry date.
+  lesson: /security/vulnerability-management/
+- id: direct-dependency
+  term: Direct dependency
+  short: A package your project lists by name in its own package.json.
+  lesson: /security/supply-chain/
+- id: transitive-dependency
+  term: Transitive dependency
+  short: A package you install only because another package depends on it. You never named it yourself.
+  lesson: /security/supply-chain/
+- id: lockfile
+  term: Lockfile
+  short: A file such as package-lock.json that records the exact version and checksum of every package installed, so each install is the same.
+  lesson: /security/supply-chain/
+- id: typosquatting
+  term: Typosquatting
+  short: Publishing a harmful package under a name one typo away from a popular one, waiting for someone to install it by mistake.
+  lesson: /security/supply-chain/
+- id: sbom
+  term: SBOM
+  short: Software bill of materials. A machine-readable list of every component and version inside a piece of software.
+  lesson: /security/supply-chain/
+- id: minimum-release-age
+  term: Minimum release age
+  short: A package manager setting that refuses versions published less than a set time ago, so a bad release can be caught first.
+  lesson: /security/supply-chain/
+- id: ai-agent
+  term: AI agent
+  short: A program that lets a language model choose and call tools, such as reading files, browsing pages or sending messages.
+  lesson: /security/ai-and-prompt-injection/
+- id: prompt-injection
+  term: Prompt injection
+  short: Text that a language model reads as instructions, which changes what the model does in ways its owner did not intend.
+  lesson: /security/ai-and-prompt-injection/
+- id: indirect-prompt-injection
+  term: Indirect prompt injection
+  short: Prompt injection that arrives inside content the model reads for a task, such as a web page, an email or a file.
+  lesson: /security/ai-and-prompt-injection/
+- id: sandbox
+  term: Sandbox
+  short: An isolated place to run untrusted code, with no access to your secrets, files or network unless you grant it.
+  lesson: /security/ai-and-prompt-injection/
+- id: containment
+  term: Containment
+  short: The first step of incident response. Stop the damage from growing, for example by revoking a key or cutting off a machine.
+  lesson: /security/incident-response/
+- id: eradication
+  term: Eradication
+  short: The step of incident response that removes what the attacker left, such as a planted key, a backdoor or a bad package.
+  lesson: /security/incident-response/
+- id: indicator-of-compromise
+  term: Indicator of compromise
+  short: A clue that a system was breached, such as an unknown IP address in the logs, a new access key or an unexpected file.
+  lesson: /security/incident-response/
+- id: security-control
+  term: Security control
+  short: A safeguard you can point to and test, such as required code review, multi-factor sign-in or encrypted backups.
+  lesson: /security/compliance/
+- id: soc-2
+  term: SOC 2
+  short: An audit report from an independent accountant on how a service company protects the data it handles for its customers.
+  lesson: /security/compliance/
+- id: iso-27001
+  term: ISO/IEC 27001
+  short: An international standard for running an information security management system. Companies can be certified against it.
+  lesson: /security/compliance/
+- id: gdpr
+  term: GDPR
+  short: The General Data Protection Regulation. The European Union law on handling personal data about people.
+  lesson: /security/compliance/
+- id: personal-data
+  term: Personal data
+  short: Any information about a person who can be identified, directly or indirectly, such as a name, an email or a device id.
+  lesson: /security/compliance/
+- id: audit-evidence
+  term: Audit evidence
+  short: A record that proves a control ran, such as a merged pull request with its approval, a ticket or an access review export.
+  lesson: /security/compliance/

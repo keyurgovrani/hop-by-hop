@@ -1,0 +1,251 @@
+---
+title: Server-side request forgery
+description: What happens when a user picks the address your server fetches, and why you must check the address a name resolves to.
+sidebar:
+  order: 14
+interchange: [cloud]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="ssrf">SSRF</Term>, server-side request forgery, happens when a user picks the address your server fetches. Your server sits inside a private network and can reach machines the user cannot. A link preview, a webhook URL field and an "import from URL" button are the usual places this bug lives.
+
+<FrontendTerms to="the dev-server proxy">
+  Your dev server can forward `/api` calls from the browser to a backend the browser cannot reach by itself. An SSRF bug turns your production server into that kind of proxy, for every user, aimed wherever they like.
+
+  **Where it stops being true.** Your dev proxy forwards to one target that you wrote in the config. With SSRF the user writes the target, and the server's network position does the rest.
+</FrontendTerms>
+
+## How it works
+
+A link preview takes a URL, fetches the page and shows its title. The fetch runs on your server, so it starts inside your network. If the code fetches any URL it is given, a user can name an internal address and read the answer through your app.
+
+<Flow
+  title="A link preview turned towards internal addresses"
+  caption="The user can only reach shop-api. shop-api can reach everything inside the VPC, including the metadata service."
+  nodes={[
+    { id: 'user', label: 'User browser', detail: '/preview?url=...' },
+    { id: 'api', label: 'shop-api', detail: 'link preview code', highlight: true },
+    { id: 'meta', label: 'Metadata service', detail: '169.254.169.254' },
+    { id: 'admin', label: 'admin-api', detail: '10.0.3.7' },
+  ]}
+  edges={[
+    { from: 'user', to: 'api', label: 'any URL' },
+    { from: 'api', to: 'meta', label: 'GET' },
+    { from: 'api', to: 'admin', label: 'GET' },
+  ]}
+  boundaries={[{ id: 'vpc', label: 'Private network', nodes: ['api', 'meta', 'admin'] }]}
+/>
+
+The richest target in a cloud is the metadata service. It answers on `169.254.169.254`, a link-local address that only works from the machine itself. Code on the machine can ask it for temporary cloud credentials. The lesson on [the metadata service](/cloud/instance-metadata/) explains why it is guarded. On AWS, version 2 of the service needs a token fetched with a `PUT` request first, which stops most SSRF bugs that can only send a `GET`. Turn on version 2 and turn off version 1.
+
+Now the defence. The tempting check is on the host name, such as "reject `localhost`". It fails because a name is only a pointer. Anyone who owns a domain can point a name under it at `10.0.3.7`, and the same address has many spellings. What reaches the network is an address, so check the address.
+
+The rule has four parts.
+
+1. **Prefer an allowlist.** If the feature only calls a few partners, compare the parsed host name for an exact match with an <Term id="allowlist">allowlist</Term> and refuse everything else.
+2. **Otherwise, check every resolved address.** Resolve the name, take every IPv4 and IPv6 answer, and refuse the request if any of them falls in a blocked range.
+3. **Connect to the address you checked.** A second lookup can return a different answer. That trick is <Term id="dns-rebinding">DNS rebinding</Term>, and it beats a check that runs before the fetch.
+4. **Do not follow redirects.** A public URL can answer with a redirect to an internal one. Refuse redirects, or run the full check again on each one.
+
+These are the ranges to block when you cannot use an allowlist.
+
+| Kind | IPv4 | IPv6 |
+|---|---|---|
+| <Term id="loopback">Loopback</Term> | `127.0.0.0/8` | `::1/128` |
+| <Term id="private-address">Private</Term> | `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` | `fc00::/7` |
+| Link-local, which includes the metadata service | `169.254.0.0/16` | `fe80::/10` |
+| "This network" | `0.0.0.0/8` | |
+
+The vulnerable version fetches whatever it is given.
+
+```ts title="preview.ts, vulnerable"
+app.get('/preview', async (req, res) => {
+  // Any scheme, any host, any address, and fetch follows redirects.
+  const page = await fetch(String(req.query.url));
+  res.send(await page.text());
+});
+```
+
+The fixed version checks addresses inside the connection itself. Node's `https.get` accepts a `lookup` function and calls it when it opens the socket, so the address you check is the address you connect to.
+
+```ts title="safe-fetch.ts"
+import dns from 'node:dns';
+import https from 'node:https';
+import net from 'node:net';
+
+const blocked = new net.BlockList();
+blocked.addSubnet('0.0.0.0', 8);
+blocked.addSubnet('10.0.0.0', 8);
+blocked.addSubnet('127.0.0.0', 8);
+blocked.addSubnet('169.254.0.0', 16);
+blocked.addSubnet('172.16.0.0', 12);
+blocked.addSubnet('192.168.0.0', 16);
+blocked.addSubnet('::1', 128, 'ipv6');
+blocked.addSubnet('fc00::', 7, 'ipv6');
+blocked.addSubnet('fe80::', 10, 'ipv6');
+// NAT64 prefixes wrap an IPv4 address inside an IPv6 one.
+blocked.addSubnet('64:ff9b::', 96, 'ipv6');
+blocked.addSubnet('64:ff9b:1::', 48, 'ipv6');
+
+export const isBlocked = ({ address, family }: { address: string; family: number }) =>
+  blocked.check(address, family === 6 ? 'ipv6' : 'ipv4');
+
+// Node calls this while opening the socket, so no second lookup can sneak in.
+function guardedLookup(hostname: string, options: dns.LookupOptions, callback: (...args: any[]) => void) {
+  dns.lookup(hostname, { ...options, all: true }, (error, addresses) => {
+    if (error) return callback(error);
+    const unsafe = addresses.find(isBlocked);
+    if (unsafe) return callback(new Error(`${hostname} resolves to blocked address ${unsafe.address}`));
+    if (options.all) return callback(null, addresses);
+    callback(null, addresses[0].address, addresses[0].family);
+  });
+}
+
+export function fetchPreview(target: string) {
+  const url = new URL(target);
+  if (url.protocol !== 'https:') throw new Error('Only https URLs are allowed');
+  // A URL that holds an address skips DNS, so check it here too.
+  const literal = url.hostname.replace(/^\[|\]$/g, '');
+  if (net.isIP(literal) && isBlocked({ address: literal, family: net.isIP(literal) })) {
+    throw new Error(`Blocked address ${literal}`);
+  }
+  // https.get never follows redirects, so a 3xx cannot steer it inward.
+  return new Promise((resolve, reject) => {
+    https.get(url, { lookup: guardedLookup }, resolve).on('error', reject);
+  });
+}
+```
+
+This list is the minimum. The [OWASP SSRF prevention cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) goes further, with allowlists and network rules. `BlockList` also matches IPv4 addresses written in IPv6 form, such as `::ffff:10.0.3.7`, against the IPv4 rules. Network rules are the last layer. An egress firewall that stops the preview service from reaching the metadata address or the admin subnet catches whatever the code misses.
+
+## See it yourself
+
+First, see why the name alone tells you nothing. A public-looking name can point at a private address.
+
+```sh frame="terminal" title="Resolve a name before trusting it"
+dig +short preview-target.example.com
+```
+
+```text
+10.0.3.7
+```
+
+The name sits under a public domain, but the answer is a private address. A check on the name would have passed it.
+
+Next, prove the guard with a unit test. It runs against documentation and private addresses, so nothing leaves your machine.
+
+```ts title="safe-fetch.test.ts"
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { isBlocked } from './safe-fetch.ts';
+
+test('blocks private, loopback and link-local addresses', () => {
+  assert.equal(isBlocked({ address: '10.0.3.7', family: 4 }), true);
+  assert.equal(isBlocked({ address: '127.0.0.1', family: 4 }), true);
+  assert.equal(isBlocked({ address: '169.254.169.254', family: 4 }), true);
+  assert.equal(isBlocked({ address: '::ffff:10.0.3.7', family: 6 }), true);
+  assert.equal(isBlocked({ address: 'fe80::1', family: 6 }), true);
+});
+
+test('allows a public address', () => {
+  assert.equal(isBlocked({ address: '203.0.113.10', family: 4 }), false);
+});
+```
+
+```sh frame="terminal" title="Run the test"
+node --test safe-fetch.test.ts
+```
+
+```text
+✔ blocks private, loopback and link-local addresses (0.3ms)
+✔ allows a public address (0.1ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 111.68
+```
+
+Every blocked range has a passing case, and the public documentation address gets through.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| Logs show your server fetching `169.254.169.254` or a `10.x` address for a user request | A user-supplied URL reached the network unchecked | Every place the code fetches a URL that came from a request |
+| A host-name check passes, yet the request lands on an internal machine | The check looked at the name, or a redirect moved the request | Check resolved addresses inside the connection, and turn redirects off |
+| A real partner URL is refused with "resolves to blocked address" | Inside your network, the partner's name resolves to a private address | Run `dig` from the server itself. If the partner is fixed, put it on an allowlist |
+| Calls to the metadata service fail with 401 after a change to version 2 | Old code or an old SDK still uses version 1 | Upgrade the cloud SDK, which fetches the token for you |
+
+## Words to know
+
+<Terms ids={['ssrf', 'allowlist', 'private-address', 'loopback', 'dns-rebinding', 'cidr']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'name-vs-address',
+      question: 'A preview service refuses any URL whose host is `localhost` or starts with `10.`. Why is that not enough?',
+      options: [
+        'A public-looking name can resolve to a private address, and the check never sees that address',
+        'It blocks too many public sites',
+        'Browsers send the host in lowercase',
+        'HTTPS hides the host from the server',
+      ],
+      answer: 0,
+      explanation: 'The network connects to an address, not a name. Check every address the name resolves to.',
+    },
+    {
+      id: 'rebinding',
+      question: 'Your code resolves a host, checks the address, then calls `fetch(url)`. What gap remains?',
+      options: [
+        'None, the check already ran',
+        'fetch ignores IPv6',
+        'fetch resolves the name again and may get a different, internal address',
+        'The check is too slow',
+      ],
+      answer: 2,
+      explanation: 'Two lookups can return two answers. The check must happen in the same lookup the connection uses.',
+    },
+    {
+      id: 'redirect',
+      question: 'The guarded fetch allows `https://public.example.com`, which answers with a redirect to `http://10.0.3.7/admin`. What should happen?',
+      options: [
+        'Follow it, since the first host was checked',
+        'Follow it over HTTPS instead',
+        'Retry the first URL',
+        'Refuse the redirect, or check the new destination the same way',
+      ],
+      answer: 3,
+      explanation: 'Each hop is a new destination. A redirect that skips the check undoes it.',
+    },
+    {
+      id: 'metadata',
+      question: 'Why is the metadata service the usual SSRF target in a cloud?',
+      options: [
+        'It holds the website source code',
+        'It hands out temporary cloud credentials to any code that can reach it from the machine',
+        'It is open to the internet',
+        'It runs the load balancer',
+      ],
+      answer: 1,
+      explanation: 'The service answers anyone on the machine, and your server is on the machine. Version 2 tokens and blocking link-local addresses close this path.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Server-Side Request Forgery Prevention Cheat Sheet, OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) covers allowlists, blocked ranges, DNS rebinding and redirects.
+- [Use the Instance Metadata Service, AWS](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html) shows how version 2 tokens work.
+- [net.BlockList, Node.js](https://nodejs.org/api/net.html) documents the address and subnet checks used above.
+- [A01:2025 Broken Access Control, OWASP Top Ten](https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/) is the category that now lists SSRF.

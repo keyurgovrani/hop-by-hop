@@ -1,0 +1,211 @@
+---
+title: XSS and injection
+description: How a value turns into code when something reads it twice, and how to keep data in a place where it stays data.
+sidebar:
+  order: 13
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="injection">Injection</Term> happens when your code glues a value into text that another program reads as instructions. That program might be the browser reading HTML, the database reading SQL or the shell reading a command line. Cross-site scripting is the browser version, and it is the one frontend engineers write most often.
+
+<FrontendTerms to="JSX curly braces">
+  When you write `{comment.text}` in JSX, React puts the value into the page as text. If the comment contains HTML tags, the reader sees the tags as characters. React did the safe thing for you.
+
+  **Where it stops being true.** `dangerouslySetInnerHTML`, a ref that sets `innerHTML`, a `href` built from user input, `eval`, and every template or query built on the server all skip that protection. React only guards the slot you put the value in.
+</FrontendTerms>
+
+## How it works
+
+<Term id="xss">XSS</Term>, cross-site scripting, means text from one user reaches a page as code. The browser runs that code with the page's full access, so it can read data and send requests as whoever is viewing. There are three kinds, named by where the text travels.
+
+| Kind | Where the text comes from | Where it becomes code |
+|---|---|---|
+| Stored | Saved in your database, such as a review or a display name | Every page that shows it to other users |
+| Reflected | A query parameter in the URL | The server's response to that one request |
+| DOM | `location.hash`, `location.search` or a message from another frame | Your own frontend code, in the browser |
+
+<Flow
+  title="Stored XSS from one form to every reader"
+  caption="The review is harmless while it is stored. It turns into code at the step where the page parses it as HTML."
+  nodes={[
+    { id: 'writer', label: 'Writer browser', detail: 'submits a review' },
+    { id: 'api', label: 'shop-api', detail: 'saves it as text' },
+    { id: 'db', label: 'Database', detail: 'reviews table' },
+    { id: 'web', label: 'shop-web', detail: 'review.innerHTML = text', highlight: true },
+    { id: 'reader', label: 'Reader browser', detail: 'parses it as HTML' },
+  ]}
+  edges={[
+    { from: 'writer', to: 'api', label: 'POST /reviews' },
+    { from: 'api', to: 'db', label: 'INSERT' },
+    { from: 'db', to: 'web', label: 'SELECT' },
+    { from: 'web', to: 'reader', label: 'page' },
+  ]}
+/>
+
+Every injection bug has the same shape. A value is safe while it is data. It becomes code when something evaluates it a second time: the browser parsing HTML, the JavaScript engine compiling a string, a template engine compiling template source, the database parsing SQL text or a shell splitting a command line. These places are called sinks. The fix is to hand the value to a slot where the receiver can only read it as data.
+
+Start in the browser. `innerHTML` parses its value as HTML. `textContent` does not.
+
+```ts title="greeting.ts"
+// Vulnerable: the browser parses name as HTML.
+greeting.innerHTML = `Hello, ${name}`;
+
+// Fixed: the browser shows name as text, tags and all.
+greeting.textContent = `Hello, ${name}`;
+```
+
+Building JavaScript from a string is the purest case of evaluating twice. The value starts as data and becomes part of the program.
+
+```ts title="sort.ts"
+// Vulnerable: sortKey is pasted into JavaScript source, then compiled.
+const compare = new Function('a', 'b', `return a.${sortKey} - b.${sortKey}`);
+
+// Fixed: sortKey stays data, and only known keys get through.
+const SORT_KEYS = new Set(['price', 'rating']);
+if (!SORT_KEYS.has(sortKey)) throw new Error(`Unknown sort key: ${sortKey}`);
+const compareSafe = (left: Record<string, number>, right: Record<string, number>) =>
+  left[sortKey] - right[sortKey];
+```
+
+<Term id="template-injection">Template injection</Term> is the same bug inside a template engine. A template is source code with holes in it. If user text becomes part of the source, it can fill the holes with its own code. lodash's own docs warn that `_.template` is unsafe with untrusted input.
+
+```ts title="email.ts"
+import _template from 'lodash/template';
+
+// Vulnerable: displayName becomes template source, so template tags inside it run.
+const render = _template(`<p>Hi ${displayName}</p>`);
+
+// Fixed: the template is fixed text. <%- %> inserts the name as escaped data.
+const renderSafe = _template('<p>Hi <%- displayName %></p>');
+renderSafe({ displayName });
+```
+
+SQL and shell commands follow the same rule. Send the query text and the values separately, with a <Term id="parameterized-query">parameterized query</Term>. Run programs without a shell, with each argument in its own array slot.
+
+```ts title="orders.ts"
+// Vulnerable: email is spliced into the SQL text.
+await client.query(`SELECT * FROM orders WHERE email = '${email}'`);
+
+// Fixed: $1 is a placeholder. The database never parses email as SQL.
+await client.query('SELECT * FROM orders WHERE email = $1', [email]);
+```
+
+```ts title="history.ts"
+import { exec, execFile } from 'node:child_process';
+
+// Vulnerable: a shell parses the whole string, filePath included.
+exec(`git log --format=%s -- ${filePath}`);
+
+// Fixed: no shell. filePath is one argument, after -- so it cannot pass as an option.
+execFile('git', ['log', '--format=%s', '--', filePath]);
+```
+
+Two other tools cover the cases above.
+
+- **<Term id="output-encoding">Output encoding</Term>** turns special characters into a safe form for the exact place the value lands. HTML text, an HTML attribute, a URL and a JavaScript string each need a different encoding. Your framework does this for you in normal templates.
+- **Validation** checks a value against what you expect, best as an allowlist. Use it for structure you cannot parameterize, such as a column name or a sort key. For a link, allow only `http:` and `https:` URLs.
+
+When users really must write HTML, run it through a maintained sanitizer such as DOMPurify before you render it. Add a [Content Security Policy](/security/same-origin-cors-csp/) as a second layer, so a script that slips through still fails to run.
+
+## See it yourself
+
+Find the sinks in your own code. Each hit is a place where a value may be evaluated a second time.
+
+```sh frame="terminal" title="List the sinks in a frontend codebase"
+grep -rnE "innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|new Function|eval\(" src/
+```
+
+```text
+src/components/Review.tsx:18:      <div dangerouslySetInnerHTML={{ __html: review.body }} />
+src/lib/greeting.ts:4:  greeting.innerHTML = `Hello, ${name}`;
+```
+
+For each line, ask where the value comes from. If any user can influence it, switch to a safe slot or sanitize it first. Then pin the fix with a test that feeds in markup and expects plain text back.
+
+```ts title="greeting.test.ts"
+it('shows markup in a name as text', () => {
+  renderGreeting({ element: container, name: '<b>Ada</b>' });
+  expect(container.textContent).toBe('Hello, <b>Ada</b>');
+  expect(container.querySelector('b')).toBeNull();
+});
+```
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A user's name or review shows up bold, linked or styled | The value reached an HTML sink | Find where the value is rendered, and switch to text or sanitize |
+| A search for a name with an apostrophe, such as O'Brien, returns a SQL error | The query is built by joining strings | Replace the string with a parameterized query |
+| A file name with a space breaks a script that calls another program | A shell is splitting the command line | Use `execFile` or `spawn` with an argument array |
+| The page shows `&lt;` where a `<` should be | The value was encoded twice | Store the raw value and encode it once, at output |
+| A CSP report names an inline script you did not write | Content from a user, or an unknown script, tried to run | The page URL and source in the report, then that page's sinks |
+
+## Words to know
+
+<Terms ids={['injection', 'xss', 'output-encoding', 'parameterized-query', 'template-injection', 'csp']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'evaluated-twice',
+      question: 'Which line evaluates a user value a second time as code?',
+      options: [
+        '`label.textContent = userName`',
+        '`client.query(sql, [userName])`',
+        '`execFile(\x27git\x27, [\x27log\x27, \x27--\x27, userPath])`',
+        '`new Function(\x27return \x27 + userFormula)()`',
+      ],
+      answer: 3,
+      explanation: 'The Function constructor compiles its string as JavaScript, so the user value becomes part of the program. The other lines keep the value in a data slot.',
+    },
+    {
+      id: 'react-escape-hatch',
+      question: 'React escapes values in JSX. Which of these can still lead to XSS?',
+      options: [
+        'Passing `review.body` to `dangerouslySetInnerHTML` without sanitizing',
+        'Rendering `{review.body}` inside a paragraph',
+        'Setting a CSS class from a fixed list',
+        'Calling `JSON.parse` on a response',
+      ],
+      answer: 0,
+      explanation: 'dangerouslySetInnerHTML hands the string to the HTML parser. React escaping applies only to the normal JSX slot.',
+    },
+    {
+      id: 'column-name',
+      question: 'A user picks which column to sort by. Parameters cannot hold a column name. What is the fix?',
+      options: [
+        'Escape quotes in the column name',
+        'Encode the column name as HTML',
+        'Map the choice onto a fixed list of allowed column names',
+        'Wrap the query in a try block',
+      ],
+      answer: 2,
+      explanation: 'Structure you cannot parameterize needs an allowlist. The user picks from your values and never supplies the text.',
+    },
+    {
+      id: 'template-source',
+      question: 'Why is `_template(\x27Hi \x27 + name)` unsafe while `_template(\x27Hi <%- name %>\x27)({ name })` is safe?',
+      options: [
+        'The second one runs faster',
+        'In the first, name becomes template source and is compiled. In the second, it is data that gets escaped',
+        'lodash escapes the first automatically',
+        'The second one does not use a template',
+      ],
+      answer: 1,
+      explanation: 'A template engine compiles its source. User text must arrive as data in the second call, never as part of the source.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Cross Site Scripting Prevention Cheat Sheet, OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html) covers encoding by context, safe sinks and framework escape hatches.
+- [SQL Injection Prevention Cheat Sheet, OWASP](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html) explains parameterized queries and allowlists for structure.
+- [OS Command Injection Defense Cheat Sheet, OWASP](https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html) shows how to run programs without letting input become a command.
+- [eval(), MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval) explains why evaluating strings as code is an injection sink.

@@ -1,0 +1,179 @@
+---
+title: Cookies and sessions
+description: How a cookie keeps you logged in, which attributes protect it, and why a copied request is as good as your password.
+sidebar:
+  order: 12
+interchange: [identity]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="cookie">cookie</Term> is a small named value that a server stores in your browser. The browser sends it back on every matching request, and that is how most sites remember that you logged in. Anyone who holds a copy of that cookie is logged in as you, from any machine.
+
+<FrontendTerms to="localStorage">
+  A cookie and a `localStorage` entry both keep a string in the browser. The difference is who sends it. Your code has to read `localStorage` and attach it to a request. The browser attaches a cookie to matching requests by itself.
+
+  **Where it stops being true.** Any script on the page can read `localStorage`. A cookie marked `HttpOnly` is invisible to every script, your own included. That is why session ids usually live in cookies.
+</FrontendTerms>
+
+## How it works
+
+When you log in, the server creates a session. A session is a record on the server that says who you are, found by a long random id. The server sends that id in a `Set-Cookie` response header. From then on, the browser adds a `Cookie` header with the id to each request for that site. The lesson on [sessions and tokens](/identity/sessions-and-tokens/) compares this with bearer tokens.
+
+The attributes after the value decide where the cookie goes and who can read it.
+
+| Attribute | What it does |
+|---|---|
+| `HttpOnly` | Hides the cookie from JavaScript, so `document.cookie` cannot read it. The browser still sends it, also on `fetch()` calls |
+| `Secure` | Sends the cookie only over HTTPS. `localhost` is the one exception |
+| `SameSite=Strict`, `Lax` or `None` | Decides whether the cookie goes on requests that start on another site. `None` needs `Secure` |
+| `Domain` | Left out, the cookie goes only to the host that set it. Set to `example.com`, it goes to every subdomain too |
+| `Path` | Limits the cookie to URLs under a path. It is not a security boundary |
+| `Max-Age` or `Expires` | How long the cookie lives. With neither, the browser deletes it when the session ends |
+| `__Host-` name prefix | The browser accepts the cookie only with `Secure`, `Path=/` and no `Domain` |
+
+<Term id="httponly">HttpOnly</Term> stops a script injected through cross-site scripting from reading the session id. The <Term id="secure-attribute">Secure attribute</Term> keeps the id off plain HTTP, where anyone on the same network can read it. <Term id="samesite">SameSite</Term> keeps the browser from attaching the cookie when another site triggers a request, which blunts the forgery attacks in the lesson on [open redirects and CSRF](/security/open-redirects-and-csrf/). Some browsers treat a cookie with no `SameSite` as `Lax`, but not all do, so always set it yourself.
+
+Compare a weak session cookie with a strong one.
+
+```http title="Weak"
+Set-Cookie: sid=9f2c41d07b6e4a1c; Domain=example.com; Path=/
+```
+
+```http title="Strong"
+Set-Cookie: __Host-sid=9f2c41d07b6e4a1c; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=28800
+```
+
+The weak one goes to every subdomain of `example.com`, including an old marketing site nobody patches. Any script can read it, and it travels over plain HTTP. The strong one stays on one host, hides from scripts, needs HTTPS and expires after eight hours.
+
+None of these attributes help once the value itself leaks. Using someone else's session id is <Term id="session-hijacking">session hijacking</Term>, and the server cannot tell the copy from the original. The value leaks in more places than people expect: logs that print request headers, HAR files exported from DevTools, screenshots of the Network panel, and copied commands.
+
+The copied command is the one engineers get wrong. In Chrome, you right-click a request in the Network panel and pick Copy, then Copy as cURL. The command on your clipboard repeats the headers the browser sent. That includes your session cookie, as a `-b` flag or a `Cookie` header, and any `Authorization` header. Paste it into a team chat and everyone who reads the chat can act as you until the session ends.
+
+<Sequence
+  client:visible
+  title="How a copied cURL command hands over a session"
+  caption="The cookie in the copied command works from any machine, so a chat message becomes a login."
+  actors={[
+    { id: 'browser', label: 'Your browser' },
+    { id: 'api', label: 'shop-api' },
+    { id: 'chat', label: 'Team chat' },
+    { id: 'reader', label: 'Anyone in the chat' },
+  ]}
+  messages={[
+    { from: 'api', to: 'browser', label: 'Set-Cookie: session', note: "You log in. The server stores a session and sends its id in a cookie." },
+    { from: 'browser', to: 'chat', label: 'Pasted Copy as cURL', note: "You copy a failing request to ask for help. The command carries your session id." },
+    { from: 'reader', to: 'api', label: 'Same request, same cookie', note: "Someone runs the command from their own laptop. The server sees a valid session id." },
+    { from: 'api', to: 'reader', label: '200 OK, your data', note: "The server answers as if you sent it. HttpOnly and Secure did not help, because the value itself left the browser." },
+  ]}
+/>
+
+Before you share a copied request, replace the `-b` value and any `Authorization` value with `<redacted>`. If one slipped out already, deleting the message is not enough. Log out, so the server ends that session, and tell whoever runs the service.
+
+The server has its part to play too. The OWASP session guidance asks for four things. Create a new session id at login, so an id planted before login is useless. End sessions after a period of no use and after a fixed maximum age. Invalidate the session on the server at logout, because deleting the browser's cookie does nothing to a stolen copy.
+
+## See it yourself
+
+In Chrome DevTools, open the Application panel, then Storage, then Cookies, and pick your site. Each row has `HttpOnly`, `Secure` and `SameSite` columns. A session cookie should show a tick under both `HttpOnly` and `Secure`. Then open the Network panel, click any request and open its Cookies tab to see which cookies went out with it.
+
+To read the attributes a server sets, ask for the headers.
+
+```sh frame="terminal" title="Read the Set-Cookie header"
+curl -si https://shop.example.com/ | grep -i '^set-cookie'
+```
+
+```text
+set-cookie: __Host-sid=9f2c41d07b6e4a1c; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=28800
+```
+
+Last, check a saved request for credentials before you share it.
+
+```sh frame="terminal" title="Find credentials in a copied command"
+grep -inE "(-b '|cookie:|authorization:)" request.sh
+```
+
+```text
+3:  -b '__Host-sid=9f2c41d07b6e4a1c' \
+5:  -H 'authorization: Bearer <token>' \
+```
+
+Every line it prints holds a credential. Redact those lines, then share.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A cookie set by `api.example.com` never goes out from `shop.example.org` | The request is cross-site and the cookie has `SameSite=Lax` or `Strict`, or `fetch` lacks `credentials: 'include'` | The `SameSite` value in the Application panel, then the `credentials` option of the `fetch` call |
+| The response has a `Set-Cookie`, but the cookie never shows up in the Application panel | The browser rejected it, often `SameSite=None` without `Secure`, or a `__Host-` name with a `Domain` | Compare the attributes with the rules in the table above |
+| `document.cookie` does not list the session cookie | `HttpOnly` is doing its job | Nothing. Call the API and let the browser attach it |
+| A session still works after the user logs out | The server only cleared the browser cookie | The logout handler. It must delete the session on the server |
+| A teammate's pasted command returns their data when you run it | The command carries their live session cookie | Ask them to log out now, and delete the message |
+
+## Words to know
+
+<Terms ids={['cookie', 'httponly', 'secure-attribute', 'samesite', 'session-hijacking', 'http-header']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'curl-in-chat',
+      question: 'A teammate pastes a `Copy as cURL` command into a public channel. What should happen first?',
+      options: [
+        'Nothing, the command only works from their laptop',
+        'They clear their browser cache',
+        'They log out so the server ends that session, because the cookie in it works anywhere',
+        'They turn on HttpOnly for the cookie',
+      ],
+      answer: 2,
+      explanation: 'The command carries the live session id. Only ending the session on the server makes the copy useless.',
+    },
+    {
+      id: 'httponly-scope',
+      question: 'What does `HttpOnly` protect against?',
+      options: [
+        'A script on the page reading the cookie value',
+        'The cookie being sent over plain HTTP',
+        'The cookie being sent to other subdomains',
+        'Someone reusing a copied cookie',
+      ],
+      answer: 0,
+      explanation: 'HttpOnly hides the cookie from JavaScript. Secure handles HTTP, Domain handles subdomains, and nothing in the browser stops a copied value from working.',
+    },
+    {
+      id: 'domain-attribute',
+      question: 'A session cookie is set with `Domain=example.com`. Which host receives it?',
+      options: [
+        'Only example.com',
+        'example.com and every subdomain, such as old-blog.example.com',
+        'Only the host that set it',
+        'No host, because the attribute is invalid',
+      ],
+      answer: 1,
+      explanation: 'Setting Domain widens the cookie to every subdomain. Leaving it out keeps the cookie on the one host that set it.',
+    },
+    {
+      id: 'logout-server',
+      question: 'Why must logout invalidate the session on the server?',
+      options: [
+        'Browsers ignore cookie deletion',
+        'It makes the next login faster',
+        'SameSite requires it',
+        'A copy of the session id taken earlier keeps working until the server forgets it',
+      ],
+      answer: 3,
+      explanation: 'Deleting the cookie only clears your browser. A stolen copy is still valid while the server keeps the session.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Set-Cookie header, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) lists every attribute and the rules for name prefixes.
+- [Using HTTP cookies, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies) explains session and permanent cookies and the security attributes.
+- [Session Management Cheat Sheet, OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) covers session ids, timeouts and logout on the server.
+- [Network features reference, Chrome DevTools](https://developer.chrome.com/docs/devtools/network/reference) shows the Copy options and the Cookies tab.

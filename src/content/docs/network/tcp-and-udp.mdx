@@ -1,0 +1,191 @@
+---
+title: TCP and UDP
+description: The two ways programs send data across a network, what a handshake costs, and what refused, reset and timed out each mean.
+sidebar:
+  order: 5
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="tcp">TCP</Term> and <Term id="udp">UDP</Term> are the two transport protocols that carry almost everything on the internet. TCP, the Transmission Control Protocol, opens a connection and delivers every byte in order. UDP, the User Datagram Protocol, sends separate messages and promises nothing. Every `fetch()` over HTTP/1.1 or HTTP/2 rides on TCP, and errors such as `ECONNREFUSED` and `ECONNRESET` come straight from it.
+
+<FrontendTerms to="WebSockets and sendBeacon()">
+  TCP feels like a WebSocket. You open it once, both sides send in order, and either side can close it. UDP feels like `navigator.sendBeacon()`. You fire off a message and never learn whether it arrived.
+
+  **Where it stops being true.** Both browser APIs run on a reliable transport underneath, TCP or, on an HTTP/3 site, QUIC. So the bytes of a `sendBeacon()` call get resent if a packet is lost, like any other request. The comparison is about how the API feels to use, not what carries the bytes.
+</FrontendTerms>
+
+## How it works
+
+Both protocols add a header with a source port and a destination port, as the [ports and sockets](/network/ports-and-sockets/) lesson showed. After that they part ways.
+
+### The TCP handshake
+
+TCP opens a connection with the <Term id="three-way-handshake">three-way handshake</Term> before any data moves. Each side picks a starting sequence number, a counter it uses to number the bytes it sends, and the other side confirms it. Step through one connection and its first request.
+
+<Sequence
+  client:visible
+  title="A TCP connection opens and carries one request"
+  caption="Three messages open the connection. Only then can the request go out."
+  actors={[
+    { id: 'client', label: 'Browser, 192.168.1.20:52814' },
+    { id: 'server', label: 'shop-web, 198.51.100.20:443' },
+  ]}
+  messages={[
+    { from: 'client', to: 'server', label: 'SYN', note: 'The browser asks to open a connection and sends its starting sequence number. SYN is short for synchronize.' },
+    { from: 'server', to: 'client', label: 'SYN-ACK', note: 'The server agrees. It sends its own starting sequence number and acknowledges the browser\'s.' },
+    { from: 'client', to: 'server', label: 'ACK', note: 'The browser acknowledges the server\'s number. The connection is open. One full round trip has passed.' },
+    { from: 'client', to: 'server', label: 'Request bytes', note: 'Now data can flow. With HTTPS, the TLS handshake comes first, then the HTTP request.' },
+    { from: 'server', to: 'client', label: 'ACK and response bytes', note: 'The server acknowledges what it received and sends its reply. Any bytes that are not acknowledged in time get sent again.' },
+  ]}
+/>
+
+The handshake costs one round trip before the first byte of your request leaves. On a link where a round trip takes 100 ms, every new connection spends 100 ms just opening. That is why browsers keep connections open and reuse them.
+
+### What TCP promises
+
+Once open, TCP numbers every byte. The receiver acknowledges what it got, and the sender resends anything that goes unacknowledged. The receiver puts bytes back in order before handing them to the program. TCP also slows down when the receiver or the network cannot keep up. Your code sees one clean stream of bytes and never sees a lost packet.
+
+### How a TCP connection ends
+
+A connection normally ends with FIN messages, where each side says it has finished sending. A <Term id="tcp-reset">TCP reset</Term> is different. It is a message with the RST flag, and it kills the connection at once.
+
+| What your program reports | What happened on the wire |
+|---|---|
+| Connection refused, `ECONNREFUSED` | The SYN reached the machine, and it replied with a reset because nothing listens on that port |
+| Connection reset, `ECONNRESET` | The connection was open, then a reset arrived. The server process died, or a proxy or NAT device dropped the connection |
+| Timed out, `ETIMEDOUT` | No reply came at all. Packets were dropped on the way |
+
+### UDP
+
+UDP has no handshake, no acknowledgements and no ordering. Each message, called a datagram, travels on its own. If one is lost, nobody resends it unless the program does. That sounds worse, but it fits uses where a late answer is useless or the program wants its own rules.
+
+| | TCP | UDP |
+|---|---|---|
+| Opens a connection first | Yes, with the handshake | No |
+| Resends lost data | Yes | No |
+| Keeps order | Yes | No |
+| Common uses | HTTP/1.1, HTTP/2, SSH, databases | DNS lookups, video calls, games, WireGuard VPNs, QUIC |
+
+DNS uses UDP on port 53 because a lookup fits in one small message, and it falls back to TCP for large answers.
+
+### QUIC in one paragraph
+
+<Term id="quic">QUIC</Term> is a newer transport protocol that runs on top of UDP and builds its own reliability, so it gets TCP's guarantees without TCP's limits. It has TLS 1.3 built in, so one handshake sets up both the connection and the encryption. It carries many independent streams, so a lost packet only delays the stream it belongs to. A QUIC connection is named by an id rather than by addresses and ports, so it can survive your phone moving from Wi-Fi to mobile data. <Term id="http-3">HTTP/3</Term> is HTTP over QUIC, covered in the [HTTP](/network/http/) lesson.
+
+## See it yourself
+
+Time the steps of one HTTPS request. `curl -w` prints timings that curl measures from the start of the request.
+
+```sh frame="terminal" title="Time the handshakes"
+curl -s -o /dev/null -w 'connect: %{time_connect}s\ntls: %{time_appconnect}s\ntotal: %{time_total}s\n' https://shop.example.com/
+```
+
+```text
+connect: 0.031s
+tls: 0.064s
+total: 0.098s
+```
+
+`connect` is the moment the TCP handshake finished, which is about one round trip after the SYN went out. `tls` is when the TLS handshake finished on top of it. Only after that does the HTTP request start.
+
+Watch the handshake itself with `tcpdump`, which prints packets as they pass. It needs root. Use `-i en0` on macOS.
+
+```sh frame="terminal" title="Capture a handshake"
+sudo tcpdump -n -i eth0 -c 3 'tcp port 443 and host 198.51.100.20'
+```
+
+```text
+12:04:31.102938 IP 192.168.1.20.52814 > 198.51.100.20.443: Flags [S], seq 3021954415, win 64240, options [mss 1460,sackOK,TS val 1855 ecr 0,nop,wscale 7], length 0
+12:04:31.114410 IP 198.51.100.20.443 > 192.168.1.20.52814: Flags [S.], seq 1188290401, ack 3021954416, win 65160, options [mss 1460,sackOK,TS val 9921 ecr 1855,nop,wscale 7], length 0
+12:04:31.114470 IP 192.168.1.20.52814 > 198.51.100.20.443: Flags [.], ack 1, win 502, options [nop,nop,TS val 1867 ecr 9921], length 0
+```
+
+`[S]` is the SYN, `[S.]` is the SYN-ACK, and `[.]` is the final ACK. Compare the timestamps on the first two lines. The gap, about 11.5 ms, is one round trip to the server. A refused port shows `[R.]`, a reset, as the second line.
+
+On Linux, `ss -tan` lists TCP sockets in every state. The output below is trimmed to two connections. On macOS, use `netstat -an -p tcp`.
+
+```sh frame="terminal" title="Open TCP connections"
+ss -tan
+```
+
+```text
+State      Recv-Q Send-Q   Local Address:Port     Peer Address:Port Process
+ESTAB      0      0         192.168.1.20:52814   198.51.100.20:443
+TIME-WAIT  0      0         192.168.1.20:52790   198.51.100.20:443
+```
+
+`ESTAB` is an open connection. `TIME-WAIT` is a connection that closed a moment ago. Your side keeps it for a short while so late packets from it cannot land in a new connection.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `ECONNREFUSED` or `ERR_CONNECTION_REFUSED` | The machine replied with a reset. Nothing listens on that port | Is the server running, and on which port and address? |
+| `ETIMEDOUT` or `ERR_CONNECTION_TIMED_OUT` | No reply. A firewall drops the packets, or the address is wrong or unreachable | `nc -vz <host> <port>`, then the firewall rules between you and the server |
+| `ECONNRESET` or Node's `socket hang up` | The connection was open and then killed, often by a crashed server or an idle timeout in a proxy, load balancer or NAT | The server logs at that moment, then the idle timeouts of each hop |
+| A long-lived connection dies after minutes of silence | A device in the path forgot the idle connection | Send keep-alive messages more often than the shortest idle timeout |
+| HTTP/3 fails on one network but HTTP/2 works | The network blocks UDP port 443, so QUIC cannot get through | Browsers fall back to TCP on their own. For other clients, allow UDP 443 or turn off HTTP/3 |
+
+## Words to know
+
+<Terms ids={['tcp', 'udp', 'three-way-handshake', 'tcp-reset', 'quic', 'http-3']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'handshake-cost',
+      question: 'A server is 80 ms away, round trip. How long after your SYN can the first byte of a plain HTTP request leave?',
+      options: ['Right away', 'About 40 ms', 'About 80 ms', 'About 240 ms'],
+      answer: 2,
+      explanation: 'The SYN goes out, the SYN-ACK comes back, and your ACK can carry the request. That is one round trip, about 80 ms.',
+    },
+    {
+      id: 'refused-means',
+      question: 'Your app logs `ECONNREFUSED 10.0.2.15:8080`. What do you know?',
+      options: [
+        'A firewall silently dropped the packets',
+        'The machine at 10.0.2.15 replied, and nothing listens on port 8080',
+        'DNS failed to resolve the name',
+        'The TLS certificate is invalid',
+      ],
+      answer: 1,
+      explanation: 'A refusal is a reset sent in reply to the SYN. Something answered at that address, so the network path works. The port has no listener.',
+    },
+    {
+      id: 'why-udp',
+      question: 'Why does a video call send its audio over UDP and not TCP?',
+      options: [
+        'UDP encrypts data and TCP does not',
+        'A late audio packet is useless, and TCP would hold back newer audio while it resends the old one',
+        'UDP packets are always smaller',
+        'Browsers cannot open TCP connections',
+      ],
+      answer: 1,
+      explanation: 'TCP delivers in order, so one lost packet stalls everything behind it. For live audio it is better to skip the lost piece and play the next one.',
+    },
+    {
+      id: 'idle-reset',
+      question: 'A database connection pool works all day, but the first query after a quiet night fails with `ECONNRESET`. What is the likely cause?',
+      options: [
+        'The database ran out of ports',
+        'A NAT device or firewall in between dropped the idle connections, so the next packet got a reset',
+        'The TCP handshake was too slow',
+        'UDP packets were lost overnight',
+      ],
+      answer: 1,
+      explanation: 'Middle devices forget connections that stay silent past their idle timeout. The pool still thinks the connection is open until its next packet gets a reset.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [RFC 9293, Transmission Control Protocol](https://www.rfc-editor.org/rfc/rfc9293) is the current TCP standard, including the handshake and resets.
+- [TCP handshake, MDN glossary](https://developer.mozilla.org/en-US/docs/Glossary/TCP_handshake) explains the SYN, SYN-ACK and ACK exchange from the browser's point of view.
+- [RFC 9000, QUIC](https://www.rfc-editor.org/rfc/rfc9000) defines QUIC as a UDP-based, multiplexed and secure transport.

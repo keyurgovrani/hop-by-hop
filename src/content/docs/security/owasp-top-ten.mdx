@@ -1,0 +1,182 @@
+---
+title: The OWASP Top Ten
+description: The ten risk categories every web team is measured against, each in one paragraph, with the lesson that covers it.
+sidebar:
+  order: 16
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+The <Term id="owasp-top-ten">OWASP Top Ten</Term> is a list of the ten most important risk categories for web applications. The OWASP Foundation, a nonprofit that publishes free security guidance, updates it every few years. Scanners, penetration test reports and security questionnaires all use its category ids, so you will see `A01` or `A05` next to findings in your own code.
+
+<FrontendTerms to="ESLint rule categories">
+  ESLint groups hundreds of rules into a few named sets so you can talk about them as a group. The Top Ten does the same for weaknesses. Each category gathers many entries from the <Term id="cwe">CWE</Term> catalogue, which numbers each kind of weakness, such as CWE-79 for cross-site scripting.
+
+  **Where it stops being true.** No tool checks your app against the Top Ten. It is a list of risks to design and review for, not a rule set you can run.
+</FrontendTerms>
+
+## How it works
+
+The current edition is the 2025 list. Each category has an id such as `A01:2025`. The ids are a ranking, so a category's number can change between editions. The diagram shows where each category tends to live in a typical web app.
+
+<Flow
+  title="Where the Top Ten categories live in a web app"
+  caption="Each box lists the categories that most often show up there. A06 Insecure Design applies to every box."
+  nodes={[
+    { id: 'browser', label: 'Browser', detail: 'A05 Injection (XSS)' },
+    { id: 'packages', label: 'npm packages', detail: 'A03 supply chain, A08 integrity' },
+    { id: 'web', label: 'shop-web', detail: 'A02 headers, A07 sessions' },
+    { id: 'api', label: 'shop-api', detail: 'A01 access, A10 errors', highlight: true },
+    { id: 'db', label: 'Database', detail: 'A04 crypto, A05 SQL' },
+    { id: 'logs', label: 'Log store', detail: 'A09 logging and alerts' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'web', label: 'request' },
+    { from: 'packages', to: 'web', label: 'build' },
+    { from: 'web', to: 'api', label: 'fetch' },
+    { from: 'api', to: 'db', label: 'query' },
+    { from: 'api', to: 'logs', label: 'events' },
+  ]}
+/>
+
+**A01:2025 - Broken Access Control.** A user can do or see something they should not, such as reading another customer's order by changing an id in the URL. The server must check permission on every request, because hiding a button only hides the button. This category also holds [SSRF](/security/ssrf/) and [CSRF](/security/open-redirects-and-csrf/). See [roles and least privilege](/identity/rbac-and-least-privilege/).
+
+**A02:2025 - Security Misconfiguration.** The code is fine but the setup is not. Default passwords still work, error pages show stack traces, security headers are missing or a sample app still runs in production. See [same-origin policy, CORS and CSP](/security/same-origin-cors-csp/) for headers and [admin tools and bastions](/security/exposed-admin-tools/) for exposed dashboards.
+
+**A03:2025 - Software Supply Chain Failures.** A flaw or a malicious change arrives through code you did not write, such as a package, a build tool or a dependency of a dependency. OWASP starts the defence with a list of every component you ship. See [supply chain security](/security/supply-chain/).
+
+**A04:2025 - Cryptographic Failures.** Data is sent or stored without proper encryption, or with weak algorithms and badly kept keys. Passwords stored with a fast hash belong here too. See [encryption](/security/encryption/) and [TLS and certificates](/network/tls-and-certificates/).
+
+**A05:2025 - Injection.** Untrusted input reaches an interpreter, such as the browser, a database or a shell, and runs as instructions. Cross-site scripting is the most common member. See [XSS and injection](/security/xss-and-injection/).
+
+**A06:2025 - Insecure Design.** The flaw is in the plan, not the code. A password reset that relies on security questions stays broken however carefully it is written, because other people can know the answers. Threat modelling before you build catches these. See [thinking about security](/security/thinking-about-security/).
+
+**A07:2025 - Authentication Failures.** Login and sessions are weak, with no limit on password guesses, no multi-factor option or session ids that never expire. See [authentication and authorization](/identity/authentication-and-authorization/) and [cookies and sessions](/security/cookies-and-sessions/).
+
+**A08:2025 - Software or Data Integrity Failures.** The system trusts code or data without checking it is genuine and unchanged. Unsigned updates, pipelines that deploy artifacts without checking a signature and unsafe deserialization of untrusted objects all fit. See [code signing](/identity/code-signing/) and [pipeline security](/delivery/pipeline-security/).
+
+**A09:2025 - Security Logging and Alerting Failures.** An attack happens and nobody notices, because the events were not logged or no alert fired. Writing secrets or personal data into logs counts too. See [audit logs](/cloud/audit-logs/) and [incident response](/security/incident-response/).
+
+**A10:2025 - Mishandling of Exceptional Conditions.** The system behaves badly when something goes wrong. An error message leaks internal details, an unhandled exception leaves state half changed, or a failed check lets the request through, which is called failing open. Handle errors where they happen, fail closed and roll back partial work.
+
+## See it yourself
+
+Three quick checks map to three categories. Start with headers, for A02.
+
+```sh frame="terminal" title="Look for security headers"
+curl -sI https://shop.example.com/ | grep -iE '^(content-security-policy|strict-transport-security|x-content-type-options)'
+```
+
+```text
+strict-transport-security: max-age=63072000; includeSubDomains; preload
+x-content-type-options: nosniff
+```
+
+Two of three are present. The missing `content-security-policy` line is an A02 finding.
+
+Next, known flaws in your packages, for A03. Run it in your project folder.
+
+```sh frame="terminal" title="Audit dependencies"
+npm audit
+```
+
+```text
+# npm audit report
+
+example-parser  1.0.0 - 1.4.2
+Severity: high
+Prototype Pollution in example-parser - https://github.com/advisories/GHSA-xxxx-xxxx-xxxx
+fix available via `npm audit fix`
+node_modules/example-parser
+
+1 high severity vulnerability
+```
+
+Last, send a bad input and read the error, for A10.
+
+```sh frame="terminal" title="Read an error response"
+curl -s https://shop.example.com/api/orders/not-a-number
+```
+
+```text
+{"error":"Invalid order id"}
+```
+
+A short message with no stack trace, file path or SQL text is the goal.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A report tags a finding `A01` on an API route | The route trusts the caller to ask only for their own data | Call the route as a second test user with the first user's ids |
+| A report flags a package your `package.json` never names | It is a dependency of a dependency | `npm ls <package>` to see which package pulls it in |
+| An error page shows a stack trace in production | Development error handling is on | The error handler and the environment it reads |
+| After an incident, nobody can say who called an endpoint | Requests were never logged with a user and a time | What your access and audit logs record |
+
+## Words to know
+
+<Terms ids={['owasp-top-ten', 'cwe', 'injection', 'xss', 'ssrf', 'csrf', 'sbom']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'change-id',
+      question: 'Changing `/orders/1042` to `/orders/1043` shows another customer order. Which category is this?',
+      options: [
+        'A05:2025 - Injection',
+        'A04:2025 - Cryptographic Failures',
+        'A09:2025 - Security Logging and Alerting Failures',
+        'A01:2025 - Broken Access Control',
+      ],
+      answer: 3,
+      explanation: 'The server returned data without checking that the caller may see it. That is an access control failure.',
+    },
+    {
+      id: 'design-vs-code',
+      question: 'What separates A06 Insecure Design from the other categories?',
+      options: [
+        'The flaw is in the plan, so perfect code still has it',
+        'It only applies to user interfaces',
+        'It covers missing encryption',
+        'It is about third-party packages',
+      ],
+      answer: 0,
+      explanation: 'A design flaw survives careful coding. It has to be caught while planning, often with a threat model.',
+    },
+    {
+      id: 'fail-open',
+      question: 'A permission check throws an error and the code lets the request continue. Which category fits best?',
+      options: [
+        'A03:2025 - Software Supply Chain Failures',
+        'A07:2025 - Authentication Failures',
+        'A10:2025 - Mishandling of Exceptional Conditions',
+        'A02:2025 - Security Misconfiguration',
+      ],
+      answer: 2,
+      explanation: 'The system failed open when something went wrong. A10 asks code to fail closed instead.',
+    },
+    {
+      id: 'ssrf-home',
+      question: 'In the 2025 list, which category holds server-side request forgery?',
+      options: [
+        'A05:2025 - Injection',
+        'A01:2025 - Broken Access Control',
+        'A02:2025 - Security Misconfiguration',
+        'A10:2025 - Mishandling of Exceptional Conditions',
+      ],
+      answer: 1,
+      explanation: 'OWASP maps SSRF, CWE-918, into Broken Access Control in the 2025 edition.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [OWASP Top 10:2025](https://top10.owasp.org/2025/) is the current list, with a page for every category.
+- [A01:2025 Broken Access Control](https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/) lists the weaknesses mapped to the top category, SSRF and CSRF included.
+- [A03:2025 Software Supply Chain Failures](https://top10.owasp.org/2025/A03_2025-Software_Supply_Chain_Failures/) explains the category and its prevention steps.

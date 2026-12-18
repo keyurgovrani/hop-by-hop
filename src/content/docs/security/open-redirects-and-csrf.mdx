@@ -1,0 +1,201 @@
+---
+title: Open redirects and CSRF
+description: Two bugs that turn a visitor's own browser against them, and the checks that stop each one.
+sidebar:
+  order: 15
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+Both bugs in this lesson use the visitor's own browser. An open redirect makes your trusted domain send visitors on to a stranger's site. Cross-site request forgery makes the visitor's browser send a request to your app from another site, with your cookies attached.
+
+<FrontendTerms to="a returnTo parameter after login">
+  Your login page reads `?returnTo=/orders` and sends the user there once they sign in. That parameter is a redirect target that anyone can write into a link.
+
+  **Where it stops being true.** Inside your single-page app, `router.push('/orders')` can only reach your own routes. `window.location.assign(returnTo)` and a server redirect accept a full URL on any domain, which is where the bug starts.
+</FrontendTerms>
+
+## How it works
+
+An <Term id="open-redirect">open redirect</Term> is a redirect that goes wherever the request says. A link that starts on `shop.example.com` looks safe in an email. If it lands on a look-alike login page on another domain, the visitor types their password there. The trusted domain did the convincing.
+
+```ts title="login.ts, vulnerable"
+app.get('/login/done', (req, res) => {
+  // Sends the visitor to any URL named in the query string.
+  res.redirect(String(req.query.returnTo));
+});
+```
+
+The fix is to accept only paths on your own origin. Parse the value with the same URL parser the browser uses, then compare the origin.
+
+```ts title="login.ts, fixed"
+const APP_ORIGIN = 'https://shop.example.com';
+
+function safeReturnPath(value: unknown) {
+  if (typeof value !== 'string') return '/';
+  const url = new URL(value, APP_ORIGIN);
+  return url.origin === APP_ORIGIN ? url.pathname + url.search + url.hash : '/';
+}
+
+app.get('/login/done', (req, res) => {
+  res.redirect(safeReturnPath(req.query.returnTo));
+});
+```
+
+This works because the parser decides the real destination before you compare it. A string check such as "starts with a slash" passes `//other.example`, which the browser reads as a full address on another host. The parser resolves it to `https://other.example`, the origins differ, and the visitor goes to `/`. Better still, when the list of targets is short, accept a name such as `orders` and look up the path on the server.
+
+<Term id="csrf">CSRF</Term>, cross-site request forgery, works because of a gap in the [same-origin policy](/security/same-origin-cors-csp/). That policy stops another site from reading your responses. It does not stop another site from sending you a request. A form on any page can post to your API, and the browser attaches your session cookie to it.
+
+<Sequence
+  client:visible
+  title="A forged request from another site"
+  caption="The visitor is logged in to shop.example.com and opens a page on other.example."
+  actors={[
+    { id: 'page', label: 'other.example page' },
+    { id: 'browser', label: 'Visitor browser' },
+    { id: 'shop', label: 'shop.example.com' },
+  ]}
+  messages={[
+    { from: 'page', to: 'browser', label: 'Hidden form, auto-submit', note: "The page holds a form that posts to shop.example.com and submits itself when it loads." },
+    { from: 'browser', to: 'shop', label: 'POST + session cookie', note: "Without SameSite protection, the browser attaches the session cookie, because the request goes to shop.example.com." },
+    { from: 'shop', to: 'browser', label: '200, email changed', note: "The server sees a valid session and does what the request asks. The visitor never clicked anything on your site." },
+  ]}
+/>
+
+Several defences stack up, and the OWASP guidance asks for more than one.
+
+1. **Never change data on `GET`.** Every other defence assumes that `GET` only reads.
+2. **Set `SameSite` on the session cookie.** With `Lax`, the browser leaves the cookie off cross-site `POST` requests. It still sends it when someone follows a link to you, which is fine as long as rule 1 holds. The lesson on [cookies and sessions](/security/cookies-and-sessions/) covers the attribute.
+3. **Check where the request started.** Modern browsers send `Sec-Fetch-Site` with the value `same-origin`, `same-site`, `cross-site` or `none`. Accept writes only when it says `same-origin`, and refuse anything marked `cross-site`. When the header is missing, compare the `Origin` header with your own origin.
+4. **Require a <Term id="csrf-token">CSRF token</Term>.** The server stores a random secret in the session and expects it back in a form field or a header on every write. Another site cannot read your pages, so it cannot learn the token.
+
+```ts title="csrf.ts"
+const APP_ORIGIN = 'https://shop.example.com';
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+app.use((req, res, next) => {
+  if (!WRITE_METHODS.has(req.method)) return next();
+  const fetchSite = req.get('Sec-Fetch-Site');
+  const sameOrigin = fetchSite ? fetchSite === 'same-origin' : req.get('Origin') === APP_ORIGIN;
+  if (!sameOrigin) return res.status(403).send('Cross-site request refused');
+  const sentToken = req.get('X-CSRF-Token');
+  const expectedToken = req.session.csrfToken;
+  // A missing token on either side is a refusal, never a match.
+  if (!sentToken || !expectedToken || sentToken !== expectedToken) {
+    return res.status(403).send('Bad CSRF token');
+  }
+  next();
+});
+```
+
+A JSON API gets extra protection from the custom header. A plain form cannot set `X-CSRF-Token`, and a cross-site `fetch` that sets it needs a preflight, which your CORS policy refuses.
+
+## See it yourself
+
+Test your redirect handler with a target on another host. Run this against your own app.
+
+```sh frame="terminal" title="Check where a redirect goes"
+curl -si 'https://shop.example.com/login/done?returnTo=https://other.example/' | grep -i '^location'
+```
+
+```text
+location: /
+```
+
+The handler dropped the foreign target and sent the visitor home. A `location` line naming `other.example` means the handler is open.
+
+Next, send a write that claims to come from another site.
+
+```sh frame="terminal" title="Send a cross-site write"
+curl -si -X POST https://shop.example.com/account/email \
+  -H 'Origin: https://other.example' \
+  -H 'Sec-Fetch-Site: cross-site' \
+  -H 'content-type: application/json' \
+  -d '{"email":"new@example.com"}'
+```
+
+```text
+HTTP/2 403
+content-type: text/html; charset=utf-8
+
+Cross-site request refused
+```
+
+The middleware refused it before any handler ran. In the browser, open DevTools, pick a request in the Network panel and read its request headers to see the `Sec-Fetch-Site` value your own pages send.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A link on your domain lands on a site you do not own | A redirect takes its target from the request | Every handler that reads `returnTo`, `next` or `url` from the query string |
+| Users who click a link in an email arrive logged out | The session cookie is `SameSite=Strict`, which drops it on any arrival from another site | Use `Lax` for the session cookie, and keep `GET` read-only |
+| Real form posts start failing with 403 after a CSRF check goes in | The form or `fetch` call does not send the token, or a cached page holds an old one | The request headers or form body in the Network tab |
+| Writes from one older browser fail the origin check | That browser sends no `Sec-Fetch-Site` header | The `Origin` fallback in your middleware |
+
+## Words to know
+
+<Terms ids={['open-redirect', 'csrf', 'csrf-token', 'samesite', 'same-origin-policy', 'origin']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'starts-with-slash',
+      question: 'A redirect check accepts any `returnTo` that starts with `/`. Why is that not enough?',
+      options: [
+        'Paths cannot start with a slash',
+        'Slashes are encoded in URLs',
+        'A value like `//other.example` starts with a slash but the browser reads it as another host',
+        'Redirects only accept full URLs',
+      ],
+      answer: 2,
+      explanation: 'Parse the value with a URL parser and compare the origin. A string check does not know how the browser will read it.',
+    },
+    {
+      id: 'sop-gap',
+      question: 'The same-origin policy is in place. Why can CSRF still happen?',
+      options: [
+        'The policy blocks reading responses, not sending requests, and the browser attaches cookies to the request',
+        'The policy is off for POST requests from forms',
+        'CSRF only works over HTTP',
+        'CORS turns the policy off',
+      ],
+      answer: 0,
+      explanation: 'A forged request does not need to read the answer. It only needs the server to act on it.',
+    },
+    {
+      id: 'lax-get',
+      question: 'Session cookies are `SameSite=Lax`. Which endpoint is still open to CSRF?',
+      options: [
+        'POST /account/email',
+        'GET /account/delete, which deletes the account',
+        'PUT /cart',
+        'GET /orders, which only lists orders',
+      ],
+      answer: 1,
+      explanation: 'Lax still sends cookies when someone follows a link with GET. A GET that changes data loses that protection.',
+    },
+    {
+      id: 'token-why',
+      question: 'Why can another site not supply a valid CSRF token?',
+      options: [
+        'Tokens are encrypted with TLS',
+        'Browsers strip unknown headers',
+        'Tokens expire after one second',
+        'The token lives in your pages and session, and the same-origin policy stops other sites from reading them',
+      ],
+      answer: 3,
+      explanation: 'The defence relies on the read block. Another site can send requests but cannot read the page that holds the token.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Cross-Site Request Forgery Prevention Cheat Sheet, OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) covers tokens, Fetch Metadata headers and why SameSite alone is not enough.
+- [Unvalidated Redirects and Forwards Cheat Sheet, OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html) shows safe redirect patterns, including mapping names to targets.
+- [Set-Cookie header, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) explains exactly when Strict, Lax and None send a cookie.

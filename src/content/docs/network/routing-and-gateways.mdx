@@ -1,0 +1,167 @@
+---
+title: Routing and gateways
+description: How a packet finds its way across many networks one hop at a time, and why distance sets a floor on how fast a request can be.
+sidebar:
+  order: 7
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A packet almost never travels straight to the server. It passes through a chain of <Term id="router">routers</Term>, devices that connect networks, and each one sends it one step closer. Each step is a <Term id="hop">hop</Term>. You meet routing when a VPN changes which sites work, when an error says "no route to host", and when an API is fast from one country and slow from another.
+
+<FrontendTerms to="client-side routes in React Router">
+  A route table works like a list of client-side routes. Each entry matches a pattern and says where to go, and a catch-all `*` route handles everything else. In networking the catch-all is the default route, `0.0.0.0/0`.
+
+  **Where it stops being true.** React Router renders the matching page itself. A network router only hands the packet to the next router, which looks it up again in its own table. No single router knows the whole path.
+</FrontendTerms>
+
+## How it works
+
+Every machine and every router has a <Term id="route-table">route table</Term>. Each line names an address range in CIDR form and says where packets for that range go next. A laptop at home might have three lines.
+
+| Destination | Next step | Why it is there |
+|---|---|---|
+| `192.168.1.0/24` | Straight out of the Wi-Fi interface | The home network itself. Machines here are reached directly |
+| `10.0.0.0/8` | Into the VPN interface | The VPN added this so work addresses go through the tunnel |
+| `0.0.0.0/0` | To `192.168.1.1`, the home router | Everything else |
+
+When a packet leaves, the machine picks the most specific line that matches, the one with the longest prefix. A packet for `10.0.4.7` matches both `10.0.0.0/8` and `0.0.0.0/0`, and the `/8` wins because it is more specific. If you have not read about prefixes yet, the [CIDR and subnets](/network/cidr-and-subnets/) lesson explains them.
+
+The last line points at the <Term id="default-gateway">default gateway</Term>. That is the router a machine sends everything to when no other line matches. DHCP hands it out together with the machine's address, as the [IP addresses](/network/ip-addresses/) lesson showed.
+
+### Hop by hop
+
+The default gateway has its own table and its own default route, and so does the next router. The packet moves from router to router until one of them has the destination on a network it touches directly.
+
+<Flow
+  direction="column"
+  title="The hops from a laptop to a server in a cloud region"
+  caption="Each router reads the destination address, looks it up in its own table and passes the packet on. The numbers are round-trip times measured from the laptop."
+  nodes={[
+    { id: 'laptop', label: 'Your laptop', detail: '192.168.1.20' },
+    { id: 'home', label: 'Home router', detail: 'hop 1, 1 ms' },
+    { id: 'isp', label: 'Internet provider router', detail: 'hop 2, 8 ms' },
+    { id: 'backbone', label: 'Backbone router', detail: 'hop 4, 18 ms' },
+    { id: 'edge', label: 'Cloud edge router', detail: 'hop 5, 24 ms' },
+    { id: 'server', label: 'shop-web', detail: '203.0.113.50, 25 ms', highlight: true },
+  ]}
+  edges={[
+    { from: 'laptop', to: 'home', label: 'default route' },
+    { from: 'home', to: 'isp' },
+    { from: 'isp', to: 'backbone' },
+    { from: 'backbone', to: 'edge' },
+    { from: 'edge', to: 'server' },
+  ]}
+/>
+
+A mistake in a route table could send a packet around in a circle forever. To stop that, every IP packet carries a counter, the <Term id="packet-ttl">TTL</Term>, short for time to live. The sender sets it, often to 64. Each router lowers it by one. A router that lowers it to zero drops the packet and sends an ICMP "time exceeded" message back to the sender. IPv6 calls the same counter the hop limit.
+
+`traceroute` turns that rule into a tool. It sends probes with a TTL of 1, then 2, then 3. Each router that drops a probe reveals its address in the "time exceeded" reply, so you get the path one hop at a time.
+
+### Distance and latency
+
+<Term id="latency">Latency</Term> is the delay before data arrives. The <Term id="round-trip-time">round-trip time</Term>, or RTT, is the time for a packet to get there plus the time for the reply to come back. Light in optical fibre travels at about two thirds of its speed in a vacuum, roughly 200 km per millisecond. So every 100 km between you and a server adds at least 1 ms of round-trip time, before any router does any work. Real fibre paths are longer than a straight line, so real numbers are higher.
+
+That floor matters more than it looks. A new HTTPS connection costs one round trip for TCP and one for TLS before the request goes out, as the [TCP and UDP](/network/tcp-and-udp/) lesson showed. At 150 ms RTT, that is 300 ms before your server even sees the request. This is why [CDNs](/network/cdn/) put servers close to users.
+
+Cloud networks have route tables too, and the providers name the parts differently.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| The table of routes | Route table | Routes of a VPC network | Route table |
+| The default route to the internet | `0.0.0.0/0` to an internet gateway | Default route to the default internet gateway | System route `0.0.0.0/0` with next hop `Internet` |
+
+## See it yourself
+
+Print your route table. On Linux, use `ip route`. On macOS, use `netstat -rn -f inet`.
+
+```sh frame="terminal" title="Your route table on Linux"
+ip route
+```
+
+```text
+default via 192.168.1.1 dev eth0 proto dhcp src 192.168.1.20 metric 100
+10.0.0.0/8 dev wg0 scope link
+192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.20 metric 100
+```
+
+`default via 192.168.1.1` is the default gateway. `10.0.0.0/8 dev wg0` sends work addresses into a VPN interface. The last line is the home network, reached directly. To see which line one address uses, run `ip route get 10.0.4.7` on Linux or `route -n get 10.0.4.7` on macOS.
+
+Now trace the path to a server. `-n` prints addresses without looking up their names, which is faster.
+
+```sh frame="terminal" title="Trace the hops"
+traceroute -n shop.example.com
+```
+
+```text
+traceroute to shop.example.com (203.0.113.50), 30 hops max, 60 byte packets
+ 1  192.168.1.1  1.204 ms  1.118 ms  1.093 ms
+ 2  10.20.0.1  8.412 ms  8.390 ms  8.377 ms
+ 3  * * *
+ 4  198.51.100.77  18.553 ms  18.610 ms  18.498 ms
+ 5  198.51.100.9  24.118 ms  24.040 ms  24.231 ms
+ 6  203.0.113.50  25.118 ms  25.040 ms  25.231 ms
+```
+
+Each line is one hop with three round-trip times, one per probe. Hop 2 has a private address because it sits inside the provider's own network. `* * *` means that router sent no reply in time. Many routers skip these replies on purpose, so a starred line in the middle of a path that still reaches the end is normal. Linux stops after 30 hops by default. macOS stops after 64.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `connect: Network is unreachable` or `ENETUNREACH` | The machine has no route that matches, often no default route at all | `ip route` or `netstat -rn` should show a default line. If not, reconnect the network so DHCP sets one |
+| `No route to host` or `EHOSTUNREACH` | A router, or the local network, could not deliver to that address | `traceroute -n <host>` to see the last hop that answered |
+| After you connect a VPN, some public sites slow down or stop working | The VPN sends all traffic, or an overlapping range, through the tunnel | Read the route table with the VPN on and off and compare the lines it added |
+| `traceroute` shows `* * *` on a few middle hops | Those routers do not answer probes. The path itself may be fine | Look at whether later hops and the destination answer |
+| One region sees much slower responses than another | Distance. Each round trip pays for the miles | `ping` the server from both places and compare the round-trip times |
+
+## Words to know
+
+<Terms ids={['router', 'route-table', 'default-gateway', 'hop', 'packet-ttl', 'round-trip-time', 'latency']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'longest-prefix',
+      question: 'A route table has `10.0.0.0/8` to the VPN and `10.0.5.0/24` to a local network. Where does a packet for `10.0.5.9` go?',
+      options: [
+        'To the VPN, because that line comes first',
+        'To the local network, because the /24 is the more specific match',
+        'To the default gateway',
+        'Nowhere, because two lines match',
+      ],
+      answer: 1,
+      explanation: 'Routing always takes the longest matching prefix. A /24 is more specific than a /8, so it wins.',
+    },
+    {
+      id: 'distance-floor',
+      question: 'A server is about 6,000 km away by fibre. What is the lowest round-trip time you can expect?',
+      options: ['About 6 ms', 'About 30 ms', 'About 60 ms', 'About 600 ms'],
+      answer: 2,
+      explanation: 'Light in fibre covers about 200 km per millisecond, so 6,000 km takes 30 ms each way and 60 ms for the round trip.',
+    },
+    {
+      id: 'stars',
+      question: '`traceroute` shows `* * *` on hop 4, and hops 5 to 9 answer normally. What does hop 4 tell you?',
+      options: [
+        'The path is broken at hop 4',
+        'Hop 4 does not send replies to probes, but it still forwards packets',
+        'The TTL ran out at hop 4',
+        'Hop 4 is a DNS server',
+      ],
+      answer: 1,
+      explanation: 'Later hops could not answer unless hop 4 forwarded the probes to them. The router simply chose not to reply.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [traceroute(8), Linux manual page](https://man7.org/linux/man-pages/man8/traceroute.8.html) explains how probes use the TTL and what each mark in the output means.
+- [How route priority works, Amazon VPC](https://docs.aws.amazon.com/vpc/latest/userguide/route-tables-priority.html) shows longest prefix matching in a real cloud route table.
+- [Round Trip Time, MDN glossary](https://developer.mozilla.org/en-US/docs/Glossary/Round_Trip_Time) defines RTT and measures it with `ping`.

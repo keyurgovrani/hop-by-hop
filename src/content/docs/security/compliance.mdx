@@ -1,0 +1,179 @@
+---
+title: Compliance basics
+description: What SOC 2, ISO 27001 and GDPR are, and the evidence an auditor will ask an engineer to produce.
+sidebar:
+  order: 21
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+Compliance means proving to someone outside your team that your security practices exist and actually run. Customers ask for a SOC 2 report or an ISO 27001 certificate before they sign. Laws such as GDPR set rules for personal data. For an engineer, compliance mostly arrives as a request for evidence.
+
+<FrontendTerms to="a required check before merge">
+  A required CI check proves, on every pull request, that the tests ran and passed. Compliance applies the same idea to the whole company. A rule says what must happen, and a record proves it did.
+
+  **Where it stops being true.** CI checks every change as it happens. An auditor looks back over months and picks a sample. A missing approval from March cannot be added in October, so the record has to be made at the time.
+</FrontendTerms>
+
+## How it works
+
+Everything rests on a <Term id="security-control">security control</Term>, which is a safeguard you can point to and test. "Every production change is reviewed by a second engineer" is a control. So is "all staff sign in with multi-factor authentication". The proof that a control ran is <Term id="audit-evidence">audit evidence</Term>: a merged pull request with its approval, a ticket, an access review export or a log setting.
+
+Three names come up most often.
+
+| | SOC 2 | ISO/IEC 27001 | GDPR |
+|---|---|---|---|
+| What it is | An audit report | A certifiable standard | A law |
+| Who checks | An independent accounting firm | An accredited certification body | Data protection authorities in the EU |
+| What you get | A report your customers read | A certificate | No certificate. You must comply, and can be fined if you do not |
+
+<Term id="soc-2">SOC 2</Term> is a report from an independent firm of certified public accountants. It covers controls for security, availability, processing integrity, confidentiality and privacy, which the AICPA, the US accounting body, calls the Trust Services Criteria. A Type 1 report checks that the controls are designed well on one date. A Type 2 report checks that they actually ran across a period, often six to twelve months. Customers usually ask for Type 2.
+
+<Term id="iso-27001">ISO/IEC 27001</Term> is an international standard for running an information security management system. That system is the set of policies, risk assessments and routines a company uses to manage security, and to improve it over time. A certification body audits the company against the standard, issues a certificate and comes back for regular checks.
+
+<Term id="gdpr">GDPR</Term>, the General Data Protection Regulation, is the European Union law on <Term id="personal-data">personal data</Term>. That means any information about a person who can be identified, directly or indirectly. An email, an IP address in a log and a device id can all count. It can apply to a company outside the EU when that company handles data about people in the EU. Three parts reach engineers most. The law names encryption and pseudonymisation as security measures. A breach must be reported to the authority within 72 hours of becoming aware of it, where feasible. People can ask to see their data and to have it erased, so you need to be able to find it.
+
+The engineer's part is answering evidence requests. A change management request looks like this.
+
+<Sequence
+  client:visible
+  title="An auditor tests change review"
+  caption="The auditor picks a sample. Each item needs evidence that the control ran at the time."
+  actors={[
+    { id: 'auditor', label: 'Auditor' },
+    { id: 'lead', label: 'Compliance lead' },
+    { id: 'you', label: 'You' },
+    { id: 'git', label: 'Git host' },
+  ]}
+  messages={[
+    { from: 'auditor', to: 'lead', label: 'Sample of 25 changes', note: "The auditor picks changes from the audit period. You do not choose which ones." },
+    { from: 'lead', to: 'you', label: 'Evidence for these PRs', note: "For each change, show who wrote it, who approved it, that checks passed and when it was deployed." },
+    { from: 'you', to: 'git', label: 'Export reviews', note: "Pull the data from the system itself, so it carries real timestamps and names." },
+    { from: 'you', to: 'lead', label: '1 of 25 unapproved', note: "One change merged with no approval. Say so. Hiding it turns a finding into a bigger one." },
+    { from: 'lead', to: 'auditor', label: 'Evidence, 1 exception', note: "The exception becomes a finding with an explanation and a fix, such as branch protection that blocks self-merges." },
+  ]}
+/>
+
+Other common requests follow the same pattern.
+
+| The auditor asks for | You hand over |
+|---|---|
+| Who can reach production, and proof someone reviewed that list | An access list export and the signed-off review |
+| Proof that people who left lost access | Account removal dates next to their leaving dates |
+| Multi-factor sign-in is enforced | The identity provider setting that enforces it |
+| Data is encrypted at rest and in transit | Storage encryption settings and the TLS policy |
+| Vulnerabilities are fixed in time | Scan results, tickets with dates and approved exceptions, as in [vulnerability management](/security/vulnerability-management/) |
+| Backups can be restored | The record of the last restore test |
+
+Two rules keep this painless. Make evidence come out of systems automatically, through branch protection, required reviews and retained logs, rather than from memory. Never send production personal data as evidence. Redact it, or show the setting instead of the records.
+
+## See it yourself
+
+Export the review record for one pull request with the GitHub CLI.
+
+```sh frame="terminal" title="Export the evidence for one change"
+gh pr view 482 --json number,author,reviews,mergedAt,mergedBy
+```
+
+```json
+{
+  "author": { "login": "dev-a" },
+  "mergedAt": "2026-05-12T14:03:51Z",
+  "mergedBy": { "login": "dev-a" },
+  "number": 482,
+  "reviews": [
+    { "author": { "login": "dev-b" }, "state": "APPROVED", "submittedAt": "2026-05-12T13:40:10Z" }
+  ]
+}
+```
+
+`dev-b` approved before `dev-a` merged, so the control ran. The author merging their own approved change is fine. The approval is what counts.
+
+Then check a sample in bulk. This counts approvals from someone other than the author.
+
+```sh frame="terminal" title="Count independent approvals"
+gh pr view 482 --json author,reviews \
+  --jq '.author.login as $author | [.reviews[] | select(.state == "APPROVED" and .author.login != $author)] | length'
+```
+
+```text
+1
+```
+
+A `0` means the change had no independent approval, which is the exception from the sequence above.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A sampled change has no approval | Branch protection was off, or an admin bypassed it | Branch protection settings and who can bypass them |
+| A person who left still has an active account | Leaving is not connected to access removal | Whether accounts come from the identity provider, so one switch-off removes them all |
+| Evidence for an old period cannot be found | Logs or exports were not kept long enough | Retention settings against the audit period |
+| A customer questionnaire asks whether you are GDPR certified | GDPR is a law, not a certificate | Answer with the controls you run and point to your SOC 2 or ISO report |
+
+## Words to know
+
+<Terms ids={['security-control', 'audit-evidence', 'soc-2', 'iso-27001', 'gdpr', 'personal-data']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'type-1-vs-2',
+      question: 'What does a SOC 2 Type 2 report show that a Type 1 does not?',
+      options: [
+        'That the company is GDPR certified',
+        'That the controls actually ran across a period, not only that they were designed well on one date',
+        'That the code has no vulnerabilities',
+        'That the auditor wrote the controls',
+      ],
+      answer: 1,
+      explanation: 'Type 1 is a design check on one date. Type 2 tests that the controls operated over months, which is why customers prefer it.',
+    },
+    {
+      id: 'personal-data-log',
+      question: 'Your access logs store client IP addresses and user ids. Under GDPR, are these personal data?',
+      options: [
+        'No, logs are exempt',
+        'Only if the log is public',
+        'Yes, they relate to people who can be identified',
+        'Only for users outside the EU',
+      ],
+      answer: 2,
+      explanation: 'Information that can identify a person, directly or indirectly, is personal data. Logs count.',
+    },
+    {
+      id: 'evidence-timing',
+      question: 'An auditor samples a change from five months ago that had no review. What is the right response?',
+      options: [
+        'Report it as an exception and fix the cause, such as missing branch protection',
+        'Ask a teammate to approve it now',
+        'Remove it from the sample',
+        'Edit the merge date',
+      ],
+      answer: 0,
+      explanation: 'Evidence has to come from the time. A late approval proves nothing, and hiding a gap makes the finding worse.',
+    },
+    {
+      id: 'breach-clock',
+      question: 'Under GDPR, how soon must a personal data breach usually be reported to the authority?',
+      options: [
+        'Within 24 hours of the breach',
+        'Within 72 hours of becoming aware of it, where feasible',
+        'Within 30 days',
+        'Only after the investigation ends',
+      ],
+      answer: 1,
+      explanation: 'Article 33 sets 72 hours from becoming aware. That is why incident response brings in compliance early.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Regulation (EU) 2016/679, the GDPR, on EUR-Lex](https://eur-lex.europa.eu/eli/reg/2016/679/oj) is the full legal text. Articles 4, 32 and 33 are the ones engineers meet most.
+- [SOC 2, AICPA and CIMA](https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2) is the accounting body's page on SOC 2 and its criteria.

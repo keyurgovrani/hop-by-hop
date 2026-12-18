@@ -1,0 +1,184 @@
+---
+title: NAT
+description: How a router rewrites addresses on packets so many private machines share one public address, and what the other side sees.
+sidebar:
+  order: 8
+interchange: [cloud]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+import NatEgress from '@components/widgets/NatEgress.tsx';
+
+<Term id="nat">NAT</Term>, network address translation, is a router rewriting the addresses on packets as they pass through it. It lets a whole office, a home or a cluster of pods share one public address. You meet it when a partner asks which IP your calls come from, because the answer is the address of the NAT device, not of your server.
+
+<FrontendTerms to="the dev server proxy">
+  When your dev server proxies `/api` to a backend, the backend sees the request coming from the dev server, not from your browser. NAT does the same to the source address. The far side sees the NAT device and never learns which machine behind it made the call.
+
+  **Where it stops being true.** A proxy ends your connection and opens a new one, and it reads your HTTP. NAT keeps the same connection and only edits the address and port fields in each packet. It never reads the request, so it adds no `X-Forwarded-For` header. The [proxies](/network/proxies/) lesson covers the difference.
+</FrontendTerms>
+
+## How it works
+
+There are two kinds, named after the field they rewrite.
+
+### Source NAT
+
+<Term id="source-nat">Source NAT</Term> rewrites the source address of packets on their way out. Your home router does it. Your laptop sends a packet from `192.168.1.20`, a private address that internet routers would drop, and the router swaps in its own public address, `203.0.113.7`. In a cloud, a <Term id="nat-gateway">NAT gateway</Term> does the same for machines in private subnets.
+
+Many machines can share that one public address because the NAT device also rewrites the source port. This is <Term id="port-translation">port translation</Term>. The device picks a free public port for each new connection and writes the pair into a translation table.
+
+| Inside, from | Outside, from | To |
+|---|---|---|
+| `192.168.1.20:52814` | `203.0.113.7:40001` | `198.51.100.20:443` |
+| `192.168.1.31:52814` | `203.0.113.7:40002` | `198.51.100.20:443` |
+| `192.168.1.31:60110` | `203.0.113.7:40003` | `198.51.100.44:443` |
+
+Two laptops used the same source port, `52814`. The NAT device gave them different public ports, so their replies cannot get mixed up. When a reply arrives at `203.0.113.7:40002`, the device finds that row, rewrites the destination back to `192.168.1.31:52814` and forwards it.
+
+Two limits follow from the table. First, a row only exists once an inside machine sends something. A connection that starts from the internet finds no row and goes nowhere, so a machine behind NAT cannot be reached from outside unless you add a rule for it. Second, rows expire after a stretch of silence. For UDP, the minimum is two minutes. A connection that stays quiet longer than the timeout is forgotten, and its next packet fails.
+
+Each public address has about 64,000 ports. A busy NAT gateway that opens many connections to the same destination address and port can run out, and new connections then fail.
+
+<Flow
+  title="Pods leave a private network through a NAT gateway"
+  caption="Both pods have private addresses. The partner sees every call coming from the NAT gateway's public address, so that is the address on its allowlist."
+  nodes={[
+    { id: 'pod1', label: 'shop-api pod', detail: '10.0.1.15' },
+    { id: 'pod2', label: 'checkout pod', detail: '10.0.1.16' },
+    { id: 'nat', label: 'NAT gateway', detail: 'public 203.0.113.80', highlight: true },
+    { id: 'partner', label: 'payments-partner', detail: 'allows 203.0.113.80/32' },
+  ]}
+  edges={[
+    { from: 'pod1', to: 'nat', label: 'from 10.0.1.15' },
+    { from: 'pod2', to: 'nat', label: 'from 10.0.1.16' },
+    { from: 'nat', to: 'partner', label: 'from 203.0.113.80' },
+  ]}
+  boundaries={[{ id: 'private', label: 'Private subnet, 10.0.1.0/24', nodes: ['pod1', 'pod2'] }]}
+/>
+
+### What the other side sees
+
+The partner sees the NAT gateway's public address and a port it picked. It never sees `10.0.1.15`. So the address that goes on a partner's <Term id="allowlist">allowlist</Term> is the NAT gateway's address, your <Term id="egress-ip">egress IP</Term>. If that address changes when the gateway is replaced, every call starts failing. The [NAT gateways and egress IPs](/cloud/nat-gateways-and-egress-ips/) lesson shows how to keep it static.
+
+Your home address works the same way, sometimes twice over. Many internet providers run <Term id="cgnat">carrier-grade NAT</Term>, which puts many customers behind one public address. The router then gets an address from `100.64.0.0/10`, and a site you visit sees an address that your neighbours share.
+
+Try it. Toggle the static egress IP off and on, and watch the partner's allowlist reject and then accept the call.
+
+<NatEgress client:visible />
+
+### Destination NAT
+
+<Term id="destination-nat">Destination NAT</Term> rewrites the destination address of packets on their way in. It is how traffic to one public address reaches a private machine.
+
+- Port forwarding on a home router sends `203.0.113.7:8080` to `192.168.1.40:3000`.
+- `docker run -p 8080:80` sends the host's port 8080 to port 80 in a container, as [port publishing](/containers/container-networking/) explains.
+- A Kubernetes Service address is rewritten to a pod's address on every node, covered in [pod networking](/kubernetes/pod-networking/).
+
+Cloud providers sell managed source NAT under these names.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Managed source NAT for private machines | NAT gateway | Cloud NAT | Azure NAT Gateway |
+
+## See it yourself
+
+Compare the address your machine uses with the address the world sees. The first command shows the private source address. The second asks a public service which address the call came from.
+
+```sh frame="terminal" title="Private address and public address"
+ip route get 198.51.100.20
+curl -s https://checkip.amazonaws.com
+```
+
+```text
+198.51.100.20 via 10.0.1.1 dev eth0 src 10.0.1.15 uid 1000
+    cache
+203.0.113.80
+```
+
+`src 10.0.1.15` is the private address on the packet as it leaves. `203.0.113.80` is what the far side saw after NAT. On macOS, `route -n get 198.51.100.20` shows the route, and `ipconfig getifaddr en0` prints the private address. From inside a Kubernetes pod, run the same check with `kubectl exec deploy/shop-api -- curl -s https://checkip.amazonaws.com`.
+
+On a Linux host that runs Docker, the NAT rules Docker writes are visible. Newer Docker versions may word them differently.
+
+```sh frame="terminal" title="Docker's NAT rules"
+sudo iptables -t nat -S | grep -E 'MASQUERADE|DNAT'
+```
+
+```text
+-A POSTROUTING -s 172.17.0.0/16 ! -o docker0 -j MASQUERADE
+-A DOCKER ! -i docker0 -p tcp -m tcp --dport 8080 -j DNAT --to-destination 172.17.0.2:80
+```
+
+`MASQUERADE` is source NAT. Traffic from containers in `172.17.0.0/16` leaves with the host's address. `DNAT` is destination NAT. Traffic arriving on port 8080 goes to the container at `172.17.0.2:80`.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A partner rejects calls that worked yesterday, with a 403 or a timeout | Your egress IP changed, and the partner's allowlist holds the old one | Run the `checkip` call from the machine or pod that makes the calls and compare it with the partner's list |
+| Nobody outside can reach a server on your home network or private subnet | No NAT row exists for a connection that starts from outside | Add a port forward, a load balancer or a public address for that server |
+| Idle connections fail with `ECONNRESET` after some minutes of silence | The NAT device's idle timeout removed the row | Send keep-alives more often than the timeout, or retry on reset |
+| Under heavy load, new outbound connections fail while old ones keep working | The NAT gateway ran out of ports for one destination | Your cloud's NAT metrics for dropped or failed connections. Add public addresses to the gateway |
+| Your server logs show every user with the same address | A load balancer or proxy in front of you opened the connections, so you see its address | Read `X-Forwarded-For`, which a proxy adds and NAT never does |
+
+## Words to know
+
+<Terms ids={['nat', 'source-nat', 'destination-nat', 'port-translation', 'cgnat', 'nat-gateway', 'egress-ip', 'public-address']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'partner-sees',
+      question: 'A pod at `10.0.1.15` calls a partner through a NAT gateway with public address `203.0.113.80`. Which address does the partner see?',
+      options: ['`10.0.1.15`', '`203.0.113.80`', 'Both, one in a header', 'The partner\'s own address'],
+      answer: 1,
+      explanation: 'Source NAT replaces the private source address with the gateway\'s public one. NAT does not add headers, so the private address never reaches the partner.',
+    },
+    {
+      id: 'share-one',
+      question: 'How can 200 laptops in an office share one public address at the same time?',
+      options: [
+        'They take turns, one connection at a time',
+        'The NAT device gives each connection its own public source port and keeps a table to map replies back',
+        'Each laptop gets a different public address from DHCP',
+        'The server sorts replies by laptop name',
+      ],
+      answer: 1,
+      explanation: 'Port translation tells connections apart by the public port. A reply to that port maps back to the right laptop and its original port.',
+    },
+    {
+      id: 'inbound-fails',
+      question: 'A machine behind NAT can call out to any site, but nothing can connect to it from outside. Why?',
+      options: [
+        'Its private address is too long',
+        'The NAT device only creates translation rows for connections that start inside',
+        'NAT encrypts incoming packets',
+        'The machine has no default gateway',
+      ],
+      answer: 1,
+      explanation: 'An incoming connection finds no row in the translation table, so the NAT device has nowhere to send it. A port forward, which is destination NAT, fixes that.',
+    },
+    {
+      id: 'nat-not-proxy',
+      question: 'Your app reads `X-Forwarded-For` to find the client address, and the header is missing. The only thing in front of the app is a NAT device. Why?',
+      options: [
+        'The NAT device strips headers',
+        'NAT edits packet addresses and never reads or writes HTTP headers',
+        'The client sent the request over UDP',
+        'The header is only added for IPv6',
+      ],
+      answer: 1,
+      explanation: 'Proxies and load balancers add `X-Forwarded-For` because they read HTTP. NAT works on addresses and ports in packets, below HTTP.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [RFC 3022, Traditional IP Network Address Translator](https://www.rfc-editor.org/rfc/rfc3022) defines basic NAT and port translation.
+- [RFC 4787, NAT behavioral requirements for unicast UDP](https://www.rfc-editor.org/rfc/rfc4787) sets rules such as the two-minute minimum for UDP mappings.
+- [NAT gateways, Amazon VPC](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html) shows how a cloud NAT gateway maps private addresses to one public address.

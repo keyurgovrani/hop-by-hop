@@ -1,0 +1,210 @@
+---
+title: Same-origin policy, CORS and CSP
+description: The browser rules that decide which pages may read your API and which scripts may run on your page.
+sidebar:
+  order: 11
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+Three browser rules guard every page you ship. The same-origin policy stops one site's scripts from reading another site's responses. CORS lets a server relax that rule for sites it names. CSP lets a page limit which scripts may run on it. You meet all three as red errors in the console.
+
+<FrontendTerms to="the CORS error in your console">
+  You call `fetch('http://localhost:8080/api/orders')` from a page on `localhost:3000` and the console says the request was blocked by CORS policy. The browser did send the request, and the server did answer. The browser refused to hand the answer to your script, because the server did not name your page's origin.
+
+  **Where it stops being true.** CORS only binds browsers. `curl`, a backend service or a script outside a browser reads the response with no complaint. CORS is never a substitute for checking who is calling on the server.
+</FrontendTerms>
+
+## How it works
+
+An <Term id="origin">origin</Term> is the scheme, the host and the port of a URL, taken together. Change any one of the three and you have a different origin.
+
+| URL | Same origin as `https://shop.example.com`? | Why |
+|---|---|---|
+| `https://shop.example.com/cart` | Yes | Only the path differs |
+| `http://shop.example.com` | No | Different scheme |
+| `https://api.example.com` | No | Different host |
+| `https://shop.example.com:8443` | No | Different port |
+
+The <Term id="same-origin-policy">same-origin policy</Term> is the browser rule that stops a script on one origin from reading a response from another origin. It blocks reads. It does not block writes or embeds. A page on any site can still submit a form to your API, load your images and run your public scripts. That gap is why cross-site request forgery exists, which the lesson on [open redirects and CSRF](/security/open-redirects-and-csrf/) covers.
+
+<Term id="cors">CORS</Term>, Cross-Origin Resource Sharing, is how a server opts in to cross-origin reads. The server adds `Access-Control-Allow-Origin` to its response and names the origin it trusts. For a simple request, a `GET`, `HEAD` or `POST` with only a few safe headers, the browser sends the request and then checks the answer. For anything else, such as a JSON body or an `Authorization` header, the browser first sends a <Term id="preflight-request">preflight request</Term> and asks permission.
+
+<Sequence
+  client:visible
+  title="A preflight before a cross-origin POST with a JSON body"
+  caption="The page on shop.example.com calls api.example.com. The browser asks first, then sends the real request."
+  actors={[
+    { id: 'browser', label: 'Browser' },
+    { id: 'api', label: 'api.example.com' },
+  ]}
+  messages={[
+    { from: 'browser', to: 'api', label: 'OPTIONS /orders', note: "The browser sends Origin, Access-Control-Request-Method: POST and Access-Control-Request-Headers: content-type. No cookies go with a preflight." },
+    { from: 'api', to: 'browser', label: '204, origin allowed', note: "The server names the origin, the methods and the headers it accepts. Access-Control-Max-Age lets the browser reuse this answer for a while." },
+    { from: 'browser', to: 'api', label: 'POST /orders', note: "Now the real request goes out, with cookies if the code asked for credentials." },
+    { from: 'api', to: 'browser', label: '201 Created', note: "The browser checks Access-Control-Allow-Origin again before your script may read the body." },
+  ]}
+/>
+
+The common mistake is a server that echoes back whatever origin asks, and allows cookies too. Every site your users visit can then read their data with their own session.
+
+```ts title="cors.ts, vulnerable"
+app.use((req, res, next) => {
+  // Trusts every origin, and sends cookies along.
+  res.setHeader('Access-Control-Allow-Origin', req.headers.origin ?? '*');
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
+  next();
+});
+```
+
+```ts title="cors.ts, fixed"
+const TRUSTED_ORIGINS = new Set(['https://shop.example.com', 'https://admin.example.com']);
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && TRUSTED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+  }
+  // Caches must keep one copy per origin.
+  res.setHeader('Vary', 'Origin');
+  next();
+});
+```
+
+The fix works because the server compares the whole origin against a fixed list and answers only for exact matches. A looser test lets look-alikes through. A rule such as "ends with shop.example.com" also matches `notshop.example.com`, a different host that someone else could control. Browsers also refuse `Access-Control-Allow-Origin: *` on a request that carries credentials, so a wildcard never leaks a logged-in user's data.
+
+<Term id="csp">CSP</Term>, Content Security Policy, works in the other direction. It is a response header that tells the browser which scripts your page may run. A strict policy gives each allowed `script` tag a nonce, a random value that changes on every response. A script that an attacker manages to inject has no nonce, so the browser refuses to run it.
+
+```http title="A strict CSP"
+Content-Security-Policy: script-src 'nonce-4f9a1c7e2b'; object-src 'none'; base-uri 'none'
+```
+
+CSP is <Term id="defence-in-depth">defence in depth</Term>. It catches the script that slips past your escaping. It does not replace the escaping that the lesson on [XSS and injection](/security/xss-and-injection/) teaches. Roll a new policy out as `Content-Security-Policy-Report-Only` first. The browser then reports what it would have blocked and blocks nothing.
+
+A few more response headers close other gaps. The values below follow the OWASP recommendations.
+
+| Header | Value | What it stops |
+|---|---|---|
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains; preload` | The browser ever loading your site over plain HTTP |
+| `X-Content-Type-Options` | `nosniff` | The browser guessing that a text file is a script |
+| `Content-Security-Policy` | `frame-ancestors 'none'` | Other sites placing your page in an invisible frame |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Full URLs, with their query strings, leaking to other sites |
+
+## See it yourself
+
+Read the security headers a site sends. `-I` asks for the headers only.
+
+```sh frame="terminal" title="Read the security headers"
+curl -I https://shop.example.com/
+```
+
+```text
+HTTP/2 200
+content-type: text/html; charset=utf-8
+content-security-policy: script-src 'nonce-4f9a1c7e2b'; object-src 'none'; base-uri 'none'
+strict-transport-security: max-age=63072000; includeSubDomains; preload
+x-content-type-options: nosniff
+referrer-policy: strict-origin-when-cross-origin
+```
+
+Each header from the table is present. Run the command again and the nonce changes. A nonce that stays the same across responses protects nothing.
+
+Now send the preflight a browser would send, and read the server's answer.
+
+```sh frame="terminal" title="Send a preflight by hand"
+curl -si -X OPTIONS https://api.example.com/orders \
+  -H 'Origin: https://shop.example.com' \
+  -H 'Access-Control-Request-Method: POST' \
+  -H 'Access-Control-Request-Headers: content-type'
+```
+
+```text
+HTTP/2 204
+access-control-allow-origin: https://shop.example.com
+access-control-allow-methods: GET, POST
+access-control-allow-headers: content-type
+access-control-allow-credentials: true
+access-control-max-age: 600
+vary: Origin
+```
+
+The server named the exact origin, so the browser will allow the `POST`. Repeat the command with `Origin: https://other.example` and the `access-control-allow-origin` line should disappear.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| The console says no `Access-Control-Allow-Origin` header is present | The server did not name your origin, or the preflight failed | In the Network tab, find the `OPTIONS` request. A 401 or 404 there means auth or routing runs before the CORS handler |
+| A CORS error that mentions the wildcard and credentials | The server sends `*` while your `fetch` uses `credentials: 'include'` | Make the server return the exact origin, plus `Access-Control-Allow-Credentials: true` |
+| The API works from `curl` but fails in the browser | CORS applies only in browsers | Compare the response headers with your page's origin, scheme and port included |
+| A script is refused because it violates the Content Security Policy | An inline script or a new third-party host has no nonce or source entry | Add the nonce to the tag, or the host to `script-src`. Test with the Report-Only header first |
+
+## Words to know
+
+<Terms ids={['origin', 'same-origin-policy', 'cors', 'preflight-request', 'csp', 'defence-in-depth', 'http-header']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'cors-not-server-lock',
+      question: 'An API allows only `https://shop.example.com` in its CORS headers. Who can still read its responses?',
+      options: [
+        'Any client outside a browser, such as curl or a backend service',
+        'Nobody except pages on shop.example.com',
+        'Only browsers with the right cookie',
+        'Only requests that pass a preflight',
+      ],
+      answer: 0,
+      explanation: 'CORS is enforced by the browser. Clients outside a browser ignore it, so the server still has to check who is calling.',
+    },
+    {
+      id: 'reflect-origin',
+      question: 'A server copies the request `Origin` into `Access-Control-Allow-Origin` and sets `Access-Control-Allow-Credentials: true`. What is the risk?',
+      options: [
+        'Preflights get slower',
+        'Cookies stop being sent',
+        'Any site a logged-in user visits can read that user data from the API',
+        'The browser blocks every request',
+      ],
+      answer: 2,
+      explanation: 'The server trusts every origin and allows cookies, so a page on any site can call the API as the user and read the answer.',
+    },
+    {
+      id: 'sop-writes',
+      question: 'Which of these does the same-origin policy NOT stop?',
+      options: [
+        'A script reading the JSON body of a cross-origin response',
+        'A script reading the DOM of a cross-origin iframe',
+        'A script reading a cross-origin response header that the server did not expose',
+        'A form on another site submitting a POST to your API',
+      ],
+      answer: 3,
+      explanation: 'The policy blocks cross-origin reads. Cross-origin writes such as form posts are allowed, which is why CSRF defences exist.',
+    },
+    {
+      id: 'csp-nonce',
+      question: 'Why must a CSP nonce change on every response?',
+      options: [
+        'Browsers cache policies for one day',
+        'A fixed nonce can be copied into an injected script, which would then run',
+        'The header is too long otherwise',
+        'HTTPS requires it',
+      ],
+      answer: 1,
+      explanation: 'The nonce works because an attacker cannot predict it. A value that never changes is easy to learn and copy.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Same-origin policy, MDN](https://developer.mozilla.org/en-US/docs/Web/Security/Same-origin_policy) defines an origin and lists which cross-origin actions are allowed.
+- [Cross-Origin Resource Sharing, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) explains simple requests, preflights and credentials, with full header examples.
+- [Content Security Policy, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP) walks through strict policies, nonces and violation reports.
+- [HTTP Security Response Headers Cheat Sheet, OWASP](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html) gives recommended values for each security header.

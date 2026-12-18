@@ -51,18 +51,21 @@ An <Term id="ipv4">IPv4</Term> address is 32 bits. A bit is a 0 or a 1. You writ
 
 An <Term id="ipv6">IPv6</Term> address is 128 bits, written in hexadecimal with colons, such as `2001:db8::10`. IPv6 exists because 32 bits give only about 4.3 billion addresses. Everything below applies to both, and the examples use IPv4 because it is shorter.
 
-Not every address works everywhere. The table shows the four kinds you will see.
+Not every address works everywhere. The table shows the five kinds you will see.
 
 | Kind | Ranges | Where it works |
 |---|---|---|
 | Public | Every address not listed below | Anywhere on the internet |
 | Private | `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` | Only inside one network. Internet routers drop packets sent to them |
-| Loopback | `127.0.0.0/8` | Only on the machine itself |
+| Loopback | `127.0.0.0/8`, and `::1` in IPv6 | Only on the machine itself |
+| Link-local | `169.254.0.0/16`, and `fe80::/10` in IPv6 | Only on the same cable or Wi-Fi network. Routers never forward it |
 | Documentation | `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` | Nowhere. Examples use them so no real machine is named |
 
-The slash form is <Term id="cidr">CIDR</Term>, a way to write a whole range as one address and a prefix length. `192.168.0.0/16` means every address that starts with `192.168`. A later lesson covers it in full.
+In IPv4, a machine gives itself a <Term id="link-local-address">link-local address</Term> only when DHCP gets no answer, so seeing one usually means something failed. IPv6 machines always have one next to their other addresses.
 
-A laptop at home usually has a private address. The router, a device that forwards packets between networks, swaps it for a public address when traffic leaves. That swap is called <Term id="nat">NAT</Term>.
+The slash form is <Term id="cidr">CIDR</Term>, a way to write a whole range as one address and a prefix length. `192.168.0.0/16` means every address that starts with `192.168`. The [CIDR and subnets](/network/cidr-and-subnets/) lesson covers it in full.
+
+A laptop at home usually has a private address. The router, a device that forwards packets between networks, swaps it for a public address when traffic leaves. That swap is called <Term id="nat">NAT</Term>, and the [NAT](/network/nat/) lesson shows how it works.
 
 <Flow
   title="A request from a laptop to a server"
@@ -97,9 +100,11 @@ The laptop got `192.168.1.20` by asking for it. <Term id="dhcp">DHCP</Term>, the
   ]}
 />
 
-The lease is why a machine's address can change from one day to the next.
+The lease is why a machine's address can change from one day to the next. An address handed out this way is dynamic. A <Term id="static-address">static address</Term> stays the same, because someone set it by hand or reserved it.
 
-Cloud providers sell the same two ideas under different names. A public address that stays yours until you release it is the kind a partner can add to an <Term id="allowlist">allowlist</Term>, which is a list of addresses a server accepts calls from.
+Your home's public address is usually dynamic too. The internet provider leases it to your router the same way, so it can change after the router restarts or the lease runs out. That is why an allowlist that holds your home address works for weeks and then stops.
+
+Cloud providers sell the same two ideas under different names. A <Term id="public-address">public address</Term> that stays yours until you release it is the kind a partner can add to an <Term id="allowlist">allowlist</Term>, which is a list of addresses a server accepts calls from.
 
 | Idea | AWS | Google Cloud | Azure |
 |---|---|---|---|
@@ -108,7 +113,7 @@ Cloud providers sell the same two ideas under different names. A public address 
 
 ## See it yourself
 
-These commands run on Linux. On macOS, `ifconfig en0` replaces `ip addr`. Start with the address your machine uses.
+These commands run on Linux. On macOS, `ifconfig en0` replaces `ip addr` and `route -n get` replaces `ip route get`. Start with the address your machine uses.
 
 ```sh frame="terminal" title="Show your address"
 ip -4 addr show dev eth0
@@ -161,7 +166,7 @@ curl -sv -o /dev/null https://shop.example.com/ 2>&1 | grep -E 'Trying|Connected
 
 ## Words to know
 
-<Terms ids={['ip-address', 'ipv4', 'ipv6', 'private-address', 'loopback', 'dhcp', 'cidr', 'nat', 'allowlist']} />
+<Terms ids={['ip-address', 'ipv4', 'ipv6', 'public-address', 'private-address', 'loopback', 'link-local-address', 'static-address', 'dhcp', 'cidr', 'nat', 'allowlist']} />
 
 <Quiz
   client:visible

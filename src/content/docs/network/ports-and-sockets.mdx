@@ -1,0 +1,176 @@
+---
+title: Ports and sockets
+description: The number after the colon, which picks one program on a machine, and the address-plus-port pair that names each end of a connection.
+sidebar:
+  order: 3
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+An IP address gets a packet to the right machine. A <Term id="port">port</Term>, a number from 0 to 65535, gets it to the right program on that machine. You type one every day in `localhost:3000`, and you meet the hard part when a dev server says the port is already in use.
+
+<FrontendTerms to="a dev server that says port 3000 is in use">
+  When `npm run dev` finds port 3000 taken, some dev servers stop with `EADDRINUSE` and some move to 3001. Either way, one rule sits underneath. Only one program at a time can listen on one address, port and protocol.
+
+  **Where it stops being true.** A production server never moves to a free port on its own. Clients, load balancers and firewall rules all expect one fixed number, so a server that cannot get its port must fail and say so.
+</FrontendTerms>
+
+## How it works
+
+Every TCP and UDP packet carries two ports, a source port and a destination port, next to the two IP addresses. [TCP and UDP](/network/tcp-and-udp/) each have their own set of 65,536 ports, so TCP port 53 and UDP port 53 are different doors.
+
+### Well-known ports
+
+A server waits on a port that clients can guess. A <Term id="well-known-port">well-known port</Term> is one that a standard service uses by agreement. RFC 6335 splits the range into three parts: system ports from 0 to 1023, user ports from 1024 to 49151, and dynamic ports from 49152 to 65535.
+
+| Port | Protocol | Service |
+|---|---|---|
+| 22 | TCP | SSH |
+| 53 | UDP and TCP | DNS |
+| 80 | TCP | HTTP |
+| 443 | TCP, and UDP for HTTP/3 | HTTPS |
+| 5432 | TCP | PostgreSQL |
+| 6379 | TCP | Redis |
+
+On Linux, a program needs extra privileges to listen on a port below 1024. That is why dev servers pick numbers such as 3000, 5173 and 8080.
+
+### Sockets
+
+A <Term id="socket">socket</Term> is one end of a conversation. It is an IP address, a port and a protocol together, such as TCP on `127.0.0.1:3000`. A server opens a listening socket and waits. A client opens its own socket and connects.
+
+The address a server listens on matters as much as the port. A server listening on `127.0.0.1:3000` takes calls only from programs on the same machine, because loopback never leaves it. A server listening on `0.0.0.0:3000` takes calls on every network interface the machine has. A dev server that works in your browser but not from your phone, or not from outside a container, is usually listening on `127.0.0.1`.
+
+### Ephemeral ports
+
+The client needs a port too, because replies have to find their way back to the right tab or the right process. The operating system picks one for it from a range set aside for this. That pick is an <Term id="ephemeral-port">ephemeral port</Term>, which lasts as long as the connection. Linux picks from 32768 to 60999 by default. macOS uses 49152 to 65535.
+
+So every TCP connection is named by four values: source address, source port, destination address and destination port. Two tabs that call the same server use two different source ports, and that keeps the two conversations apart.
+
+<Flow
+  title="Two connections from one laptop to one server"
+  caption="Both connections go to port 443 on the same server. Different ephemeral source ports keep them apart."
+  nodes={[
+    { id: 'tab1', label: 'Browser tab 1', detail: '192.168.1.20:52814' },
+    { id: 'tab2', label: 'Browser tab 2', detail: '192.168.1.20:52815' },
+    { id: 'server', label: 'shop-web', detail: 'listening on :443', highlight: true },
+  ]}
+  edges={[
+    { from: 'tab1', to: 'server', label: 'to 198.51.100.20:443' },
+    { from: 'tab2', to: 'server', label: 'to 198.51.100.20:443' },
+  ]}
+/>
+
+Ports also get remapped on the way. `docker run -p 8080:3000` sends the host's port 8080 to port 3000 in a container, which the [container networking](/containers/container-networking/) lesson covers. A Kubernetes Service does the same with its `port` and `targetPort`, covered in [Services](/kubernetes/services/).
+
+## See it yourself
+
+List the programs that are listening for TCP connections. On Linux, use `ss`. `-t` means TCP, `-l` means listening, `-n` shows numbers instead of names and `-p` shows the process.
+
+```sh frame="terminal" title="Listening sockets on Linux"
+ss -tlnp
+```
+
+```text
+State   Recv-Q  Send-Q   Local Address:Port   Peer Address:Port  Process
+LISTEN  0       511          127.0.0.1:3000        0.0.0.0:*      users:(("node",pid=4127,fd=23))
+LISTEN  0       128            0.0.0.0:22          0.0.0.0:*      users:(("sshd",pid=812,fd=3))
+```
+
+The `node` process listens only on loopback, so nothing outside this machine can reach it. `sshd` listens on `0.0.0.0`, which is every interface.
+
+On macOS, `ss` does not exist. `lsof` works on both systems, and it can ask about one port.
+
+```sh frame="terminal" title="Who holds port 3000"
+lsof -nP -iTCP:3000 -sTCP:LISTEN
+```
+
+```text
+COMMAND  PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+node    4127 you    23u  IPv4 0x8c1f6a2b9d3e4f51      0t0  TCP 127.0.0.1:3000 (LISTEN)
+```
+
+The `PID` column is the process id. `kill 4127` stops it and frees the port.
+
+To test whether anything answers on a port, use `nc`. `-z` connects without sending data and `-v` prints the result. This is the macOS output. Linux words it slightly differently.
+
+```sh frame="terminal" title="Test a port"
+nc -vz 127.0.0.1 5432
+nc -vz 127.0.0.1 5433
+```
+
+```text
+Connection to 127.0.0.1 port 5432 [tcp/postgresql] succeeded!
+nc: connectx to 127.0.0.1 port 5433 (tcp) failed: Connection refused
+```
+
+Last, see your ephemeral port range. On Linux, read `/proc/sys/net/ipv4/ip_local_port_range`. On macOS, ask `sysctl`.
+
+```sh frame="terminal" title="Ephemeral port range on macOS"
+sysctl net.inet.ip.portrange.first net.inet.ip.portrange.last
+```
+
+```text
+net.inet.ip.portrange.first: 49152
+net.inet.ip.portrange.last: 65535
+```
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `Error: listen EADDRINUSE: address already in use :::3000` | Another process already listens on that port, often an old dev server still running | `lsof -nP -iTCP:3000 -sTCP:LISTEN` to find it, then stop it |
+| `connect ECONNREFUSED 127.0.0.1:5432` | The machine answered, but no program listens on that port | Is the service running? Does it listen on the port you think? Check with `ss -tln` or `lsof` |
+| The dev server works in your browser but not from your phone or from another container | It listens on `127.0.0.1`, so only the same machine can reach it | Look at the `Local Address` column. Start the server with its host option set to `0.0.0.0` |
+| The connection hangs and ends in `ETIMEDOUT` | Nothing answered at all. A firewall dropped the packets, or the address is wrong | Test with `nc -vz <host> <port>`. A refusal proves the machine is reachable and a timeout does not |
+| A TLS error such as `wrong version number` | You spoke HTTPS to a port that serves plain HTTP | Try `http://` on that port, or find the port that serves HTTPS |
+
+## Words to know
+
+<Terms ids={['port', 'well-known-port', 'ephemeral-port', 'socket', 'loopback', 'port-publishing']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'loopback-bind',
+      question: 'Your API listens on `127.0.0.1:4000`. A teammate on the same Wi-Fi calls `http://192.168.1.20:4000` and gets "connection refused". Why?',
+      options: [
+        'Port 4000 is a well-known port',
+        'The API only listens on loopback, so calls to the Wi-Fi address find no listener',
+        'The teammate needs a different ephemeral port',
+        'Private addresses cannot carry HTTP',
+      ],
+      answer: 1,
+      explanation: 'A socket bound to 127.0.0.1 only accepts calls that arrive on loopback. On the Wi-Fi address, nothing listens on 4000, so the machine refuses the connection.',
+    },
+    {
+      id: 'two-tabs',
+      question: 'Two tabs call the same server on port 443 at the same moment. How does your machine keep the replies apart?',
+      options: [
+        'Each tab gets its own IP address',
+        'The server adds a tab id to every packet',
+        'Each connection uses a different ephemeral source port',
+        'The browser waits until the first reply arrives',
+      ],
+      answer: 2,
+      explanation: 'A connection is named by source address, source port, destination address and destination port. The two tabs differ in their source ports.',
+    },
+    {
+      id: 'refused-vs-timeout',
+      question: 'One call ends in "connection refused" and another in a timeout. Which one proves the machine is reachable?',
+      options: ['The refusal', 'The timeout', 'Both', 'Neither'],
+      answer: 0,
+      explanation: 'A refusal is a reply. Something at that address answered and said nothing listens there. A timeout means no reply came, which can be a firewall, a wrong address or a dead machine.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [RFC 6335, port number registry procedures](https://www.rfc-editor.org/rfc/rfc6335) defines the system, user and dynamic port ranges.
+- [IP sysctl, Linux kernel documentation](https://www.kernel.org/doc/html/latest/networking/ip-sysctl.html) documents `ip_local_port_range` and its default of 32768 to 60999.
+- [ss(8), Linux manual page](https://man7.org/linux/man-pages/man8/ss.8.html) lists every flag for inspecting sockets.

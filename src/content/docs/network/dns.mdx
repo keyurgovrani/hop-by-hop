@@ -1,0 +1,181 @@
+---
+title: DNS
+description: How a name such as shop.example.com becomes an IP address, which servers answer along the way, and why old answers linger.
+sidebar:
+  order: 6
+express: 1
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="dns">DNS</Term>, the Domain Name System, turns a name such as `shop.example.com` into an IP address. It is the first stop of every request to a name your browser has not seen lately, before any connection opens. You meet it when a new domain does not work yet, or when you change a record and half your users still reach the old server.
+
+<FrontendTerms to="Cache-Control: max-age">
+  A DNS answer comes with a time to live, which works like `max-age` on an HTTP response. Your laptop, your router and your provider's DNS server each keep the answer until that many seconds pass, the way a browser and a CDN keep a cached file.
+
+  **Where it stops being true.** You can purge a CDN. You cannot purge DNS caches on the internet. Once an answer is out with a one-hour lifetime, some clients keep using it for up to an hour, whatever you change.
+</FrontendTerms>
+
+## How it works
+
+No single server knows every name. DNS is a tree, and each level only knows who to ask next.
+
+- The root servers sit at the top. They know where the servers for each top-level domain are, such as `.com` and `.org`.
+- The TLD servers, for top-level domain, know which servers hold the records for each domain under them, such as `example.com`.
+- The <Term id="authoritative-server">authoritative name servers</Term> for `example.com` hold its actual records. Every other server only repeats their answers.
+- The <Term id="dns-resolver">DNS resolver</Term> does the walking. Your laptop asks it one question, and it asks the others. Your router, your internet provider or a public DNS service runs it.
+
+Step through a lookup that nobody has cached yet.
+
+<Sequence
+  client:visible
+  title="A DNS lookup for shop.example.com with empty caches"
+  caption="The laptop asks one question. The resolver walks down the tree from the root, then caches every answer it got."
+  actors={[
+    { id: 'laptop', label: 'Laptop' },
+    { id: 'resolver', label: 'Resolver' },
+    { id: 'root', label: 'Root server' },
+    { id: 'tld', label: '.com TLD server' },
+    { id: 'auth', label: 'example.com name server' },
+  ]}
+  messages={[
+    { from: 'laptop', to: 'resolver', label: 'A for shop.example.com?', note: 'The operating system sends the question to the resolver it got from DHCP or from VPN settings.' },
+    { from: 'resolver', to: 'root', label: 'shop.example.com?', note: 'The resolver has nothing cached, so it starts at a root server. It ships with a built-in list of root server addresses.' },
+    { from: 'root', to: 'resolver', label: 'Ask the .com servers', note: 'The root server does not know the answer. It returns the addresses of the servers for .com.' },
+    { from: 'resolver', to: 'tld', label: 'shop.example.com?', note: 'The resolver asks a .com server the same question.' },
+    { from: 'tld', to: 'resolver', label: 'Ask the example.com servers', note: 'The .com server returns the NS records for example.com, which name its authoritative servers.' },
+    { from: 'resolver', to: 'auth', label: 'shop.example.com?', note: 'The resolver asks the server that holds the real records.' },
+    { from: 'auth', to: 'resolver', label: '203.0.113.50, TTL 300', note: 'The authoritative server answers with the address and a time to live of 300 seconds.' },
+    { from: 'resolver', to: 'laptop', label: '203.0.113.50', note: 'The resolver caches the answer for 300 seconds and hands it to the laptop. The next person who asks gets it straight from the cache.' },
+  ]}
+/>
+
+### Records
+
+Each entry in DNS is a <Term id="dns-record">DNS record</Term>, made of a name, a type, a <Term id="dns-ttl">TTL</Term> in seconds and a value.
+
+| Type | What it holds | Example value |
+|---|---|---|
+| A | An IPv4 address | `203.0.113.50` |
+| AAAA | An IPv6 address | `2001:db8::50` |
+| CNAME | Another name this one is an alias of | `shop-web.cdn.example.org.` |
+| MX | The mail server for the domain, with a priority | `10 mail.example.com.` |
+| TXT | Free text, often used to prove you own a domain | `"site-verification=abc123"` |
+| NS | The authoritative servers for the domain | `ns1.example.org.` |
+| PTR | A name for an address, used in reverse lookups | `shop.example.com.` |
+
+An <Term id="a-record">A record</Term> is the one that ends most lookups. A <Term id="cname-record">CNAME record</Term> says "look up this other name instead", which is how you point your domain at a CDN or a load balancer whose addresses change. A name with a CNAME may hold no other records. So the bare domain `example.com`, which needs NS records, cannot be a CNAME. DNS providers offer their own alias records to get around that.
+
+### Caching and TTL
+
+Every resolver along the way caches answers for their TTL, and so do the operating system and the browser. A short TTL, such as 60 seconds, makes changes spread fast but sends more queries. A long TTL, such as 86400 seconds, which is one day, does the opposite. Before you move a site, lower the TTL a day ahead, so old answers expire quickly when you switch.
+
+### Reverse DNS and the hosts file
+
+<Term id="reverse-dns">Reverse DNS</Term> goes the other way, from an address to a name, through a PTR record. Whoever owns the address range sets it, so it does not prove who runs the machine. Mail servers and log tools use it.
+
+Before asking DNS at all, most systems read the <Term id="hosts-file">hosts file</Term>, `/etc/hosts`. A line such as `127.0.0.1 shop.local` makes that name work on your machine only. On Linux, the `hosts:` line in `/etc/nsswitch.conf` sets the order.
+
+Cloud providers sell hosted DNS under their own names. Each also offers private zones, whose names only resolve inside your cloud network.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Hosted DNS | Route 53 | Cloud DNS | Azure DNS |
+| Names that resolve only inside your network | Private hosted zone | Private zone | Private DNS zone |
+
+Inside a Kubernetes cluster, Services get DNS names of their own. The [cluster DNS](/kubernetes/cluster-dns/) lesson covers them.
+
+## See it yourself
+
+`dig` asks DNS directly and shows the answer with its TTL. `+noall +answer` hides everything except the answer.
+
+```sh frame="terminal" title="Look up a name"
+dig shop.example.com +noall +answer
+```
+
+```text
+shop.example.com.	247	IN	CNAME	shop-web.cdn.example.org.
+shop-web.cdn.example.org. 47	IN	A	203.0.113.50
+```
+
+Read each line as name, TTL, class, type and value. `shop.example.com` is an alias, and the A record behind it gives the address. The TTLs count down, because this resolver cached the answers a little while ago. Run it again and they will be lower.
+
+Ask the authoritative server yourself with `@`. Its answer skips every cache, so it shows what the record says right now.
+
+```sh frame="terminal" title="Skip the caches"
+dig @ns1.example.org shop.example.com +noall +answer
+dig -x 203.0.113.50 +short
+```
+
+```text
+shop.example.com.	300	IN	CNAME	shop-web.cdn.example.org.
+shop.example.com.
+```
+
+The TTL is the full 300 here. `-x` does a reverse lookup and returns the PTR name.
+
+`dig` ignores `/etc/hosts` and the operating system's cache. To resolve a name the way your browser and `curl` do, use `getent hosts shop.example.com` on Linux or `dscacheutil -q host -a name shop.example.com` on macOS. To clear the macOS cache, run `sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder`.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `ENOTFOUND`, `NXDOMAIN` or `ERR_NAME_NOT_RESOLVED` | The name does not exist. Often a typo, or a record that was never created | `dig @<authoritative-server> <name>` to see whether the record exists at its source |
+| You changed a record, but some users still reach the old server | Resolvers still hold the old answer until its TTL runs out | `dig <name>` against a few resolvers and compare the TTLs. Wait out the old TTL |
+| `dig` returns the right address, but the browser goes somewhere else | A line in `/etc/hosts`, the browser's own cache or a VPN's DNS settings wins | `getent hosts <name>` or `dscacheutil`, then `/etc/hosts` |
+| `EAI_AGAIN` or `SERVFAIL` | The resolver could not get an answer, because it is down or an upstream server failed | Try another resolver with `dig @<resolver-ip> <name>` |
+| A name only works while you are on the VPN | It lives in a private zone that only the VPN's resolver serves | `dig <name>` on and off the VPN, and note which resolver answered |
+
+## Words to know
+
+<Terms ids={['dns', 'dns-resolver', 'authoritative-server', 'dns-record', 'a-record', 'cname-record', 'dns-ttl', 'reverse-dns', 'hosts-file']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'ttl-move',
+      question: 'Your A record has a TTL of 86400. You change its address at noon. When can you be sure every user sees the new address?',
+      options: ['At once', 'Within about five minutes', 'Up to about a day later', 'Never, until users restart'],
+      answer: 2,
+      explanation: 'Resolvers that cached the old answer just before noon may keep it for up to 86400 seconds, which is one day. Lower the TTL a day before the change next time.',
+    },
+    {
+      id: 'dig-vs-browser',
+      question: '`dig shop.example.com` shows the new address, but your browser still opens the old site. What should you suspect first?',
+      options: [
+        'The authoritative server is wrong',
+        'Something that dig skips, such as `/etc/hosts` or the operating system or browser cache',
+        'The TTL is too short',
+        'The site has no AAAA record',
+      ],
+      answer: 1,
+      explanation: '`dig` asks DNS directly. The browser goes through the operating system, which reads `/etc/hosts` and its own cache first.',
+    },
+    {
+      id: 'cname-cdn',
+      question: 'A CDN tells you to point `www.example.com` at `example.cdn.example.org`, not at an address. Which record do you create?',
+      options: ['An A record', 'A CNAME record', 'An MX record', 'A PTR record'],
+      answer: 1,
+      explanation: 'A CNAME makes one name an alias of another. The CDN can then change the addresses behind its own name without you editing anything.',
+    },
+    {
+      id: 'who-asks',
+      question: 'During a lookup, which server talks to the root, TLD and authoritative servers?',
+      options: ['Your laptop', 'The resolver', 'The web server', 'The router\'s DHCP service'],
+      answer: 1,
+      explanation: 'Your laptop asks the resolver one question. The resolver walks the tree and caches what it learns for everyone who uses it.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [DNS, MDN glossary](https://developer.mozilla.org/en-US/docs/Glossary/DNS) gives a short definition with links to related terms.
+- [RFC 1034, Domain names, concepts and facilities](https://www.rfc-editor.org/rfc/rfc1034) describes the tree, resolvers and TTLs.
+- [RFC 1912, Common DNS operational and configuration errors](https://www.rfc-editor.org/rfc/rfc1912) explains why a CNAME may not share its name with other records.
+- [dig manual, BIND 9](https://bind9.readthedocs.io/en/latest/manpages.html) lists every `dig` option used above.

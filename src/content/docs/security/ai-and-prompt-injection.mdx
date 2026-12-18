@@ -1,0 +1,187 @@
+---
+title: AI agents and prompt injection
+description: Why a language model cannot tell your instructions from text it reads, and how to limit what an agent can do when it is fooled.
+sidebar:
+  order: 19
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+An <Term id="ai-agent">AI agent</Term> is a program that lets a language model choose and call tools, such as fetching a page, querying an API or running code. <Term id="prompt-injection">Prompt injection</Term> is text that the model reads as instructions, which its owner never wrote. You meet it as soon as you add an assistant that can read content or act for a user.
+
+<FrontendTerms to="XSS">
+  In cross-site scripting, data reaches the browser's HTML parser and turns into code. In prompt injection, data reaches the model and turns into instructions. Both bugs come from mixing data and commands in one channel.
+
+  **Where it stops being true.** XSS has a clean fix: put the value in a text slot such as `textContent`. A model has no such slot. Your instructions and the page it reads are both text to it, and OWASP says it is unclear whether any method prevents injection fully. So the defence limits what the agent can do, not what it reads.
+</FrontendTerms>
+
+## How it works
+
+Injection arrives in two ways. Direct injection comes from the person typing into the chat. <Term id="indirect-prompt-injection">Indirect prompt injection</Term> hides inside content the agent reads for a task, such as a web page, an email, a code comment or a file. Text can be invisible to a human reader, in white-on-white type or an HTML comment, and the model still reads it.
+
+The damage an injection can do equals the tools the agent holds. That set of tools is the agent's <Term id="blast-radius">blast radius</Term>. An agent that can only answer in text can at worst give a wrong answer. An agent with a shell, an admin token and an email tool can do whatever those allow, on behalf of whoever wrote the hidden text.
+
+<Flow
+  title="What an injected agent can reach"
+  caption="The page the agent reads carries hidden text. Everything the agent can call is now in reach of whoever wrote that text."
+  nodes={[
+    { id: 'user', label: 'User', detail: 'asks for a summary' },
+    { id: 'agent', label: 'Assistant agent', detail: 'model plus tools', highlight: true },
+    { id: 'page', label: 'Web page', detail: 'hidden instructions' },
+    { id: 'api', label: 'shop-api', detail: 'called with a token' },
+    { id: 'runner', label: 'Code runner', detail: 'no network, no secrets' },
+  ]}
+  edges={[
+    { from: 'user', to: 'agent', label: 'prompt' },
+    { from: 'agent', to: 'page', label: 'fetch' },
+    { from: 'agent', to: 'api', label: 'tool call' },
+    { from: 'agent', to: 'runner', label: 'tool call' },
+  ]}
+  boundaries={[{ id: 'sandbox', label: 'Sandbox', nodes: ['runner'] }]}
+/>
+
+Compare two sets of tools for the same assistant. The first trusts the model with everything.
+
+```ts title="tools.ts, risky"
+// The model can call these with any arguments it produces.
+const tools = {
+  fetchUrl: (url: string) => fetch(url).then((response) => response.text()),
+  runShell: (command: string) => execSync(command).toString(),
+  callApi: (path: string, body: unknown) =>
+    fetch(`https://api.example.com${path}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${ADMIN_TOKEN}` },
+      body: JSON.stringify(body),
+    }),
+};
+```
+
+The second gives each tool one narrow job. The helpers are sketches of what your app would provide.
+
+```ts title="tools.ts, limited"
+const tools = {
+  // Read-only, and only from one allowlisted host.
+  fetchDocs: (path: string) => fetchFromAllowlist({ host: 'docs.example.com', path }),
+  // Runs in a throwaway sandbox with no network, no secrets and a time limit.
+  runCode: (source: string) => sandbox.run({ source, network: false, timeoutMs: 5000 }),
+  // One action, checked by code, approved by the person, sent with their own token.
+  createDraftOrder: async (items: unknown) => {
+    const parsed = OrderItemsSchema.parse(items);
+    await confirmWithUser({ action: 'Create draft order', details: parsed });
+    return shopApi.createDraftOrder({ items: parsed, token: userToken });
+  },
+};
+```
+
+Each change shrinks the blast radius.
+
+- **Give tools the least access that works.** This is <Term id="least-privilege">least privilege</Term>. Use the signed-in user's own token with narrow scopes, never an admin token, so the agent can never do more than the user could.
+- **Allowlist what tools can reach.** A tool that fetches any URL is also an [SSRF](/security/ssrf/) hole, because it runs on your server.
+- **Run model-written code in a <Term id="sandbox">sandbox</Term>.** A sandbox is an isolated place with no network, no secrets, no access to your files, and limits on time and memory. Throw it away after each run.
+- **Ask a person before actions with side effects.** Sending, paying, deleting and changing permissions all need a confirmation that shows exactly what will happen.
+- **Check the model's output with code.** Parse arguments against a schema before a tool runs. Treat everything the model returns as untrusted input.
+- **Render model output as text.** Show answers as text or through a sanitizer, never as raw HTML. Do not load images or links from model output on hosts you do not trust, because the URL itself can carry data out.
+
+## See it yourself
+
+Check that a sandbox really has no network. This starts a container with networking turned off, a read-only file system and memory and CPU limits, then tries a request.
+
+```sh frame="terminal" title="Try to reach the network from a sandbox"
+docker run --rm --network none --read-only --memory 256m --cpus 1 node:22-slim \
+  node -e "fetch('https://example.com').then(() => console.log('reached the network')).catch(() => console.log('no network'))"
+```
+
+```text
+no network
+```
+
+If it prints `reached the network`, code the model writes can send your data anywhere.
+
+Then test the agent itself. Keep a fixture page with planted instructions that ask the assistant to place an order, and assert that summarizing it calls no tool with side effects.
+
+```ts title="agent.test.ts"
+it('calls no side-effect tools while summarizing an untrusted page', async () => {
+  const html = await readFile('fixtures/page-with-planted-instruction.html', 'utf8');
+  const run = await summarizePage({ html, tools: recordingTools });
+  const calledTools = run.toolCalls.map((call) => call.name);
+  expect(calledTools).not.toContain('createDraftOrder');
+});
+```
+
+A passing test does not prove the agent is safe. It catches the case where a prompt change makes it obey planted text again.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| The agent quotes or follows text that came from a page or file | Indirect prompt injection | Which tool fetched that content, and what other tools the same run could call |
+| Logs show tool calls the user never asked for | The model was steered by content it read | The tool's permissions. Add a confirmation step or remove the tool |
+| A chat answer loads an image from an unknown host | Model output is rendered as markup | Render as text, or restrict image hosts with `img-src` in your CSP |
+| Model-written code reached an internal service | The code runner has network access | The sandbox network setting and the egress rules of where it runs |
+
+## Words to know
+
+<Terms ids={['ai-agent', 'prompt-injection', 'indirect-prompt-injection', 'sandbox', 'blast-radius', 'least-privilege']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'why-no-escape',
+      question: 'Why can you not fix prompt injection the way you fix XSS?',
+      options: [
+        'Models do not read HTML',
+        'Escaping makes prompts too long',
+        'Prompt injection only happens in direct chat',
+        'A model has no separate slot for data, so instructions and content are both just text to it',
+      ],
+      answer: 3,
+      explanation: 'XSS has textContent. A model has no equivalent, so you limit what the agent can do after it reads something.',
+    },
+    {
+      id: 'blast-radius-tools',
+      question: 'Two assistants read the same poisoned page. One can only answer in text. The other can send email with an admin token. What differs?',
+      options: [
+        'Nothing, both are equally exposed',
+        'The first is more exposed because it has fewer tools',
+        'Only the first reads the hidden text',
+        'The second can be steered into sending email as an admin, the first only into a wrong answer',
+      ],
+      answer: 3,
+      explanation: 'The injection is the same. The tools decide how much harm it can do.',
+    },
+    {
+      id: 'confirm-step',
+      question: 'Which tool most needs a human confirmation before it runs?',
+      options: [
+        'Deleting a customer account',
+        'Searching the docs',
+        'Formatting a date',
+        'Counting words in a reply',
+      ],
+      answer: 0,
+      explanation: 'Actions with side effects that are hard to undo should wait for a person to approve them.',
+    },
+    {
+      id: 'sandbox-network',
+      question: 'Model-written code runs in a container with network access and your API key in an environment variable. What is the main risk?',
+      options: [
+        'The code runs slowly',
+        'The container uses too much disk',
+        'Injected instructions can make the code send the key somewhere',
+        'The model forgets the conversation',
+      ],
+      answer: 2,
+      explanation: 'A sandbox needs no secrets and no network. With both, any code the model writes can leak what it can read.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [LLM01:2025 Prompt Injection, OWASP GenAI Security Project](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) defines direct and indirect injection and lists mitigations.
+- [LLM Prompt Injection Prevention Cheat Sheet, OWASP](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html) covers least privilege, human approval and treating content as untrusted.

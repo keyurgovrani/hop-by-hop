@@ -1,0 +1,179 @@
+---
+title: The network layers
+description: Why networking is split into layers, what each layer adds to a request, and what people mean by layer 4 and layer 7.
+sidebar:
+  order: 4
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Figure from '@components/Figure.astro';
+import Quiz from '@components/Quiz.tsx';
+import LayerStack from '@components/widgets/LayerStack.tsx';
+
+Networking is split into layers. Each layer does one job and leans on the layer below it, so HTTP never has to care whether you are on Wi-Fi or a cable. You meet the layers by number, in phrases such as "a layer 4 load balancer" or "a layer 7 firewall", and the number tells you what that device can see.
+
+<FrontendTerms to="fetch()">
+  When you call `fetch('/api/cart', { method: 'POST', body })`, your code only builds the request. The browser turns it into HTTP text, the operating system hands that to TCP, TCP hands it to IP, and the Wi-Fi card sends it as radio signals. Each step wraps the one before it, the way your component sits inside a layout inside the app shell.
+
+  **Where it stops being true.** Components can reach up into context. Layers cannot. TCP never reads your JSON, and the Wi-Fi card never knows a URL was involved.
+</FrontendTerms>
+
+## How it works
+
+There are two models, and you need both. The <Term id="osi-model">OSI model</Term> has seven layers. Nobody builds networks from it any more, but everybody uses its numbers. The <Term id="tcp-ip-model">TCP/IP model</Term> has four layers, and it is what the internet runs on. The table lines them up.
+
+| OSI layer | OSI name | TCP/IP layer | What it adds | Examples |
+|---|---|---|---|---|
+| 7 | Application | Application | The meaning of the message | HTTP, DNS, SSH |
+| 6 | Presentation | Application | Encoding and encryption | TLS is often placed here |
+| 5 | Session | Application | Keeping a conversation going | Rarely named on its own |
+| 4 | Transport | Transport | Ports, and for TCP, delivery in order | TCP, UDP |
+| 3 | Network | Internet | IP addresses and routing | IP, ICMP |
+| 2 | Data link | Link | Hardware addresses on one local network | Ethernet, Wi-Fi |
+| 1 | Physical | Link | Signals on a wire or over the air | Cables, radio |
+
+Layers 5 and 6 rarely come up. When an engineer says "layer 3", "layer 4" or "layer 7", they mean IP, TCP or UDP, and HTTP or another application protocol.
+
+### Encapsulation
+
+On the way out, each layer wraps what it got from the layer above in its own header. That wrapping is <Term id="encapsulation">encapsulation</Term>. TCP adds a header with ports. IP adds a header with addresses, and the result is a <Term id="packet">packet</Term>. Ethernet or Wi-Fi adds a header with MAC addresses, the hardware addresses built into each network card, for the next device on the local network. On the far side, each layer strips its own header and passes the rest up.
+
+<Figure title="An HTTP request wrapped in three headers" caption="Each layer adds a header in front of what it was given. The names under the boxes say what each layer calls the whole bundle.">
+  <svg viewBox="0 0 540 200" width="540" height="200">
+    <g>
+      <rect class="hbh-box" x="10" y="20" width="100" height="60" rx="4" />
+      <text class="hbh-text" x="60" y="47" text-anchor="middle">Ethernet</text>
+      <text class="hbh-text--muted" x="60" y="66" text-anchor="middle">MAC addresses</text>
+      <rect class="hbh-box" x="115" y="20" width="100" height="60" rx="4" />
+      <text class="hbh-text" x="165" y="47" text-anchor="middle">IP</text>
+      <text class="hbh-text--muted" x="165" y="66" text-anchor="middle">IP addresses</text>
+      <rect class="hbh-box" x="220" y="20" width="100" height="60" rx="4" />
+      <text class="hbh-text" x="270" y="47" text-anchor="middle">TCP</text>
+      <text class="hbh-text--muted" x="270" y="66" text-anchor="middle">ports</text>
+      <rect class="hbh-box hbh-box--accent" x="325" y="20" width="200" height="60" rx="4" />
+      <text class="hbh-text" x="425" y="47" text-anchor="middle">HTTP request</text>
+      <text class="hbh-text--muted" x="425" y="66" text-anchor="middle">POST /api/cart</text>
+      <path class="hbh-edge" d="M220 92v8h305v-8" />
+      <text class="hbh-text--muted" x="372" y="116" text-anchor="middle">TCP segment, layer 4</text>
+      <path class="hbh-edge" d="M115 128v8h410v-8" />
+      <text class="hbh-text--muted" x="320" y="152" text-anchor="middle">IP packet, layer 3</text>
+      <path class="hbh-edge" d="M10 164v8h515v-8" />
+      <text class="hbh-text--muted" x="267" y="190" text-anchor="middle">Ethernet frame, layer 2</text>
+    </g>
+  </svg>
+</Figure>
+
+With HTTPS, TLS sits between TCP and HTTP and encrypts the HTTP part. That detail matters below.
+
+### What each device can see
+
+A device can only make decisions about the layers it reads. This is the most useful thing the layer numbers tell you.
+
+| Layer | Devices and services | What they can decide on | Tools that work here |
+|---|---|---|---|
+| 2 | Switches, Wi-Fi access points | Which local port or radio gets the frame | `ip link`, `arp` |
+| 3 | Routers, NAT gateways | Where the packet goes next, by IP address | `ping`, `traceroute`, `ip route` |
+| 4 | Layer 4 load balancers, most firewalls, cloud security groups | Allow, drop or forward by address and port | `nc`, `ss` |
+| 7 | Layer 7 load balancers, reverse proxies, CDNs, WAFs | Route or block by host, path, header or cookie | `curl -v`, browser DevTools |
+
+A layer 4 load balancer sees `198.51.100.20:443` and nothing more. It cannot send `/api` to one backend and `/` to another, because the path lives at layer 7. A layer 7 load balancer can, but with HTTPS it must first decrypt the traffic, which means it holds the site's certificate. The [load balancers](/network/load-balancers/) and [TLS](/network/tls-and-certificates/) lessons pick this up.
+
+The same idea explains a common trap. `ping` uses ICMP, a layer 3 protocol with no ports. A server that answers `ping` can still have port 443 closed, and a server that ignores `ping` can serve HTTPS just fine.
+
+Click a layer to see the header it adds and the devices that work there. Compare layer 4 with layer 7 and find which of them can read the URL path.
+
+<LayerStack client:visible />
+
+## See it yourself
+
+`curl -v` prints a line for each layer as the request goes down the stack. This output is trimmed to the lines that matter.
+
+```sh frame="terminal" title="Watch the layers in one request"
+curl -v https://shop.example.com/api/health
+```
+
+```text
+* Host shop.example.com:443 was resolved.
+*   Trying 203.0.113.50:443...
+* Connected to shop.example.com (203.0.113.50) port 443
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256
+> GET /api/health HTTP/2
+> Host: shop.example.com
+< HTTP/2 200
+```
+
+Read it top to bottom. `Trying 203.0.113.50:443` is layer 3 and layer 4, an address and a port. `Connected` means the TCP connection is open. The `SSL connection` line is TLS. The lines starting with `>` and `<` are the HTTP request and response at layer 7.
+
+Now test layer 3 and layer 4 apart. `ping` checks that the address answers. `nc -vz` checks that the port accepts a TCP connection. The output below is from Linux.
+
+```sh frame="terminal" title="Layer 3 and layer 4 tested separately"
+ping -c 2 shop.example.com
+nc -vz shop.example.com 443
+```
+
+```text
+PING shop.example.com (203.0.113.50) 56(84) bytes of data.
+64 bytes from 203.0.113.50: icmp_seq=1 ttl=54 time=11.8 ms
+64 bytes from 203.0.113.50: icmp_seq=2 ttl=54 time=11.6 ms
+Connection to shop.example.com (203.0.113.50) 443 port [tcp/https] succeeded!
+```
+
+If `ping` fails but `nc` succeeds, the server or a firewall drops ICMP, and the site still works. If `ping` succeeds but `nc` times out, a layer 4 rule blocks the port.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `ping` works, but the HTTPS request times out | Something at layer 4 drops traffic to port 443, often a firewall or security group | `nc -vz <host> 443`, then the inbound rules for that port |
+| `nc` connects, but `curl` hangs or fails after `Connected` | The problem sits above TCP, in TLS or in the HTTP server | Read the `curl -v` lines after `Connected` to see which step stalled |
+| A layer 4 load balancer sends `/api` and `/` to the same backend | It cannot read paths. Routing by path needs layer 7 | Use a layer 7 load balancer or an Ingress for path rules |
+| Nothing works, and `ip link` shows the interface as `DOWN`, or macOS `ifconfig en0` shows `status: inactive` | The problem is at layer 1 or 2, the cable or the Wi-Fi link | Reconnect the cable or the Wi-Fi, then check the interface again |
+
+## Words to know
+
+<Terms ids={['osi-model', 'tcp-ip-model', 'encapsulation', 'packet', 'layer-4', 'layer-7']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'path-routing',
+      question: 'You want `/api` to go to `shop-api` and everything else to `shop-web`. Which kind of load balancer can do that?',
+      options: ['A layer 2 switch', 'A layer 3 router', 'A layer 4 load balancer', 'A layer 7 load balancer'],
+      answer: 3,
+      explanation: 'The path is part of the HTTP request, which lives at layer 7. Lower layers only see addresses and ports.',
+    },
+    {
+      id: 'ping-proves',
+      question: '`ping shop.example.com` gets replies. What does that prove about HTTPS on port 443?',
+      options: [
+        'That port 443 is open',
+        'Nothing, because ping uses ICMP and never touches port 443',
+        'That the certificate is valid',
+        'That DNS has the wrong address',
+      ],
+      answer: 1,
+      explanation: 'ICMP is a layer 3 protocol with no ports. Test the port itself with `nc -vz shop.example.com 443`.',
+    },
+    {
+      id: 'https-l7',
+      question: 'Why does a layer 7 load balancer in front of an HTTPS site need the site\'s certificate?',
+      options: [
+        'To read the host, path and headers, which TLS encrypts',
+        'To find the client\'s IP address',
+        'To open the TCP connection',
+        'Because layer 4 devices cannot route packets',
+      ],
+      answer: 0,
+      explanation: 'With HTTPS, everything at layer 7 is inside TLS. The load balancer must end the TLS connection to read it, and that takes the certificate and its key.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [RFC 1122, requirements for internet hosts](https://www.rfc-editor.org/rfc/rfc1122) describes the link, internet, transport and application layers the internet is built on.
+- [What is the OSI model?, AWS](https://aws.amazon.com/what-is/osi-model/) walks through all seven OSI layers.
+- [How Elastic Load Balancing works, AWS](https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html) shows a layer 7 load balancer reading headers and a layer 4 one hashing addresses and ports.
