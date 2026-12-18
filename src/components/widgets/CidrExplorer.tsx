@@ -21,6 +21,7 @@ import {
 } from '@lib/net/cidr';
 import { CidrListEditor } from './shared/net/CidrListEditor';
 import { NetMotion, useTransition } from './shared/net/motion';
+import { ACTIVE_TAB } from './shared/net/styles';
 import { Tip } from './shared/net/Tip';
 
 type Mode = 'single' | 'allowlist';
@@ -198,8 +199,12 @@ export default function CidrExplorer() {
       <NetMotion>
         <Tabs value={mode} onValueChange={(next) => setMode(next as Mode)}>
           <TabsList className="border">
-            <TabsTrigger value="single">One range</TabsTrigger>
-            <TabsTrigger value="allowlist">Allowlist</TabsTrigger>
+            <TabsTrigger value="single" className={ACTIVE_TAB}>
+              One range
+            </TabsTrigger>
+            <TabsTrigger value="allowlist" className={ACTIVE_TAB}>
+              Allowlist
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="single">
             <div className="grid gap-3 sm:grid-cols-2">

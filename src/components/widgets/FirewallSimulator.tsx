@@ -30,6 +30,7 @@ import {
   type RuleProtocol,
 } from '@lib/net/firewall';
 import { NetMotion, useTransition } from './shared/net/motion';
+import { SELECTED_ITEM } from './shared/net/styles';
 import { Tip } from './shared/net/Tip';
 import { VerdictBadge } from './shared/net/VerdictBadge';
 
@@ -269,8 +270,12 @@ export default function FirewallSimulator() {
             onValueChange={(next) => next && choosePreset(next as PresetId)}
             aria-label="Firewall preset"
           >
-            <ToggleGroupItem value="stateful">Stateful</ToggleGroupItem>
-            <ToggleGroupItem value="stateless">Stateless</ToggleGroupItem>
+            <ToggleGroupItem value="stateful" className={SELECTED_ITEM}>
+              Stateful
+            </ToggleGroupItem>
+            <ToggleGroupItem value="stateless" className={SELECTED_ITEM}>
+              Stateless
+            </ToggleGroupItem>
           </ToggleGroup>
           <Button variant="outline" size="sm" onClick={() => choosePreset(presetId)}>
             <RotateCcw aria-hidden="true" />

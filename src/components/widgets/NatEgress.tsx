@@ -19,6 +19,7 @@ import {
 } from '@lib/net/nat';
 import { CidrListEditor } from './shared/net/CidrListEditor';
 import { NetMotion, useTransition } from './shared/net/motion';
+import { SELECTED_ITEM } from './shared/net/styles';
 import { Tip } from './shared/net/Tip';
 import { VerdictBadge } from './shared/net/VerdictBadge';
 
@@ -84,8 +85,12 @@ export default function NatEgress() {
                 }}
                 aria-label="Gateway public address"
               >
-                <ToggleGroupItem value="static">Static</ToggleGroupItem>
-                <ToggleGroupItem value="changing">Changing</ToggleGroupItem>
+                <ToggleGroupItem value="static" className={SELECTED_ITEM}>
+                  Static
+                </ToggleGroupItem>
+                <ToggleGroupItem value="changing" className={SELECTED_ITEM}>
+                  Changing
+                </ToggleGroupItem>
               </ToggleGroup>
               <Button
                 variant="outline"

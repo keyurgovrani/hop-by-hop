@@ -8,6 +8,7 @@ import { WidgetPanel } from '@components/WidgetPanel';
 import { layersFor, packetAt, rowOf, type LayerModel, type StackLayer } from '@lib/net/layers';
 import { Jargon } from './shared/net/Jargon';
 import { NetMotion, useTransition } from './shared/net/motion';
+import { SELECTED_ITEM } from './shared/net/styles';
 
 const rangeText = (numbers: readonly number[]) => (numbers.length === 1 ? `Layer ${numbers[0]}` : `Layers ${numbers[numbers.length - 1]} to ${numbers[0]}`);
 
@@ -106,8 +107,12 @@ export default function LayerStack() {
     <WidgetPanel title="Network layers" description="Pick a layer to see the header it adds, what it addresses by, and the devices and tools that work there.">
       <NetMotion>
         <ToggleGroup type="single" variant="outline" value={model} onValueChange={(next) => next && setModel(next as LayerModel)} aria-label="Layer names">
-          <ToggleGroupItem value="osi">OSI names</ToggleGroupItem>
-          <ToggleGroupItem value="tcpip">TCP/IP names</ToggleGroupItem>
+          <ToggleGroupItem value="osi" className={SELECTED_ITEM}>
+            OSI names
+          </ToggleGroupItem>
+          <ToggleGroupItem value="tcpip" className={SELECTED_ITEM}>
+            TCP/IP names
+          </ToggleGroupItem>
         </ToggleGroup>
 
         <Tabs
