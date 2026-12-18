@@ -101,6 +101,7 @@ const CORNER_RADIUS = 8;
 const MARGIN = 6;
 const MAX_CLEAR_PASSES = 6;
 const RISER_INSET = 14;
+const LANE_LABEL_CLEARANCE = 8;
 
 // Greedy word wrap. A word longer than the limit keeps its own line.
 export function wrapText({ text, maxChars }: { text: string; maxChars: number }): string[] {
@@ -310,7 +311,7 @@ export function layoutFlow({
 
   const laneEdges = edges.filter((edge) => ranks[edge.to] - ranks[edge.from] > 1 || ranks[edge.to] < ranks[edge.from]);
   // Lanes start below the lowest boundary border, so a lane label never sits on the dashed line.
-  const laneCross = (index: number) => crossEnd + (boundaries.length ? maxPad : 0) + LANE_START + index * LANE_GAP;
+  const laneCross = (index: number) => crossEnd + (boundaries.length ? maxPad + LANE_LABEL_CLEARANCE : 0) + LANE_START + index * LANE_GAP;
   const nextRankEdges = edges.filter((edge) => ranks[edge.to] - ranks[edge.from] === 1);
 
   const placedEdges = edges.map((edge) => {
