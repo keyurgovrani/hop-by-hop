@@ -1,0 +1,108 @@
+/* Diagram styles. Flow and Sequence use these classes. Hand-drawn SVG inside <Figure> can too.
+   Every colour is a theme variable, so diagrams follow the day and night maps. */
+
+.hbh-figure {
+  margin-block: 1.5rem;
+}
+
+.hbh-figure-scroll {
+  overflow-x: auto;
+}
+
+/* Scales down to 72% of its drawn width, then scrolls. */
+.hbh-svg {
+  display: block;
+  width: 100%;
+  max-width: var(--natural, 100%);
+  min-width: calc(var(--natural, 600px) * 0.72);
+  height: auto;
+}
+
+.hbh-figure figcaption {
+  max-width: 72ch;
+  margin-top: 0.5rem;
+  color: var(--hbh-muted);
+  font-size: var(--hbh-step-0);
+}
+
+.hbh-sprite {
+  position: absolute;
+}
+
+.hbh-svg text,
+.hbh-figure-scroll svg text {
+  font-family: var(--hbh-font);
+}
+
+/* A box is a place where something runs. */
+.hbh-box {
+  fill: var(--hbh-panel);
+  stroke: var(--hbh-ink);
+  stroke-width: 1.5;
+}
+
+.hbh-node[data-highlight] .hbh-box,
+.hbh-box--accent {
+  fill: var(--hbh-line-wash);
+  stroke: var(--hbh-line);
+  stroke-width: 3;
+}
+
+/* An arrow is traffic and points the way the request travels. */
+.hbh-edge {
+  fill: none;
+  stroke: var(--hbh-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hbh-edge--accent {
+  stroke: var(--hbh-line);
+}
+
+.hbh-arrowhead {
+  fill: var(--hbh-ink);
+}
+
+/* A dashed border is a network boundary: VPC, subnet, namespace or cluster. */
+.hbh-boundary {
+  fill: none;
+  stroke: var(--hbh-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.hbh-lifeline {
+  stroke: var(--hbh-rule);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+/* Text. */
+.hbh-node-label,
+.hbh-text {
+  fill: var(--hbh-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hbh-node-detail,
+.hbh-text--muted,
+.hbh-boundary-label {
+  fill: var(--hbh-muted);
+  font-size: 12px;
+}
+
+.hbh-boundary-label {
+  font-weight: 600;
+}
+
+.hbh-edge-label {
+  fill: var(--hbh-ink);
+  font-size: 13px;
+  paint-order: stroke;
+  stroke: var(--hbh-page);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}

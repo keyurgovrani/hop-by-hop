@@ -1,0 +1,158 @@
+/* The transit-map theme. Everything else in src/styles/ reads these tokens.
+   Starlight starts dark, so :root is the night map and data-theme="light" is the day map. */
+
+:root {
+  --hbh-page: #0d1722;
+  --hbh-panel: #162432;
+  --hbh-ink: #eaf1f7;
+  --hbh-muted: #9fb0c0;
+  --hbh-rule: #2a3b4c;
+}
+
+:root[data-theme='light'] {
+  --hbh-page: #ffffff;
+  --hbh-panel: #eef3f7;
+  --hbh-ink: #0f2233;
+  --hbh-muted: #51606f;
+  --hbh-rule: #d5dee6;
+}
+
+:root {
+  /* The Head override sets --hbh-line-current on lesson pages. Other pages use ink. */
+  --hbh-line: var(--hbh-line-current, var(--hbh-ink));
+  /* Line colours as text. Mixing in 20% ink keeps every line at 4.5:1 or better on the page and panel. */
+  --hbh-line-text: color-mix(in srgb, var(--hbh-line) 80%, var(--hbh-ink));
+  --hbh-line-wash: color-mix(in srgb, var(--hbh-line) 12%, var(--hbh-page));
+
+  --hbh-font: 'Overpass Variable', system-ui, sans-serif;
+  --hbh-font-mono: 'Overpass Mono Variable', ui-monospace, monospace;
+  --hbh-radius: 4px;
+
+  /* Type scale in rem. */
+  --hbh-step-0: 0.833rem;
+  --hbh-step-1: 1rem;
+  --hbh-step-2: 1.2rem;
+  --hbh-step-3: 1.44rem;
+  --hbh-step-4: 1.728rem;
+  --hbh-step-5: 2.074rem;
+  --hbh-step-6: 2.488rem;
+
+  /* Starlight variables, remapped. */
+  --sl-font: var(--hbh-font);
+  --sl-font-mono: var(--hbh-font-mono);
+
+  --sl-color-white: var(--hbh-ink);
+  --sl-color-gray-1: var(--hbh-ink);
+  --sl-color-gray-2: var(--hbh-ink);
+  --sl-color-gray-3: var(--hbh-muted);
+  --sl-color-gray-4: var(--hbh-muted);
+  --sl-color-gray-5: var(--hbh-rule);
+  --sl-color-gray-6: var(--hbh-panel);
+  --sl-color-gray-7: var(--hbh-panel);
+  --sl-color-black: var(--hbh-page);
+
+  --sl-color-accent-low: var(--hbh-line-wash);
+  --sl-color-accent: var(--hbh-line);
+  --sl-color-accent-high: var(--hbh-line-text);
+
+  --sl-color-text: var(--hbh-ink);
+  --sl-color-text-accent: var(--hbh-line-text);
+  --sl-color-text-invert: var(--hbh-page);
+  --sl-color-bg: var(--hbh-page);
+  --sl-color-bg-nav: var(--hbh-page);
+  --sl-color-bg-sidebar: var(--hbh-page);
+  --sl-color-bg-inline-code: var(--hbh-panel);
+  --sl-color-bg-accent: var(--hbh-line);
+  --sl-color-hairline: var(--hbh-rule);
+  --sl-color-hairline-light: var(--hbh-rule);
+  --sl-color-hairline-shade: var(--hbh-rule);
+  --sl-color-backdrop-overlay: color-mix(in srgb, var(--hbh-page) 80%, transparent);
+
+  /* Asides stay on the page's own line colour. Caution and danger fall back to ink. */
+  --sl-color-blue-low: var(--hbh-line-wash);
+  --sl-color-blue: var(--hbh-line);
+  --sl-color-blue-high: var(--hbh-line-text);
+  --sl-color-purple-low: var(--hbh-line-wash);
+  --sl-color-purple: var(--hbh-line);
+  --sl-color-purple-high: var(--hbh-line-text);
+  --sl-color-orange-low: var(--hbh-panel);
+  --sl-color-orange: var(--hbh-muted);
+  --sl-color-orange-high: var(--hbh-ink);
+  --sl-color-red-low: var(--hbh-panel);
+  --sl-color-red: var(--hbh-muted);
+  --sl-color-red-high: var(--hbh-ink);
+
+  --sl-shadow-sm: none;
+  --sl-shadow-md: none;
+  --sl-shadow-lg: none;
+
+  --sl-text-body: 1.0625rem;
+  --sl-text-body-sm: var(--hbh-step-0);
+  --sl-text-code: var(--hbh-step-0);
+  --sl-text-code-sm: var(--hbh-step-0);
+  --sl-line-height: 1.65;
+  --sl-line-height-headings: 1.15;
+  --sl-text-h1: var(--hbh-step-5);
+  --sl-text-h2: var(--hbh-step-3);
+  --sl-text-h3: var(--hbh-step-2);
+  --sl-text-h4: var(--hbh-step-1);
+  --sl-text-h5: var(--hbh-step-1);
+
+  --sl-nav-height: 3.5rem;
+  --sl-nav-pad-x: 1rem;
+  --sl-sidebar-width: 18rem;
+  --sl-content-width: 50rem;
+  --sl-content-pad-x: 1rem;
+  /* Left aligned content column. Starlight centres it by default. */
+  --sl-content-margin-inline: 0 auto;
+}
+
+@media (min-width: 50em) {
+  :root {
+    --sl-text-h1: var(--hbh-step-6);
+    --sl-text-h2: var(--hbh-step-4);
+    --sl-text-h3: var(--hbh-step-3);
+    --sl-text-h4: var(--hbh-step-2);
+    --sl-nav-pad-x: 1.5rem;
+    --sl-content-pad-x: 2rem;
+  }
+}
+
+/* A bullet is a filled circle in the line colour holding the line letter. */
+.hbh-bullet {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--bullet, var(--hbh-ink));
+  color: var(--hbh-page);
+  font-size: var(--hbh-step-0);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.hbh-bullet[data-size='sm'] {
+  width: 1.125rem;
+  height: 1.125rem;
+  font-size: 0.625rem;
+}
+
+.hbh-bullet[data-size='lg'] {
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: var(--hbh-step-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

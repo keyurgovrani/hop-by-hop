@@ -1,0 +1,330 @@
+/* Lesson header and the lesson components. Component roots sit in .not-content,
+   so Starlight's markdown rules do not touch them and each one sets its own spacing. */
+
+.hbh-lesson-head {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0 2rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--hbh-rule);
+}
+
+.hbh-lesson-line,
+.hbh-lesson-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0;
+}
+
+.hbh-lesson-line a {
+  color: var(--hbh-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.hbh-lesson-line span:last-child,
+.hbh-lesson-meta {
+  color: var(--hbh-muted);
+}
+
+.hbh-lesson-meta a {
+  color: var(--hbh-line-text);
+  font-weight: 600;
+}
+
+.hbh-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--hbh-rule);
+  border-radius: var(--hbh-radius);
+  color: var(--hbh-ink) !important;
+  font-weight: 500 !important;
+  text-decoration: none;
+}
+
+.hbh-lesson-head h1,
+.hbh-plain-title {
+  margin: 0;
+  color: var(--hbh-ink);
+  font-size: var(--sl-text-h1);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.hbh-plain-title {
+  margin-block: 1rem 1.5rem;
+}
+
+/* The link buttons in the Astro shell. Islands use the shadcn Button. */
+.hbh-button {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--hbh-ink);
+  border-radius: var(--hbh-radius);
+  background: transparent;
+  color: var(--hbh-ink);
+  font: inherit;
+  font-size: var(--hbh-step-1);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.hbh-button {
+  background: var(--hbh-ink);
+  color: var(--hbh-page);
+}
+
+/* FrontendTerms */
+.hbh-frontend-terms {
+  margin-block: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--hbh-rule);
+  border-inline-start: 4px solid var(--hbh-line);
+  border-radius: var(--hbh-radius);
+  background: var(--hbh-panel);
+}
+
+.hbh-frontend-terms-title {
+  margin: 0 0 0.5rem;
+  color: var(--hbh-line-text);
+  font-size: var(--hbh-step-2);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.hbh-frontend-terms-body > * {
+  max-width: 72ch;
+  margin: 0;
+}
+
+.hbh-frontend-terms-body > * + * {
+  margin-top: 0.75rem;
+}
+
+/* Term: CSS tooltip from data-tip. No title attribute, no cursor change. */
+.hbh-term {
+  position: relative;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--hbh-line-text);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.hbh-term::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 20;
+  inset-inline-start: 0;
+  bottom: calc(100% + 6px);
+  width: max-content;
+  max-width: min(20rem, 80vw);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--hbh-radius);
+  background: var(--hbh-ink);
+  color: var(--hbh-page);
+  font-size: var(--hbh-step-0);
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: start;
+  text-decoration: none;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.hbh-term:hover::after,
+.hbh-term:focus::after {
+  visibility: visible;
+  opacity: 1;
+}
+
+@media (max-width: 40rem) {
+  .hbh-term {
+    position: static;
+  }
+
+  .hbh-term::after {
+    position: fixed;
+    inset-inline: 1rem;
+    bottom: 1rem;
+    width: auto;
+    max-width: none;
+  }
+}
+
+/* Terms */
+.hbh-terms {
+  margin-block: 1rem 1.5rem;
+  border-top: 1px solid var(--hbh-rule);
+}
+
+.hbh-terms-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 13rem) 1fr;
+  gap: 0.25rem 1.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--hbh-rule);
+}
+
+.hbh-terms dt {
+  font-weight: 700;
+}
+
+.hbh-terms dd {
+  max-width: 72ch;
+  margin: 0;
+}
+
+@media (max-width: 40rem) {
+  .hbh-terms-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Sequence diagram states. The controls are React and use Tailwind. */
+.hbh-message {
+  transition: opacity 0.2s;
+}
+
+.hbh-message[data-state='future'] {
+  opacity: 0.25;
+}
+
+.hbh-message[data-state='current'] .hbh-edge {
+  stroke: var(--hbh-line);
+  stroke-width: 3;
+}
+
+.hbh-message[data-state='current'] .hbh-edge-label {
+  font-weight: 700;
+}
+
+/* Home */
+.hbh-lede {
+  max-width: 40rem;
+  font-size: var(--hbh-step-3);
+  line-height: 1.4;
+}
+
+.hbh-line-list {
+  display: grid;
+  max-width: 60rem;
+  margin: 2.5rem 0 0;
+  padding: 0;
+  border-top: 1px solid var(--hbh-rule);
+  list-style: none;
+}
+
+.hbh-line-list li {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--hbh-rule);
+}
+
+.hbh-line-list a {
+  color: var(--hbh-ink);
+  font-size: var(--hbh-step-2);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.hbh-line-list p {
+  margin: 0.25rem 0 0;
+}
+
+.hbh-line-count {
+  color: var(--hbh-muted);
+  font-size: var(--hbh-step-0);
+}
+
+/* Glossary */
+.hbh-glossary label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-weight: 700;
+}
+
+.hbh-glossary input[type='search'] {
+  width: 100%;
+  max-width: 28rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--hbh-rule);
+  border-radius: var(--hbh-radius);
+  background: var(--hbh-page);
+  color: var(--hbh-ink);
+  font: inherit;
+}
+
+.hbh-glossary input[type='search']:focus-visible {
+  border-color: var(--hbh-ink);
+}
+
+.hbh-letters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 1rem 0 0;
+}
+
+.hbh-letters a {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--hbh-rule);
+  border-radius: var(--hbh-radius);
+  color: var(--hbh-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.hbh-letters a:hover {
+  border-color: var(--hbh-ink);
+}
+
+.hbh-glossary-group h2 {
+  margin: 2rem 0 0.5rem;
+  font-size: var(--hbh-step-4);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.hbh-glossary-group dl {
+  margin: 0;
+  border-top: 1px solid var(--hbh-rule);
+}
+
+.hbh-glossary-entry {
+  display: grid;
+  grid-template-columns: minmax(8rem, 13rem) 1fr;
+  gap: 0.25rem 1.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--hbh-rule);
+}
+
+.hbh-glossary-entry dt {
+  font-weight: 700;
+}
+
+.hbh-glossary-entry dd {
+  max-width: 72ch;
+  margin: 0;
+}
+
+.hbh-glossary [hidden] {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .hbh-glossary-entry {
+    grid-template-columns: 1fr;
+  }
+}
