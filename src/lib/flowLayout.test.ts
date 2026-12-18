@@ -164,6 +164,35 @@ describe('layoutFlow', () => {
     expect(Math.abs(first.y - second.y)).toBeGreaterThanOrEqual(first.height);
   });
 
+  it('draws fan-out edges from one trunk and puts each label on its own leg', () => {
+    const layout = layoutFlow({
+      nodes: [
+        { id: 'api', label: 'API' },
+        { id: 'db', label: 'DB' },
+        { id: 'cache', label: 'Cache' },
+      ],
+      edges: [
+        { from: 'api', to: 'db', label: 'reads' },
+        { from: 'api', to: 'cache', label: 'lookups' },
+      ],
+    });
+    const [dbEdge, cacheEdge] = layout.edges;
+    const riserOf = (path: string) => path.match(/Q[\d. ]+ ([\d.]+) /)?.[1];
+    expect(dbEdge.path.match(/V|L/)).not.toBeNull();
+    expect(riserOf(dbEdge.path)).toBe(riserOf(cacheEdge.path));
+    expect(dbEdge.label!.y).not.toBe(cacheEdge.label!.y);
+  });
+
+  it('starts lane edges below the boundary border', () => {
+    const layout = layoutFlow({
+      nodes: chain,
+      edges: [...chainEdges, { from: 'browser', to: 'origin', label: 'skip' }],
+      boundaries: [{ id: 'all', label: 'All', nodes: ['browser', 'cdn', 'origin'] }],
+    });
+    const [boundary] = layout.boundaries;
+    expect(layout.edges[2].label!.y - 14).toBeGreaterThan(boundary.y + boundary.height);
+  });
+
   it('rejects unknown nodes and self loops', () => {
     expect(() => layoutFlow({ nodes: chain, edges: [{ from: 'browser', to: 'nowhere' }] })).toThrow(/unknown node "nowhere"/);
     expect(() => layoutFlow({ nodes: chain, edges: [{ from: 'cdn', to: 'cdn' }] })).toThrow(/points at itself/);

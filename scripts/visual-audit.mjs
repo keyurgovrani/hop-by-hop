@@ -343,8 +343,9 @@ function auditInPage({ tinyTextPx }) {
       const [first, second] = key.split(':').map(Number);
       const left = arrows[first];
       const right = arrows[second];
+      // Arrows that fan out of one node or into one node share a trunk on purpose.
       const related = left.from && (left.from === right.from || left.to === right.to);
-      if (count >= (related ? 40 : 8)) add('arrows-overlap', left.element, `runs along another arrow for about ${count * 3}px`);
+      if (!related && count >= 8) add('arrows-overlap', left.element, `runs along another arrow for about ${count * 3}px`);
     }
     // Sequence labels wider than the arrow they sit on.
     for (const message of svg.querySelectorAll('.hbh-message')) {

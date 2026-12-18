@@ -100,6 +100,7 @@ const LANE_GAP = 22;
 const CORNER_RADIUS = 8;
 const MARGIN = 6;
 const MAX_CLEAR_PASSES = 6;
+const RISER_INSET = 14;
 
 // Greedy word wrap. A word longer than the limit keeps its own line.
 export function wrapText({ text, maxChars }: { text: string; maxChars: number }): string[] {
@@ -308,7 +309,9 @@ export function layoutFlow({
     isRow ? { x: main, y: cross } : { x: cross, y: main };
 
   const laneEdges = edges.filter((edge) => ranks[edge.to] - ranks[edge.from] > 1 || ranks[edge.to] < ranks[edge.from]);
-  const laneCross = (index: number) => crossEnd + LANE_START + index * LANE_GAP;
+  // Lanes start below the lowest boundary border, so a lane label never sits on the dashed line.
+  const laneCross = (index: number) => crossEnd + (boundaries.length ? maxPad : 0) + LANE_START + index * LANE_GAP;
+  const nextRankEdges = edges.filter((edge) => ranks[edge.to] - ranks[edge.from] === 1);
 
   const placedEdges = edges.map((edge) => {
     const from = placed[edge.from];
@@ -338,6 +341,11 @@ export function layoutFlow({
       const startCross = from.cross + crossSize / 2;
       const endCross = to.cross + crossSize / 2;
       const middle = (startMain + to.main) / 2;
+      // In a row, an elbow's riser hugs the busier end, so edges that fan out (or in) share one trunk
+      // and each label sits on its own straight leg.
+      const joinsAtTarget =
+        nextRankEdges.filter((other) => other.to === edge.to).length > nextRankEdges.filter((other) => other.from === edge.from).length;
+      const riser = !isRow ? middle : joinsAtTarget ? to.main - RISER_INSET : startMain + RISER_INSET;
       corners =
         startCross === endCross
           ? [
@@ -346,13 +354,13 @@ export function layoutFlow({
             ]
           : [
               { main: startMain, cross: startCross },
-              { main: middle, cross: startCross },
-              { main: middle, cross: endCross },
+              { main: riser, cross: startCross },
+              { main: riser, cross: endCross },
               { main: to.main, cross: endCross },
             ];
-      // In a row the label sits on the middle of the elbow. In a column it sits beside the last leg,
-      // so it never lands on the trunk that sibling edges share.
-      labelAt = isRow ? { main: middle, cross: (startCross + endCross) / 2 } : { main: startCross === endCross ? middle : (middle + to.main) / 2, cross: endCross };
+      if (startCross === endCross) labelAt = { main: middle, cross: startCross };
+      else if (!isRow) labelAt = { main: (middle + to.main) / 2, cross: endCross };
+      else labelAt = joinsAtTarget ? { main: (startMain + riser) / 2, cross: startCross } : { main: (riser + to.main) / 2, cross: endCross };
     }
     const label = labelText
       ? {
