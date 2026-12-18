@@ -365,7 +365,9 @@ function auditInPage({ tinyTextPx }) {
     const layers = [];
     for (let element = start; element; element = element.parentElement) {
       const style = getComputedStyle(element);
-      if (style.backgroundImage !== 'none' && !style.backgroundImage.startsWith('url(')) return undefined;
+      // Gradients hide the real backdrop, except the scroll-edge shadows, which only touch the edges.
+      const isScrollShadow = element.classList.contains('hbh-figure-scroll');
+      if (style.backgroundImage !== 'none' && !style.backgroundImage.startsWith('url(') && !isScrollShadow) return undefined;
       const colour = parseColour(style.backgroundColor);
       if (colour.alpha > 0) layers.push(colour);
       if (colour.alpha === 1) break;
