@@ -24,7 +24,7 @@ pnpm check:content --links                      # every lesson, glossary file an
 
 ## Add things
 
-### A lesson
+### Adding a lesson
 
 Create `src/content/docs/<line>/<slug>.mdx`. The folder is the line. Copy `src/content/docs/network/ip-addresses.mdx`, which uses every lesson component in template order.
 
@@ -40,14 +40,16 @@ express: 4             # optional, stop number on the express route
 ```
 
 - `sidebar.order` is the station number. Two lessons in a line must not share one.
-- `index.mdx` in a line folder is the line overview. It is not a station and has no rail position.
-- `express` marks a lesson as a stop on the express route, wherever its folder is. Pages inside `src/content/docs/express/` are ordinary stations, so they do not set `express`.
+- `index.mdx` in a line folder is the line overview. It is not a station and has no rail position. It lists the line's stations by itself, so a new lesson shows up on `/<line>/` with no edit there.
+- The rail, the previous and next links, the line page and the home map all read the frontmatter, so no other file lists a lesson.
+- Add the lesson's row to the line's table in `docs/curriculum.md`. `pnpm test` lays the home map out from that file, so a lesson missing there is never checked for crowding. When a line grows and the map test reports overlapping labels, lengthen that line's waypoints in `src/data/lines.ts`.
+- `express` marks a lesson as a stop on the express route, wherever its folder is. Pages inside `src/content/docs/express/` are ordinary stations, so they do not set `express`. On the express line page the first station is the guided tour and every later one is a case file.
 - In MDX, write placeholders such as `<like-this>` and braces inside backticks. A bare `<like-this>` fails the build.
 - Import lesson components with `import Flow from '@components/Flow.astro'`. Islands need `client:visible`: `<Quiz client:visible questions={[...]} />`.
 - A `FrontendTerms` block compares a frontend idea to the new one. Say where the comparison stops being true in a second paragraph.
 - Diagrams drawn by hand go inside `Figure` and use the `hbh-*` classes from `src/styles/diagram.css`. Use `Flow` and `Sequence` when the diagram is boxes and arrows.
 
-### A glossary term
+### Adding a glossary term
 
 Add an entry to a file in `src/content/glossary/`. Each file is a YAML list, and an id may appear in only one file across the folder.
 
@@ -60,7 +62,7 @@ Add an entry to a file in `src/content/glossary/`. Each file is a YAML list, and
 
 Use it in a lesson with `<Term id="cidr">CIDR</Term>` or list it in `<Terms ids={['cidr']} />`. The `/glossary/` page picks it up with no other edit.
 
-### A widget
+### Adding a widget
 
 Edit `src/components/widgets/<Name>.tsx`. Keep the file name and the default export, because lessons import them. Put the pure logic in `src/lib/` with a Vitest test. Wrap the widget in `WidgetPanel` and build its controls from `src/components/ui/`.
 
@@ -79,6 +81,67 @@ export default function CidrExplorer() {
 
 Components available in `@/components/ui/`: badge, button, checkbox, collapsible, input, label, radio-group, select, separator, slider, switch, table, tabs, toggle, toggle-group, tooltip. To add another, run `pnpm dlx shadcn@latest add <name>`, then read the new file once. Strip `ring` and `shadow` classes, and use named `group/<name>` and `peer/<name>` variants only. Colours come from the theme tokens, so no hex values.
 
-### A line
+### Adding a line
 
-Add one entry to `LINES` in `src/data/lines.ts` (id, name, bullet letter, day and night colours, description) and create `src/content/docs/<id>/index.mdx`. The sidebar, rail, accent colour, `check:content` and the home page all read that list.
+A line is a topic with its own colour, a folder of lessons and a track on the home map. Do the steps in this order.
+
+1. Pick the id. It is the folder name and the URL, so use one lowercase word such as `observability`.
+2. Add an entry to `LINES` in `src/data/lines.ts`. The order of the list is the order of the sidebar groups and the line switcher.
+
+   ```ts
+   {
+     id: 'observability',
+     name: 'Observability',
+     bullet: 'B',
+     colour: { day: '#1F6F8B', night: '#5BB8D9' },
+     style: 'single',
+     description: 'One sentence on what the line teaches.',
+     geometry: { waypoints: [{ x: 100, y: 1300 }, { x: 640, y: 1300 }] },
+   },
+   ```
+
+   - `bullet` is one letter that no other line uses. Cloud has `A` because Containers has `C`.
+   - `colour` needs a day and a night hex. `--hbh-line-<id>` is generated from them, so no CSS changes. Pick colours whose text stays at 4.5:1 on the page and panel after the 20% ink mix in `src/styles/theme.css`.
+   - `style` is `'single'`. Only the express line is `'double'`, and the map treats it as the trunk.
+   - `geometry.waypoints` is the line's track on the home map, in map units. The map is `MAP_WIDTH` (1360) wide and grows downward to fit. The coordinates above are placeholders. The nine existing lines fill the map, so expect to give the new line its own row below the others, or to move a neighbour, and judge the result on `/`.
+3. Draw the track with the rules that `src/lib/mapLayout.ts` and `src/lib/mapLayout.test.ts` enforce.
+   - Give at least two points. A line with fewer is not drawn, and the test fails.
+   - Make every segment horizontal, vertical or at 45 degrees, so `|dx|` equals `|dy|` on a diagonal.
+   - Lesson 1 sits on the first point and the last lesson on the last point. The stations in between spread evenly along the path in `sidebar.order`.
+   - Corners are rounded with a radius of 26. A leg too short to hold the curve gets a tighter one.
+   - Do not cross another track. Labels are placed last. Each one must stay inside the map and clear of every track, station and other label. A tight track gets steeper tilted labels and may still fail, so lengthen it.
+4. Create `src/content/docs/<id>/index.mdx`. The description repeats the line's sentence. The body is two or three plain sentences on what the line teaches and who it is for, then the component.
+
+   ```mdx
+   ---
+   title: Observability
+   description: "One sentence on what the line teaches."
+   sidebar:
+     order: 0
+   ---
+
+   import LineOverview from '@components/LineOverview.astro';
+
+   Write the opening from the lesson titles and descriptions. Promise no topic that no lesson covers.
+
+   <LineOverview line="observability" />
+   ```
+
+   Before the first lesson exists the page says "No stations yet." and the map draws the empty track.
+5. Add the lessons as described in "Adding a lesson". Lessons can name the new id in `interchange`, because the schema reads the id list from `LINES`.
+6. Create `src/content/glossary/<id>.yaml` for the line's terms. It is a YAML list and may start as `[]`. A term id may appear in only one file across the folder.
+7. Add a `## <name>` section to `docs/curriculum.md`, where `<name>` is the `name` from `LINES`. Use the same table columns as the other lines, with the slug in backticks. `mapLayout.test.ts` builds the full map from this file, so without the section the new line's labels are never checked.
+8. Run the checks.
+
+   ```sh
+   pnpm test
+   pnpm check:content src/content/docs/<id>
+   pnpm check:content --links
+   pnpm typecheck
+   pnpm build
+   pnpm preview
+   ```
+
+   Open `/` and check that the new track and its labels sit clear of the others. Open `/<id>/` and one lesson in both themes and at 390px wide.
+
+The sidebar, rail, accent colour and `check:content` need nothing more. Two lists name the lines by hand and stay with you. The Lines table in `docs/design.md` and the site description in `src/pages/index.astro`.
