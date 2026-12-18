@@ -1,0 +1,177 @@
+/* The command cheat sheet page. Colours come from the theme variables. */
+:root:has(.hbh-cheatsheet) {
+  --sl-content-width: 64rem;
+}
+
+.hbh-cheatsheet [hidden] {
+  display: none;
+}
+
+.hbh-cs-lede {
+  max-width: 72ch;
+  margin: 0 0 1.25rem;
+}
+
+.hbh-cs-lede code,
+.hbh-cs-look code {
+  padding: 0.0625rem 0.3rem;
+  border-radius: 3px;
+  background: var(--hbh-panel);
+  font-family: var(--hbh-font-mono);
+  font-size: 0.9em;
+}
+
+.hbh-cs-filter label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-weight: 700;
+}
+
+.hbh-cs-filter input[type='search'] {
+  width: 100%;
+  max-width: 28rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--hbh-rule);
+  border-radius: var(--hbh-radius);
+  background: var(--hbh-page);
+  color: var(--hbh-ink);
+  font: inherit;
+}
+
+.hbh-cs-filter input[type='search']:focus-visible {
+  border-color: var(--hbh-ink);
+}
+
+.hbh-cs-jump ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hbh-cs-jump a {
+  color: var(--hbh-ink);
+  text-underline-offset: 3px;
+}
+
+.hbh-cs-count {
+  color: var(--hbh-muted);
+  font-size: var(--hbh-step-0);
+}
+
+.hbh-cs-group h2 {
+  margin: 2.5rem 0 0.25rem;
+  font-size: var(--hbh-step-4);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.hbh-cs-tools {
+  margin: 0 0 0.5rem;
+  color: var(--hbh-muted);
+  font-size: var(--hbh-step-0);
+}
+
+.hbh-cs-entries {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--hbh-rule);
+  list-style: none;
+}
+
+.hbh-cs-entry {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--hbh-rule);
+}
+
+.hbh-cs-entry h3 {
+  margin: 0 0 0.5rem;
+  font-size: var(--hbh-step-2);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+/* min-width: 0 lets the code block shrink, so a long command scrolls inside it and not the page. */
+.hbh-cs-code {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.hbh-cs-code pre {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  overflow-x: auto;
+  border: 1px solid var(--hbh-rule);
+  border-radius: var(--hbh-radius);
+  background: var(--hbh-panel);
+  color: var(--hbh-ink);
+}
+
+.hbh-cs-code code {
+  font-family: var(--hbh-font-mono);
+  font-size: var(--hbh-step-0);
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.hbh-cs-copy {
+  flex: none;
+  min-width: 5.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--hbh-rule);
+  border-radius: var(--hbh-radius);
+  background: var(--hbh-page);
+  color: var(--hbh-ink);
+  font: inherit;
+  font-size: var(--hbh-step-0);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hbh-cs-copy:hover {
+  border-color: var(--hbh-ink);
+}
+
+.hbh-cs-look {
+  max-width: 72ch;
+  margin: 0.625rem 0 0.25rem;
+}
+
+.hbh-cs-look-label {
+  font-weight: 700;
+}
+
+.hbh-cs-lesson {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: var(--hbh-step-0);
+}
+
+.hbh-cs-lesson a {
+  color: var(--hbh-ink);
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 40rem) {
+  .hbh-cs-code {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hbh-cs-code pre {
+    flex: none;
+  }
+
+  .hbh-cs-copy {
+    align-self: flex-start;
+  }
+}

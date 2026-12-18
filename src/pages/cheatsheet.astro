@@ -1,0 +1,122 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import _map from 'lodash/map';
+import LineBullet from '@components/LineBullet.astro';
+import { ENTRIES, entriesByGroup, lineIdOfLesson } from '@data/cheatsheet';
+import { isLineId } from '@data/lines';
+import { splitInlineCode } from '@lib/cheatsheet';
+import { getDocTitles } from '@lib/loadStations';
+import '@components/cheatsheet.css';
+
+const titles = await getDocTitles();
+const groups = entriesByGroup();
+const lessonTitle = (lesson: string) => titles[lesson.replace(/^\/|\/$/g, '')] ?? lesson;
+---
+
+<StarlightPage frontmatter={{ title: 'Command cheat sheet', description: 'Every command the lessons use, by the question it answers.' }} hasSidebar={false}>
+  <div class="hbh-cheatsheet not-content">
+    <p class="hbh-cs-lede">
+      Find the command for the problem in front of you, see what its output tells you, then open the lesson that explains it. Each command is copied from a lesson, so it keeps that lesson's sample names, such as <code>shop-api</code> and the <code>shop</code> namespace. Swap in your own.
+    </p>
+
+    <div class="hbh-cs-filter" data-cs-filter hidden>
+      <label for="cheatsheet-filter">Filter commands</label>
+      <input id="cheatsheet-filter" type="search" autocomplete="off" placeholder="Try kubectl, 502 or certificate" />
+      <p class="hbh-hint" id="cheatsheet-status" role="status">{ENTRIES.length} commands</p>
+    </div>
+
+    <nav class="hbh-cs-jump" aria-label="Jump to a group">
+      <ul>
+        {
+          _map(groups, (group) => (
+            <li data-cs-jump={group.id}>
+              <a href={`#${group.id}`}>{group.title}</a> <span class="hbh-cs-count">{group.entries.length}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    {
+      _map(groups, (group) => (
+        <section class="hbh-cs-group" data-cs-group={group.id} aria-labelledby={group.id}>
+          <h2 id={group.id}>{group.title}</h2>
+          <p class="hbh-cs-tools">{group.tools.join(', ')}</p>
+          <ul class="hbh-cs-entries">
+            {_map(group.entries, (entry) => {
+              const lineId = lineIdOfLesson(entry.lesson);
+              return (
+                <li class="hbh-cs-entry" data-cs-entry data-search={`${entry.question} ${entry.command}`}>
+                  <h3>{entry.question}</h3>
+                  <div class="hbh-cs-code">
+                    <pre tabindex="0"><code data-cs-command>{entry.command}</code></pre>
+                    <button type="button" class="hbh-cs-copy" data-cs-copy hidden>
+                      <span data-cs-copy-label aria-live="polite">Copy</span>
+                      <span class="sr-only"> command for: {entry.question}</span>
+                    </button>
+                  </div>
+                  <p class="hbh-cs-look">
+                    <span class="hbh-cs-look-label">Look for</span>{' '}
+                    {_map(splitInlineCode(entry.look), (piece) => (piece.code ? <code>{piece.text}</code> : piece.text))}
+                  </p>
+                  <p class="hbh-cs-lesson">
+                    {isLineId(lineId) && <LineBullet line={lineId} size="sm" />}
+                    <a href={entry.lesson}>{lessonTitle(entry.lesson)}</a>
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))
+    }
+  </div>
+
+  <script>
+    import _forEach from 'lodash/forEach';
+    import _reject from 'lodash/reject';
+    import _some from 'lodash/some';
+    import { matchesQuery } from '@lib/cheatsheet';
+
+    const input = document.querySelector<HTMLInputElement>('#cheatsheet-filter');
+    const status = document.querySelector<HTMLElement>('#cheatsheet-status');
+    const entries = [...document.querySelectorAll<HTMLElement>('[data-cs-entry]')];
+    const groups = [...document.querySelectorAll<HTMLElement>('[data-cs-group]')];
+
+    // The filter and the copy buttons need JavaScript, so they stay hidden until it runs.
+    document.querySelector<HTMLElement>('[data-cs-filter]')?.removeAttribute('hidden');
+    _forEach(document.querySelectorAll<HTMLElement>('[data-cs-copy]'), (button) => button.removeAttribute('hidden'));
+
+    input?.addEventListener('input', () => {
+      _forEach(entries, (entry) => {
+        entry.hidden = !matchesQuery({ haystack: entry.dataset.search ?? '', query: input.value });
+      });
+      _forEach(groups, (group) => {
+        const hasMatch = _some(group.querySelectorAll<HTMLElement>('[data-cs-entry]'), (entry) => !entry.hidden);
+        group.hidden = !hasMatch;
+        const jump = document.querySelector<HTMLElement>(`[data-cs-jump="${group.dataset.csGroup}"]`);
+        if (jump) jump.hidden = !hasMatch;
+      });
+      const shown = _reject(entries, (entry) => entry.hidden).length;
+      if (status) status.textContent = shown === 0 ? 'No commands match.' : `${shown} of ${entries.length} commands`;
+    });
+
+    // One listener serves every button. The label flips for two seconds as the confirmation.
+    document.addEventListener('click', async (event) => {
+      const button = (event.target as Element).closest<HTMLElement>('[data-cs-copy]');
+      if (!button) return;
+      const command = button.closest('[data-cs-entry]')?.querySelector<HTMLElement>('[data-cs-command]');
+      const label = button.querySelector<HTMLElement>('[data-cs-copy-label]');
+      if (!command || !label) return;
+      try {
+        await navigator.clipboard.writeText(command.textContent ?? '');
+        label.textContent = 'Copied';
+      } catch {
+        // Clipboard blocked. Select the text so Ctrl+C or Cmd+C finishes the job.
+        window.getSelection()?.selectAllChildren(command);
+        label.textContent = 'Press Ctrl+C';
+      }
+      setTimeout(() => (label.textContent = 'Copy'), 2000);
+    });
+  </script>
+</StarlightPage>
