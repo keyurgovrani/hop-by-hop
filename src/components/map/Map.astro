@@ -1,0 +1,132 @@
+---
+import _find from 'lodash/find';
+import _map from 'lodash/map';
+import _mapValues from 'lodash/mapValues';
+import _keyBy from 'lodash/keyBy';
+import LineBullet from '@components/LineBullet.astro';
+import { LINES, type LineId } from '@data/lines';
+import { getDocDescriptions } from '@lib/loadDescriptions';
+import { getAllStations, getExpressRoute } from '@lib/loadStations';
+import { stationCount } from '@lib/mapLabels';
+import { layoutMap } from '@lib/mapLayout';
+import LineStrips from './LineStrips.astro';
+import MapStation from './MapStation.astro';
+import './map.css';
+
+// The whole map is drawn at build time from lesson frontmatter and the geometry in lines.ts.
+const [stations, expressStops, descriptions] = await Promise.all([getAllStations(), getExpressRoute(), getDocDescriptions()]);
+const layout = layoutMap({ lines: LINES, stations, expressStops });
+const lineNames = _mapValues(_keyBy(LINES, 'id'), 'name');
+const trunkY = _find(LINES, { style: 'double' })?.geometry.waypoints[0]?.y ?? 0;
+---
+
+<section class="hbh-map not-content" data-map aria-label="Map of every line and lesson">
+  <ul class="hbh-map-legend">
+    {
+      LINES.filter((line) => line.style === 'single').map((line) => (
+        <li>
+          <a href={stations[line.id][0]?.href ?? `/${line.id}/`}>
+            <LineBullet line={line.id} size="sm" />
+            <span>{line.name}</span>
+            <span class="hbh-map-legend-count">{stationCount(stations[line.id].length)}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+
+  <div class="hbh-map-scroll">
+    <div class="hbh-map-canvas" style={`--map-width:${layout.width}px;--map-height:${layout.height}px`}>
+      <svg class="hbh-map-lines" width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`} aria-hidden="true">
+        {
+          _map(layout.tracks, (track) => track.double ? (
+            <g style={`--track:var(--hbh-line-${track.lineId})`}>
+              <path class="hbh-map-double-outer" d={track.d} data-trunk={track.role === 'trunk' || undefined}></path>
+              <path class="hbh-map-double-inner" d={track.d}></path>
+            </g>
+          ) : (
+            <path class="hbh-map-track" d={track.d} style={`--track:var(--hbh-line-${track.lineId})`}></path>
+          ))
+        }
+        {_map(layout.feeders, (feeder) => <path class="hbh-map-feeder" d={feeder.d} style={`--track:var(--hbh-line-${feeder.lineId})`}></path>)}
+        <circle class="hbh-map-packet" r="8" cx="0" cy="0"></circle>
+      </svg>
+      <span class="hbh-map-marker" style={`top:${trunkY}px`} data-marker aria-hidden="true"></span>
+      {
+        _map(layout.terminals, (terminal) => (
+          <>
+            <span class="hbh-map-terminal" style={`left:${terminal.x}px;top:${terminal.y}px`} aria-hidden="true"></span>
+            <span class="hbh-map-terminal-label" style={`left:${terminal.label.x}px;top:${terminal.label.y}px`}>{terminal.text}</span>
+          </>
+        ))
+      }
+      {
+        _map(layout.tags, (tag) => (
+          <a class="hbh-map-tag" href={`/${tag.lineId}/`} style={`left:${tag.x}px;top:${tag.y}px;width:${tag.width}px;height:${tag.height}px;--track:var(--hbh-line-${tag.lineId})`}>
+            <LineBullet line={tag.lineId as LineId} size="sm" />
+            <span>{tag.name}</span>
+          </a>
+        ))
+      }
+      <ol class="hbh-map-stations">
+        {_map(layout.stations, (placed) => <MapStation placed={placed} description={descriptions[placed.station.id]} lineNames={lineNames} />)}
+      </ol>
+    </div>
+  </div>
+
+  <LineStrips stations={stations} expressStops={expressStops} />
+</section>
+
+<script>
+  import _forEach from 'lodash/forEach';
+  import { readVisited } from '@lib/visited';
+
+  const map = document.querySelector<HTMLElement>('[data-map]');
+
+  if (map) {
+    // The home page only reads the visited list. The lesson pages write it.
+    let visited: string[] = [];
+    try {
+      visited = readVisited(window.localStorage);
+    } catch {
+      // Storage is blocked. The map shows no ticks.
+    }
+    _forEach(map.querySelectorAll<HTMLElement>('[data-station-id]'), (station) => {
+      station.toggleAttribute('data-visited', visited.includes(station.dataset.stationId ?? ''));
+    });
+
+    // One dot rides the express trunk from the browser to the partner API, once. Reduced motion skips it.
+    const packet = map.querySelector<SVGCircleElement>('.hbh-map-packet');
+    const trunk = map.querySelector<SVGPathElement>('[data-trunk]');
+    const marker = map.querySelector<HTMLElement>('[data-marker]');
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (packet && trunk && marker && !reduceMotion) {
+      const length = trunk.getTotalLength();
+      const duration = 5000;
+      const place = (progress: number) => {
+        const point = trunk.getPointAtLength(progress * length);
+        packet.setAttribute('cx', String(point.x));
+        packet.setAttribute('cy', String(point.y));
+      };
+      const ride = (startedAt: number, now: number) => {
+        const progress = Math.min((now - startedAt) / duration, 1);
+        const eased = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+        place(eased);
+        if (progress < 1) requestAnimationFrame((next) => ride(startedAt, next));
+        else packet.dataset.state = 'done';
+      };
+      const watcher = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting) return;
+          watcher.disconnect();
+          place(0);
+          packet.dataset.state = 'riding';
+          requestAnimationFrame((now) => ride(now, now));
+        },
+        { threshold: 1 },
+      );
+      watcher.observe(marker);
+    }
+  }
+</script>

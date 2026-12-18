@@ -1,0 +1,391 @@
+/* The home map. The SVG draws lines. Stations, labels and tags are HTML over it, so they can
+   be links with focus rings and CSS tooltips. Every colour is a theme variable. */
+
+.hbh-map {
+  margin-block: 2.5rem;
+}
+
+.hbh-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.hbh-map-legend a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--hbh-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.hbh-map-legend a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hbh-map-legend-count {
+  color: var(--hbh-muted);
+  font-size: var(--hbh-step-0);
+  font-weight: 400;
+}
+
+/* The canvas keeps its natural pixel size. A narrow window scrolls it sideways. */
+.hbh-map-scroll {
+  overflow-x: auto;
+  padding-block: 0.5rem 1rem;
+}
+
+@media (min-width: 90rem) {
+  .hbh-map-scroll {
+    overflow: visible;
+  }
+}
+
+.hbh-map-canvas {
+  position: relative;
+  width: var(--map-width);
+  height: var(--map-height);
+  margin-inline: auto;
+}
+
+.hbh-map-lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.hbh-map-track,
+.hbh-map-feeder,
+.hbh-map-double-outer,
+.hbh-map-double-inner {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hbh-map-track {
+  stroke: var(--track);
+  stroke-width: 8;
+}
+
+.hbh-map-feeder {
+  stroke: var(--track);
+  stroke-width: 5;
+}
+
+/* The express route is drawn as a double line: ink with a page-coloured stripe down the middle. */
+.hbh-map-double-outer {
+  stroke: var(--track);
+  stroke-width: 14;
+}
+
+.hbh-map-double-inner {
+  stroke: var(--hbh-page);
+  stroke-width: 6;
+}
+
+/* The travelling dot. It stays hidden until the script starts it, and never starts under reduced motion. */
+.hbh-map-packet {
+  fill: var(--hbh-line-network);
+  stroke: var(--hbh-page);
+  stroke-width: 3;
+  opacity: 0;
+  transition: opacity 400ms;
+}
+
+.hbh-map-packet[data-state='riding'] {
+  opacity: 1;
+}
+
+.hbh-map-marker {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.hbh-map-terminal {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  border-radius: 4px;
+  background: var(--hbh-ink);
+}
+
+.hbh-map-terminal-label {
+  position: absolute;
+  padding: 0 3px;
+  font-size: 0.83rem;
+  font-weight: 700;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+.hbh-map-tag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  padding-inline: 5px 4px;
+  border: 2px solid var(--track);
+  border-radius: 15px;
+  background: var(--hbh-page);
+  color: var(--hbh-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.hbh-map-tag:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Stations. Each link is a point at the station centre, so dots and labels position from it. */
+.hbh-map-stations {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hbh-map-station {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.hbh-map-station:is(:hover, :focus-within) {
+  z-index: 20;
+}
+
+.hbh-map-link {
+  position: relative;
+  display: block;
+  width: 0;
+  height: 0;
+  color: var(--hbh-ink);
+  text-decoration: none;
+}
+
+.hbh-map-link:focus-visible {
+  outline: none;
+}
+
+.hbh-map-link:focus-visible :is(.hbh-map-dot, .hbh-map-label-text) {
+  outline: 3px solid var(--hbh-ink);
+  outline-offset: 3px;
+}
+
+.hbh-map-dot {
+  position: absolute;
+  left: calc(var(--length) * -0.5px);
+  top: calc(var(--thickness) * -0.5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  width: calc(var(--length) * 1px);
+  height: calc(var(--thickness) * 1px);
+  border: 3px solid var(--track);
+  border-radius: 999px;
+  background: var(--hbh-page);
+  transform: rotate(calc(var(--angle) * 1deg));
+}
+
+.hbh-map-bullet {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--bullet);
+}
+
+/* The visited tick sits inside a dot. A pill has no room, so its tick is a badge on the tail end. */
+.hbh-map-tick {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  fill: none;
+  stroke: var(--track);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: rotate(calc(var(--angle) * -1deg));
+  visibility: hidden;
+}
+
+.hbh-map-dot[data-pill] .hbh-map-tick {
+  left: -9px;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  padding: 2px;
+  border: 2px solid var(--track);
+  border-radius: 50%;
+  background: var(--hbh-page);
+}
+
+.hbh-map-station[data-visited] .hbh-map-tick {
+  visibility: visible;
+}
+
+/* Labels. The outer span turns about the station, the inner one slides to the right side of its anchor. */
+.hbh-map-label {
+  position: absolute;
+  left: calc(var(--dx) * 1px);
+  top: calc(var(--dy) * 1px);
+  width: 0;
+  height: 0;
+  font-size: 0.83rem;
+  line-height: 17px;
+  transform: rotate(calc(var(--angle) * 1deg));
+  transform-origin: 0 0;
+}
+
+.hbh-map-label-text {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  box-sizing: border-box;
+  padding: 1px 3px;
+  white-space: nowrap;
+}
+
+.hbh-map-label:is([data-mode='rot-start'], [data-mode='side-start']) .hbh-map-label-text {
+  text-align: start;
+  transform: translate(0, -50%);
+}
+
+.hbh-map-label:is([data-mode='rot-end'], [data-mode='side-end']) .hbh-map-label-text {
+  text-align: end;
+  transform: translate(-100%, -50%);
+}
+
+.hbh-map-label[data-mode='above'] .hbh-map-label-text {
+  text-align: center;
+  transform: translate(-50%, -100%);
+}
+
+.hbh-map-label[data-mode='below'] .hbh-map-label-text {
+  text-align: center;
+  transform: translate(-50%, 0);
+}
+
+.hbh-map-link:hover .hbh-map-label-text {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The tooltip reads the link's accessible name and its data-tip. It never takes the pointer. */
+.hbh-map-link::after {
+  content: attr(aria-label) '\A' attr(data-tip);
+  position: absolute;
+  z-index: 30;
+  width: max-content;
+  max-width: 17rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--hbh-ink);
+  border-radius: var(--hbh-radius);
+  background: var(--hbh-panel);
+  color: var(--hbh-ink);
+  font-size: var(--hbh-step-0);
+  line-height: 1.35;
+  white-space: pre-line;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.hbh-map-link:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  visibility: visible;
+}
+
+.hbh-map-station[data-tip-side='top'] .hbh-map-link::after {
+  bottom: 26px;
+}
+
+.hbh-map-station[data-tip-side='bottom'] .hbh-map-link::after {
+  top: 26px;
+}
+
+.hbh-map-station[data-tip-align='center'] .hbh-map-link::after {
+  left: 0;
+  transform: translateX(-50%);
+}
+
+.hbh-map-station[data-tip-align='start'] .hbh-map-link::after {
+  left: -16px;
+}
+
+.hbh-map-station[data-tip-align='end'] .hbh-map-link::after {
+  right: -16px;
+}
+
+/* Phone width: the map becomes a list of collapsible line strips. */
+.hbh-map-list {
+  display: none;
+}
+
+@media (max-width: 62.5rem) {
+  .hbh-map-legend,
+  .hbh-map-scroll {
+    display: none;
+  }
+
+  .hbh-map-list {
+    display: block;
+    border-top: 1px solid var(--hbh-rule);
+  }
+}
+
+.hbh-strip {
+  border-bottom: 1px solid var(--hbh-rule);
+}
+
+.hbh-strip summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+  color: var(--hbh-ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.hbh-strip summary::-webkit-details-marker {
+  display: none;
+}
+
+.hbh-strip-name {
+  font-size: var(--hbh-step-2);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.hbh-strip-count {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  color: var(--hbh-muted);
+  font-size: var(--hbh-step-0);
+}
+
+.hbh-strip .hbh-rail {
+  padding-inline-start: 0.625rem;
+}
