@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import { WidgetPanel } from '@components/WidgetPanel';
 import { SYMPTOMS, triage, type HopState, type HopView, type SymptomId } from '@lib/net/statusTriage';
 import { Jargon } from './shared/net/Jargon';
-import { NetMotion, useTransition } from './shared/net/motion';
+import { NetMotion, Reveal, useTransition } from './shared/net/motion';
 import { SELECTED_ITEM } from './shared/net/styles';
 
 const STATE_WORD: Record<HopState, string | null> = {
@@ -67,7 +67,6 @@ function PathRow({ view, isLast }: { view: HopView; isLast: boolean }) {
 }
 
 export default function StatusTriage() {
-  const transition = useTransition();
   const [symptomId, setSymptomId] = useState<SymptomId>('502');
   const { symptom, path } = triage({ symptomId });
   const likely = _find(path, { state: 'likely' });
@@ -81,7 +80,7 @@ export default function StatusTriage() {
       description="Pick what you see. The request path shows where to look first, what the symptom rules out and which command to run."
     >
       <NetMotion>
-        <div className="grid gap-3 sm:grid-cols-[auto_1fr] sm:gap-x-4">
+        <div className="grid gap-3 @md:grid-cols-[auto_1fr] @md:gap-x-4">
           <p className="text-sm leading-8 text-muted-foreground">HTTP status</p>
           <ToggleGroup type="single" variant="outline" spacing={2} value={symptomId} onValueChange={pick} aria-label="HTTP status" className="flex-wrap">
             {_map(groupOf('status'), (item) => (
@@ -101,7 +100,7 @@ export default function StatusTriage() {
         </div>
 
         <div role="status" aria-live="polite" className="mt-4">
-          <motion.div key={symptom.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={transition()} className="rounded-sm border-l-4 border-primary bg-background px-3 py-2 leading-snug">
+          <Reveal changeKey={symptom.id} className="rounded-sm border-l-4 border-primary bg-background px-3 py-2 leading-snug">
             <p>
               <strong className="font-mono">{symptom.sees}.</strong> {symptom.meaning}
             </p>
@@ -110,10 +109,10 @@ export default function StatusTriage() {
                 Start at <strong>{likely.hop.label}</strong>.
               </p>
             )}
-          </motion.div>
+          </Reveal>
         </div>
 
-        <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="mt-4 grid gap-4 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div>
             <h4 className="mb-1.5 text-base font-bold">The request path</h4>
             <ol className="grid list-none gap-0.5" aria-label="Hops from the browser to the partner API">

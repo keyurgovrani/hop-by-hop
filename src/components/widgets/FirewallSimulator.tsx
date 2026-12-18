@@ -44,14 +44,14 @@ interface PacketForm {
 const INITIAL_FORM: PacketForm = { direction: 'inbound', protocol: 'tcp', port: '443', address: '192.0.2.50' };
 
 // Columns of one rule on a wide screen. A narrow screen stacks the fields two to a line.
-const RULE_COLUMNS = 'md:grid-cols-[1.5rem_5rem_7.25rem_5rem_7.5rem_minmax(8.5rem,1fr)_auto]';
+const RULE_COLUMNS = '@min-[46rem]:grid-cols-[1.25rem_5.5rem_7.25rem_5rem_7.5rem_minmax(8.5rem,1fr)_auto]';
 
 const addressLabel = (direction: Direction) => (direction === 'inbound' ? 'Source address' : 'Destination address');
 
 function Cell({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn('min-w-0', className)}>
-      <span aria-hidden="true" className="mb-1 block text-xs text-muted-foreground md:hidden">
+      <span aria-hidden="true" className="mb-1 block text-xs text-muted-foreground @min-[46rem]:hidden">
         {label}
       </span>
       {children}
@@ -96,10 +96,10 @@ function RuleRow({ rule, number, baseId, count, role, checked, sentSomething, an
         decided && rule.action === 'deny' && 'border-destructive',
       )}
     >
-      <div className={cn('grid grid-cols-2 items-end gap-2 md:items-center', RULE_COLUMNS)}>
-        <span className="col-span-2 text-sm font-semibold md:col-span-1">
-          <span className="md:hidden">{name}</span>
-          <span aria-hidden="true" className="hidden md:inline">
+      <div className={cn('grid grid-cols-2 items-end gap-2 @min-[46rem]:items-center', RULE_COLUMNS)}>
+        <span className="col-span-2 text-sm font-semibold @min-[46rem]:col-span-1">
+          <span className="@min-[46rem]:hidden">{name}</span>
+          <span aria-hidden="true" className="hidden @min-[46rem]:inline">
             {number}
           </span>
         </span>
@@ -148,10 +148,10 @@ function RuleRow({ rule, number, baseId, count, role, checked, sentSomething, an
             aria-describedby={problems.ports ? `${baseId}-${rule.id}-ports-error` : undefined}
             spellCheck={false}
             autoComplete="off"
-            className="h-8 font-mono md:text-sm"
+            className="h-8 font-mono @min-[46rem]:text-sm"
           />
         </Cell>
-        <Cell label={rule.direction === 'inbound' ? 'Source range' : 'Destination range'} className="col-span-2 md:col-span-1">
+        <Cell label={rule.direction === 'inbound' ? 'Source range' : 'Destination range'} className="col-span-2 @min-[46rem]:col-span-1">
           <Input
             value={rule.cidr}
             onChange={(event) => onChange({ cidr: event.target.value })}
@@ -160,10 +160,10 @@ function RuleRow({ rule, number, baseId, count, role, checked, sentSomething, an
             aria-describedby={problems.cidr ? `${baseId}-${rule.id}-cidr-error` : undefined}
             spellCheck={false}
             autoComplete="off"
-            className="h-8 font-mono md:text-sm"
+            className="h-8 font-mono @min-[46rem]:text-sm"
           />
         </Cell>
-        <div className="col-span-2 flex justify-end gap-1 md:col-span-1">
+        <div className="col-span-2 flex justify-end gap-1 @min-[46rem]:col-span-1">
           <Button
             id={`${baseId}-${rule.id}-up`}
             variant="ghost"
@@ -192,7 +192,7 @@ function RuleRow({ rule, number, baseId, count, role, checked, sentSomething, an
         </div>
       </div>
       {(hasProblem || status) && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm md:pl-7">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm @min-[46rem]:pl-7">
           {problems.ports && (
             <p id={`${baseId}-${rule.id}-ports-error`} className="text-destructive">
               {problems.ports.message}
@@ -285,7 +285,7 @@ export default function FirewallSimulator() {
         <p className="mt-2 text-muted-foreground">{preset.blurb}</p>
 
         <div className="mt-4">
-          <div className={cn('mb-1 hidden gap-2 pr-2 pl-3 text-sm text-muted-foreground md:grid', RULE_COLUMNS)}>
+          <div className={cn('mb-1 hidden gap-2 pr-2 pl-3 text-sm text-muted-foreground @min-[46rem]:grid', RULE_COLUMNS)}>
             <span>#</span>
             <span>Action</span>
             <span>Direction</span>
@@ -346,7 +346,7 @@ export default function FirewallSimulator() {
         <div className="mt-6 border-t pt-4">
           <h4 className="mb-2 text-base font-bold">Send a test packet</h4>
           <form
-            className="grid grid-cols-2 items-end gap-3 md:grid-cols-[8rem_7rem_7rem_minmax(8.5rem,1fr)_auto]"
+            className="grid grid-cols-2 items-end gap-3 @min-[46rem]:grid-cols-[8rem_7rem_7rem_minmax(8.5rem,1fr)_auto]"
             onSubmit={(event) => {
               event.preventDefault();
               send();
@@ -395,7 +395,7 @@ export default function FirewallSimulator() {
                 className="font-mono"
               />
             </div>
-            <div className="col-span-2 md:col-span-1">
+            <div className="col-span-2 @min-[46rem]:col-span-1">
               <Label htmlFor={`${baseId}-address`} className="mb-1.5">
                 {addressLabel(form.direction)}
               </Label>
@@ -410,7 +410,7 @@ export default function FirewallSimulator() {
                 className="font-mono"
               />
             </div>
-            <Button type="submit" className="col-span-2 md:col-span-1">
+            <Button type="submit" className="col-span-2 @min-[46rem]:col-span-1">
               <Send aria-hidden="true" />
               Send packet
             </Button>

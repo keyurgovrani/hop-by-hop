@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react';
-import { motion } from 'motion/react';
 import { ArrowDown, ArrowRight, RotateCw } from 'lucide-react';
 import _every from 'lodash/every';
 import _map from 'lodash/map';
@@ -18,7 +17,7 @@ import {
   type EgressMode,
 } from '@lib/net/nat';
 import { CidrListEditor } from './shared/net/CidrListEditor';
-import { NetMotion, useTransition } from './shared/net/motion';
+import { NetMotion, Reveal } from './shared/net/motion';
 import { SELECTED_ITEM } from './shared/net/styles';
 import { Tip } from './shared/net/Tip';
 import { VerdictBadge } from './shared/net/VerdictBadge';
@@ -39,16 +38,15 @@ function Node({ title, children, className }: { title: ReactNode; children: Reac
 // The arrow between two nodes. It points right on a wide screen and down on a narrow one.
 function Hop({ label }: { label: string }) {
   return (
-    <div className="flex shrink-0 flex-row items-center justify-center gap-2 py-1 text-muted-foreground md:w-28 md:flex-col md:gap-0 md:py-0">
-      <ArrowDown aria-hidden="true" className="size-5 md:hidden" />
-      <ArrowRight aria-hidden="true" className="hidden size-5 md:block" />
+    <div className="flex shrink-0 flex-row items-center justify-center gap-2 py-1 text-muted-foreground @min-[46rem]:w-28 @min-[46rem]:flex-col @min-[46rem]:gap-0 @min-[46rem]:py-0">
+      <ArrowDown aria-hidden="true" className="size-5 @min-[46rem]:hidden" />
+      <ArrowRight aria-hidden="true" className="hidden size-5 @min-[46rem]:block" />
       <span className="text-center text-xs leading-tight">{label}</span>
     </div>
   );
 }
 
 export default function NatEgress() {
-  const transition = useTransition();
   const [mode, setMode] = useState<EgressMode>('static');
   const [restarts, setRestarts] = useState(0);
   const [allowlist, setAllowlist] = useState<string[]>(INITIAL_ALLOWLIST);
@@ -70,7 +68,7 @@ export default function NatEgress() {
       description="Three pods with private addresses call a partner API through one gateway. Change the gateway or the partner's allowlist and watch the calls."
     >
       <NetMotion>
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-5 @2xl:grid-cols-2">
           <div>
             <p className="mb-1.5 text-sm leading-none font-medium">Gateway public address</p>
             <div className="flex flex-wrap items-center gap-2">
@@ -119,7 +117,7 @@ export default function NatEgress() {
           </div>
         </div>
 
-        <div className="mt-5 flex flex-col md:flex-row md:items-stretch">
+        <div className="mt-5 flex flex-col @min-[46rem]:flex-row @min-[46rem]:items-stretch">
           <Node title="Pods">
             <ul className="grid list-none gap-1">
               {_map(PODS, (pod) => (
@@ -142,24 +140,19 @@ export default function NatEgress() {
             <p className="text-sm text-muted-foreground">Private side</p>
             <p className="mb-1 font-mono">{GATEWAY_PRIVATE_ADDRESS}</p>
             <p className="text-sm text-muted-foreground">Public side</p>
-            <motion.p
-              key={address}
-              initial={{ opacity: 0, x: -8 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={transition()}
-              className="font-mono font-semibold"
-            >
+            <Reveal as="p" changeKey={address} className="font-mono font-semibold">
               {address}
-            </motion.p>
+            </Reveal>
           </Node>
           <Hop label="Source is the gateway's public address" />
           <Node title="Partner API">
-            <p className="font-mono text-sm break-all">{PARTNER_HOST}</p>
+            {/* The zero-width space lets the host name wrap after each dot. */}
+            <p className="font-mono text-sm wrap-break-word">{PARTNER_HOST.replaceAll('.', '.\u200b')}</p>
             <p className="mt-1 text-sm text-muted-foreground">Accepts calls only from addresses on its allowlist.</p>
           </Node>
         </div>
 
-        <ul className="mt-4 grid list-none gap-3 md:grid-cols-3">
+        <ul className="mt-4 grid list-none gap-3 @min-[46rem]:grid-cols-3">
           {_map(calls, ({ translation, outcome }) => (
             <li key={translation.pod.name} className="min-w-0 rounded-sm border bg-background p-3">
               <p className="font-semibold">{translation.pod.name}</p>
@@ -170,15 +163,15 @@ export default function NatEgress() {
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Leaves the gateway from</dt>
-                  <motion.dd key={endpointText(translation.after)} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={transition()} className="font-mono">
+                  <Reveal as="dd" changeKey={endpointText(translation.after)} className="font-mono">
                     {endpointText(translation.after)}
-                  </motion.dd>
+                  </Reveal>
                 </div>
               </dl>
               <div className="mt-2 flex flex-wrap items-start gap-2 leading-snug">
-                <motion.span key={`${outcome.accepted}`} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={transition()}>
+                <Reveal as="span" changeKey={String(outcome.accepted)}>
                   <VerdictBadge allowed={outcome.accepted}>{outcome.accepted ? 'Accepted' : 'Rejected'}</VerdictBadge>
-                </motion.span>
+                </Reveal>
                 <span className="min-w-0 flex-1 basis-40 text-sm">{explainCall({ outcome, address: translation.after.ip })}</span>
               </div>
             </li>

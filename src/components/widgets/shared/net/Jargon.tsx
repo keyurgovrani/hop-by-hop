@@ -1,3 +1,4 @@
+import _keys from 'lodash/keys';
 import _map from 'lodash/map';
 import { Tip } from './Tip';
 
@@ -13,7 +14,7 @@ const TERMS: Record<string, string> = {
   WAF: 'Web application firewall. It blocks requests that look like attacks.',
 };
 
-const TERM_PATTERN = new RegExp(`\\b(${Object.keys(TERMS).join('|')})\\b`);
+const TERM_PATTERN = new RegExp(`\\b(${_keys(TERMS).join('|')})\\b`);
 
 // Wraps each known acronym in a short label with a CSS tooltip. Use it on labels, not on paragraphs.
 export function Jargon({ text }: { text: string }) {

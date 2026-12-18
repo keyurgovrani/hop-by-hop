@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { motion } from 'motion/react';
 import _chunk from 'lodash/chunk';
 import _flatMap from 'lodash/flatMap';
 import _map from 'lodash/map';
@@ -19,8 +18,9 @@ import {
   toBits,
   type Cidr,
 } from '@lib/net/cidr';
+import type { Parsed } from '@lib/net/result';
 import { CidrListEditor } from './shared/net/CidrListEditor';
-import { NetMotion, useTransition } from './shared/net/motion';
+import { NetMotion, Reveal } from './shared/net/motion';
 import { ACTIVE_TAB } from './shared/net/styles';
 import { Tip } from './shared/net/Tip';
 
@@ -48,6 +48,21 @@ function judgeAllowlist({ entries, address }: { entries: string[]; address: numb
   if (matched.length === 0) return { inside: false, text: `No entry contains ${formatIpv4(address)}, so the allowlist rejects it.` };
   const which = matched.length === 1 ? `Entry ${matched[0]} contains it.` : `Entries ${matched.join(' and ')} contain it.`;
   return { inside: true, text: `${formatIpv4(address)} is allowed. ${which}` };
+}
+
+interface TestInput {
+  mode: Mode;
+  range: Parsed<Cidr>;
+  address: Parsed<number>;
+  entries: string[];
+  testError: string | null;
+}
+
+function judgeTest({ mode, range, address, entries, testError }: TestInput): Verdict {
+  if (!address.ok) return { inside: null, text: testError ?? 'Type an address to test it.' };
+  if (mode === 'allowlist') return judgeAllowlist({ entries, address: address.value });
+  if (!range.ok) return { inside: null, text: 'Fix the range to run the test.' };
+  return judgeRange({ range: range.value, address: address.value });
 }
 
 interface BitRowProps {
@@ -81,7 +96,7 @@ function BitRow({ label, bits, prefix, against }: BitRowProps) {
                   key={bitIndex}
                   aria-hidden="true"
                   className={cn(
-                    'grid size-[1.15rem] place-items-center rounded-sm border font-mono text-xs transition-colors sm:size-[1.3rem] sm:text-sm',
+                    'grid size-[1.15rem] place-items-center rounded-sm border font-mono text-xs transition-colors @md:size-[1.3rem] @md:text-sm',
                     isNetwork ? 'border-primary bg-primary text-primary-foreground' : 'border-dashed border-input text-muted-foreground',
                     mismatch && 'border-destructive bg-destructive',
                   )}
@@ -107,7 +122,7 @@ function RangeDetails({ cidr, testBits }: { cidr: Cidr; testBits: string | null 
   ];
   return (
     <div className="mt-4 grid gap-4">
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
         {_map(facts, ({ term, value, tip }) => (
           <div key={term} className="min-w-0 rounded-sm border bg-background px-3 py-2">
             <dt className="text-sm text-muted-foreground">{tip ? <Tip tip={tip}>{term}</Tip> : term}</dt>
@@ -134,7 +149,6 @@ function RangeDetails({ cidr, testBits }: { cidr: Cidr; testBits: string | null 
 }
 
 export default function CidrExplorer() {
-  const transition = useTransition();
   const [mode, setMode] = useState<Mode>('single');
   const [rangeText, setRangeText] = useState('10.0.0.0/16');
   const [entries, setEntries] = useState<string[]>(SAMPLE_ALLOWLIST);
@@ -144,19 +158,13 @@ export default function CidrExplorer() {
   const address = parseIpv4(testText);
   const testError = !address.ok && testText.trim() !== '' ? address.error.message : null;
 
-  let verdict: Verdict = { inside: null, text: 'Type an address to test it.' };
-  if (address.ok && mode === 'allowlist') verdict = judgeAllowlist({ entries, address: address.value });
-  else if (address.ok && range.ok) verdict = judgeRange({ range: range.value, address: address.value });
-  else if (address.ok) verdict = { inside: null, text: 'Fix the range to run the test.' };
-  else if (testError) verdict = { inside: null, text: testError };
+  const verdict = judgeTest({ mode, range, address, entries, testError });
 
   const verdictBox = (
     <div aria-live="polite" role="status" className="mt-3 min-h-14">
-      <motion.p
-        key={verdict.text}
-        initial={{ opacity: 0, y: 4 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={transition()}
+      <Reveal
+        as="p"
+        changeKey={String(verdict.inside)}
         className={cn(
           'rounded-sm border-l-4 bg-background px-3 py-2 leading-snug',
           verdict.inside === true && 'border-primary',
@@ -166,7 +174,7 @@ export default function CidrExplorer() {
       >
         {verdict.inside !== null && <strong>{verdict.inside ? 'Inside. ' : 'Outside. '}</strong>}
         {verdict.text}
-      </motion.p>
+      </Reveal>
     </div>
   );
 
@@ -207,7 +215,7 @@ export default function CidrExplorer() {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="single">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 @lg:grid-cols-2">
               <div>
                 <Label htmlFor="cidr-range" className="mb-1.5">
                   <span>
@@ -239,7 +247,7 @@ export default function CidrExplorer() {
             {verdictBox}
           </TabsContent>
           <TabsContent value="allowlist">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 @lg:grid-cols-2">
               <div>
                 <p className="mb-1.5 text-sm leading-none font-medium">Allowed ranges</p>
                 <CidrListEditor
