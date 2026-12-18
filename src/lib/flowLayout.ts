@@ -8,6 +8,7 @@ import _max from 'lodash/max';
 import _min from 'lodash/min';
 import _sum from 'lodash/sum';
 import _times from 'lodash/times';
+import _values from 'lodash/values';
 
 export interface FlowNodeInput {
   id: string;
@@ -38,6 +39,9 @@ export interface PlacedFlowNode {
   y: number;
   width: number;
   height: number;
+  /** Baseline of the first label line, and of the first detail line when there is one. */
+  labelBaseline: number;
+  detailBaseline: number;
   highlight: boolean;
 }
 
@@ -135,7 +139,7 @@ function boundaryLevels(boundaries: readonly FlowBoundaryInput[]): Record<string
     levels[boundary.id] = inner.length === 0 ? 0 : 1 + (_max(inner.map(levelOf)) ?? 0);
     return levels[boundary.id];
   };
-  boundaries.forEach(levelOf);
+  _forEach(boundaries, (boundary) => levelOf(boundary));
   return levels;
 }
 
@@ -172,14 +176,14 @@ export function layoutFlow({
   direction?: FlowDirection;
 }): FlowLayout {
   const nodeIds = new Set(nodes.map((node) => node.id));
-  edges.forEach((edge) => {
-    [edge.from, edge.to].forEach((id) => {
+  _forEach(edges, (edge) => {
+    _forEach([edge.from, edge.to], (id) => {
       if (!nodeIds.has(id)) throw new Error(`Flow edge ${edge.from} -> ${edge.to} uses unknown node "${id}"`);
     });
     if (edge.from === edge.to) throw new Error(`Flow edge ${edge.from} -> ${edge.to} points at itself`);
   });
-  boundaries.forEach((boundary) =>
-    boundary.nodes.forEach((id) => {
+  _forEach(boundaries, (boundary) =>
+    _forEach(boundary.nodes, (id) => {
       if (!nodeIds.has(id)) throw new Error(`Flow boundary "${boundary.id}" uses unknown node "${id}"`);
     }),
   );
@@ -202,7 +206,7 @@ export function layoutFlow({
   const crossSize = isRow ? nodeHeight : nodeWidth;
 
   const ranks = assignRanks({ nodes, edges });
-  const rankCount = (_max(Object.values(ranks)) ?? 0) + 1;
+  const rankCount = (_max(_values(ranks)) ?? 0) + 1;
   const nodesByRank = _groupBy(nodes, (node) => ranks[node.id]);
   const levels = boundaryLevels(boundaries);
   const padOf = (boundary: FlowBoundaryInput) => BOUNDARY_PAD + levels[boundary.id] * (BOUNDARY_PAD + BOUNDARY_LABEL_ROW);
@@ -292,15 +296,24 @@ export function layoutFlow({
     return { key: `${edge.from}->${edge.to}`, points: corners.map(toPoint), label };
   });
 
-  const nodeRects = nodes.map((node, index) => ({
-    id: node.id,
-    ...toPoint(placed[node.id]),
-    width: nodeWidth,
-    height: nodeHeight,
-    lines: labelLines[index],
-    detailLines: detailLines[index],
-    highlight: Boolean(node.highlight),
-  }));
+  // Text is centred in the box. Baselines are offsets from the top of the box.
+  const nodeRects = nodes.map((node, index) => {
+    const contentHeight =
+      labelLines[index].length * LABEL_LINE_HEIGHT +
+      (detailLines[index].length ? detailLines[index].length * DETAIL_LINE_HEIGHT + 2 : 0);
+    const top = (nodeHeight - contentHeight) / 2;
+    return {
+      id: node.id,
+      ...toPoint(placed[node.id]),
+      width: nodeWidth,
+      height: nodeHeight,
+      lines: labelLines[index],
+      detailLines: detailLines[index],
+      labelBaseline: top + 14,
+      detailBaseline: top + labelLines[index].length * LABEL_LINE_HEIGHT + 2 + 12,
+      highlight: Boolean(node.highlight),
+    };
+  });
   const rectsById = _keyBy(nodeRects, 'id');
   const boundaryRects = boundaries.map((boundary) => {
     const members = boundary.nodes.map((id) => rectsById[id]);

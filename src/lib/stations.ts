@@ -43,18 +43,19 @@ export function toStation(entry: StationEntry): Station | undefined {
 }
 
 // Stations of one line in riding order. A folder's index.mdx is the line overview, not a station.
-// The express line is every lesson with an `express` number, in that order.
 export function stationsForLine({ entries, lineId }: { entries: readonly StationEntry[]; lineId: string }): Station[] {
-  const stations = _compact(entries.map(toStation));
-  if (lineId === 'express') {
-    return _sortBy(
-      _filter(stations, (station) => station.express !== undefined),
-      ['express', 'title'],
-    );
-  }
   return _sortBy(
-    _filter(stations, (station) => station.line === lineId),
+    _filter(_compact(entries.map(toStation)), (station) => station.line === lineId),
     ['order', 'title'],
+  );
+}
+
+// The express route is the lessons that carry an `express` number, in that order, whatever their folder.
+// Pages in the express folder itself (the tour and the case files) are ordinary stations, not stops.
+export function expressRoute({ entries }: { entries: readonly StationEntry[] }): Station[] {
+  return _sortBy(
+    _filter(_compact(entries.map(toStation)), (station) => station.express !== undefined),
+    ['express', 'title'],
   );
 }
 

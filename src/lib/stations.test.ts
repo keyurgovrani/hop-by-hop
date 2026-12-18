@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lineIdOf, locateStation, stationsForLine, toStation } from './stations';
+import { expressRoute, lineIdOf, locateStation, stationsForLine, toStation } from './stations';
 
 const entries = [
   { id: 'network', title: 'Network', order: 0 },
@@ -30,9 +30,15 @@ describe('stationsForLine', () => {
     expect(ids).toEqual(['network/ip-addresses', 'network/dns', 'network/cidr', 'network/unordered']);
   });
 
-  it('builds the express route from the express number, across folders', () => {
-    const ids = stationsForLine({ entries, lineId: 'express' }).map((station) => station.id);
-    expect(ids).toEqual(['network/dns', 'network/ip-addresses']);
+  it('lists the pages of the express folder as ordinary stations', () => {
+    const tour = [{ id: 'express/follow-one-request', title: 'Follow one request', order: 1 }];
+    expect(stationsForLine({ entries: [...entries, ...tour], lineId: 'express' })).toHaveLength(1);
+  });
+});
+
+describe('expressRoute', () => {
+  it('orders lessons by express number, across folders', () => {
+    expect(expressRoute({ entries }).map((station) => station.id)).toEqual(['network/dns', 'network/ip-addresses']);
   });
 });
 
