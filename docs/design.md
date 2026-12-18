@@ -181,7 +181,7 @@ Scale, in rem: 0.833, 1, 1.2, 1.44, 1.728, 2.074, 2.488. Body text is 1.0625rem 
 
 ### Layout
 
-- Home: the headline, one sentence, a "Start at the first stop" button, then the full map. Under the map, the `RequestJourney` widget and one row per line with its description and station count.
+- Home: the headline, one sentence, a "Start with the guided tour" button that opens the first Express page, then the full map. Under the map, the `RequestJourney` widget and one row per line with its description and station count.
 - Lesson: the left rail is the current line drawn as a vertical strip of stations. The current station is filled. Visited stations, read from `localStorage`, have a tick. The header shows the line bullet, the station name and the next stop. The content column is left aligned.
 - Phone width: the map becomes a vertical list of lines, each a strip of stations.
 
