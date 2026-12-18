@@ -406,6 +406,8 @@ function auditInPage({ tinyTextPx }) {
       background = effectiveBackground({ start: owner });
     }
     if (!background) continue;
+    // Text faded to nothing, such as a diagram part the picked option hides, is not on screen.
+    if (opacityOf(owner) < 0.05) continue;
     const alpha = foreground.alpha * opacityOf(owner);
     foreground = over({ top: { ...foreground, alpha }, bottom: background });
     const fontSize = parseFloat(style.fontSize) * (isSvgText ? scaleOf(owner) : 1);

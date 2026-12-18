@@ -32,13 +32,15 @@ interface BoxProps {
   label: string;
   lines?: string[];
   accent?: boolean;
+  /** A node the chosen type does not use is drawn with a dashed border. */
+  idle?: boolean;
 }
 
-function Box({ x, y, width, height, label, lines = [], accent }: BoxProps) {
+function Box({ x, y, width, height, label, lines = [], accent, idle }: BoxProps) {
   const centre = x + width / 2;
   return (
     <g>
-      <rect className={cn('hbh-box', accent && 'hbh-box--accent')} x={x} y={y} width={width} height={height} rx={4} />
+      <rect className={cn('hbh-box', accent && 'hbh-box--accent')} x={x} y={y} width={width} height={height} rx={4} strokeDasharray={idle ? '4 3' : undefined} />
       <text className="hbh-node-label" x={centre} y={y + 20} textAnchor="middle">
         {label}
       </text>
@@ -98,9 +100,7 @@ function Diagram({ type }: { type: ServiceType }) {
               d={`M${BUS_X} ${BROWSER_Y}L330 ${ROW_TOPS[index] + ROW_MIDDLE}`}
               {...entry(nodePort)}
             />
-            <motion.g initial={false} animate={{ opacity: nodePort ? 1 : 0.45 }} transition={transition}>
-              <Box x={330} y={ROW_TOPS[index]} width={110} height={ROW_HEIGHT} label={node.name} lines={nodePort ? [node.ip, `port ${SHOP_API.nodePort}`] : [node.ip]} />
-            </motion.g>
+            <Box x={330} y={ROW_TOPS[index]} width={110} height={ROW_HEIGHT} label={node.name} lines={nodePort ? [node.ip, `port ${SHOP_API.nodePort}`] : [node.ip]} idle={!nodePort} />
             <motion.path
               className="hbh-edge"
               markerEnd={marker}
