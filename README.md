@@ -62,6 +62,27 @@ Add an entry to a file in `src/content/glossary/`. Each file is a YAML list, and
 
 Use it in a lesson with `<Term id="cidr">CIDR</Term>` or list it in `<Terms ids={['cidr']} />`. The `/glossary/` page picks it up with no other edit.
 
+### Adding a command to the cheat sheet
+
+The cheat sheet at `/cheatsheet/` reads `src/data/cheatsheet.yaml`. Add one entry to the list.
+
+```yaml
+- group: cluster
+  question: Which pods are behind this Service?
+  command: |-
+    kubectl get endpointslices -n shop -l kubernetes.io/service-name=shop-api
+  look: >-
+    Each address is a pod IP on the `targetPort`. `<unset>` means no pod matches the selector.
+  lesson: /kubernetes/services/
+```
+
+- `group` is one of the ids in `GROUPS` in `src/data/cheatsheet.ts`. A new group is one more line there.
+- `command` is copied from a code block in the lesson, in the lesson's own form. Keep its placeholders, flags and sample names. Do not write a command from memory or add a flag the lesson does not use.
+- `question` is what the reader asks, in plain words. `look` is one or two sentences on what to look for in the output. Take it from the lesson's own reading of the output.
+- `lesson` is the lesson's URL path. Its line colour appears as a small mark next to the link.
+- `pnpm test` fails when `lesson` does not point at a file in `src/content/docs/`, or when the command's lines do not appear back to back in that file. Indentation is ignored, so a command copied from a list item matches.
+- The filter, the copy buttons and the group lists need no other edit.
+
 ### Adding a widget
 
 Edit `src/components/widgets/<Name>.tsx`. Keep the file name and the default export, because lessons import them. Put the pure logic in `src/lib/` with a Vitest test. Wrap the widget in `WidgetPanel` and build its controls from `src/components/ui/`.
