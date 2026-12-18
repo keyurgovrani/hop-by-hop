@@ -1,3 +1,4 @@
+import _map from 'lodash/map';
 import { describe, expect, it } from 'vitest';
 import { stationCount, stationName, stationTip } from './mapLabels';
 import type { Station } from './stations';
@@ -7,7 +8,7 @@ const station: Station = { id: 'network/nat', line: 'network', title: 'NAT', hre
 
 describe('stationCount', () => {
   it('reads naturally at zero, one and many', () => {
-    expect([0, 1, 16].map(stationCount)).toEqual(['No stations yet', '1 station', '16 stations']);
+    expect(_map([0, 1, 16], stationCount)).toEqual(['No stations yet', '1 station', '16 stations']);
   });
 });
 

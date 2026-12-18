@@ -1,4 +1,5 @@
 ---
+import _map from 'lodash/map';
 import LineBullet from '@components/LineBullet.astro';
 import { LINES, LINES_BY_ID, type LineId } from '@data/lines';
 import { stationCount } from '@lib/mapLabels';
@@ -13,13 +14,13 @@ interface Props {
 const { stations, expressStops } = Astro.props;
 const strips = [
   { id: 'express-stops', name: 'Express stops', bullet: 'express', track: 'var(--hbh-line-express)', double: true, items: expressStops },
-  ...LINES.map((line) => ({ id: line.id, name: line.name, bullet: line.id, track: `var(--hbh-line-${line.id})`, double: line.style === 'double', items: stations[line.id] ?? [] })),
+  ..._map(LINES, (line) => ({ id: line.id, name: line.name, bullet: line.id, track: `var(--hbh-line-${line.id})`, double: line.style === 'double', items: stations[line.id] ?? [] })),
 ];
 ---
 
 <div class="hbh-map-list">
   {
-    strips.map((strip) => (
+    _map(strips, (strip) => (
       <details class="hbh-strip">
         <summary>
           <LineBullet line={strip.bullet as LineId} size="lg" />
@@ -28,17 +29,17 @@ const strips = [
         </summary>
         <div class="hbh-rail" style={`--track:${strip.track}`} data-style={strip.double ? 'double' : undefined}>
           <ol class="hbh-stations">
-            {strip.items.map((station) => (
+            {_map(strip.items, (station) => (
               <li class="hbh-station" style={`--connections:${station.connections.length}`} data-station-id={station.id} data-interchange={station.connections.length > 0 || undefined}>
                 <span class="hbh-dot" aria-hidden="true">
                   <svg class="hbh-tick" viewBox="0 0 12 12"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"></path></svg>
-                  {station.connections.map((connected) => <LineBullet line={connected} size="sm" />)}
+                  {_map(station.connections, (connected) => <LineBullet line={connected} size="sm" />)}
                 </span>
                 <a href={station.href}>
                   {station.title}
                   <span class="sr-only visited-note"> (visited)</span>
                   {station.connections.length > 0 && (
-                    <span class="sr-only"> Connects to {station.connections.map((connected) => LINES_BY_ID[connected].name).join(' and ')}.</span>
+                    <span class="sr-only"> Connects to {_map(station.connections, (connected) => LINES_BY_ID[connected].name).join(' and ')}.</span>
                   )}
                 </a>
               </li>

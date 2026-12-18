@@ -11,10 +11,13 @@
 //   first one that touches nothing.
 import _compact from 'lodash/compact';
 import _filter from 'lodash/filter';
+import _find from 'lodash/find';
 import _flatMap from 'lodash/flatMap';
 import _flatten from 'lodash/flatten';
+import _forEach from 'lodash/forEach';
 import _map from 'lodash/map';
 import _max from 'lodash/max';
+import _some from 'lodash/some';
 import _sortBy from 'lodash/sortBy';
 import _times from 'lodash/times';
 import type { Line } from '@data/lines';
@@ -300,13 +303,13 @@ const withoutRepeats = (points: Point[]) =>
 function isClear({ box, obstacles, labelBoxes, id }: { box: Box; obstacles: readonly Obstacle[]; labelBoxes: readonly LabelBox[]; id: string }) {
   const bounds = boundsOf(box);
   if (bounds.minX < 0 || bounds.maxX > MAP_WIDTH || bounds.minY < 0) return false;
-  const onObstacle = obstacles.some((obstacle) => touches({ box, obstacle, gap: CLEAR_STATIC }));
-  const onLabel = labelBoxes.some((other) => other.id !== id && boxesOverlap({ first: box, second: other.box, gap: CLEAR_LABEL }));
+  const onObstacle = _some(obstacles, (obstacle) => touches({ box, obstacle, gap: CLEAR_STATIC }));
+  const onLabel = _some(labelBoxes, (other) => other.id !== id && boxesOverlap({ first: box, second: other.box, gap: CLEAR_LABEL }));
   return !onObstacle && !onLabel;
 }
 
 export function layoutMap({ lines, stations, expressStops }: MapInput): MapLayout {
-  const expressLine = lines.find((line) => line.style === 'double');
+  const expressLine = _find(lines, (line) => line.style === 'double');
   const trunkPoints = expressLine?.geometry.waypoints ?? [];
   const trunk = roundedPath({ points: trunkPoints, radius: CORNER_RADIUS });
   const trunkY = trunkPoints[0]?.y ?? 0;
@@ -317,8 +320,8 @@ export function layoutMap({ lines, stations, expressStops }: MapInput): MapLayou
 
   const obstacles: Obstacle[] = [];
   const addChords = ({ id, path, thickness }: { id: string; path: RoundedPath; thickness: number }) =>
-    pathChords({ path }).forEach((chord, index) => obstacles.push({ id: `${id}:${index}`, box: chordBox({ ...chord, thickness }) }));
-  lanePaths.forEach((path, id) => addChords({ id: `track:${id}`, path, thickness: TRACK_WIDTH }));
+    _forEach(pathChords({ path }), (chord, index) => obstacles.push({ id: `${id}:${index}`, box: chordBox({ ...chord, thickness }) }));
+  _forEach([...lanePaths], ([id, path]) => addChords({ id: `track:${id}`, path, thickness: TRACK_WIDTH }));
   if (hasTrunk) addChords({ id: 'track:express', path: trunk, thickness: TRUNK_WIDTH });
 
   const drafts: Draft[] = [];
@@ -327,13 +330,13 @@ export function layoutMap({ lines, stations, expressStops }: MapInput): MapLayou
     obstacles.push({ id: `shape:${draft.key}`, capsule: capsuleOf(draft) });
   };
 
-  laneLines.forEach((line) => {
+  _forEach(laneLines, (line) => {
     const path = lanePaths.get(line.id) as RoundedPath;
     const own = stations[line.id] ?? [];
     // Tighter lanes get steeper labels so neighbours stay clear.
     const spacing = path.length / Math.max(own.length - 1, 1);
-    const labelAngle = LABEL_ANGLES.find((angle) => spacing * Math.sin(angle / DEGREES) >= CLEAR_PERPENDICULAR) ?? LABEL_ANGLES[LABEL_ANGLES.length - 1];
-    evenOffsets({ count: own.length, length: path.length }).forEach((at, index) => {
+    const labelAngle = _find(LABEL_ANGLES, (angle) => spacing * Math.sin(angle / DEGREES) >= CLEAR_PERPENDICULAR) ?? LABEL_ANGLES[LABEL_ANGLES.length - 1];
+    _forEach(evenOffsets({ count: own.length, length: path.length }), (at, index) => {
       const pose = poseAt({ path, at });
       const heading = classify(pose.heading);
       const bullets = [...own[index].connections];
@@ -358,7 +361,7 @@ export function layoutMap({ lines, stations, expressStops }: MapInput): MapLayou
   const lastStop = _max(_compact(_map(expressStops, 'express'))) ?? 1;
   const usable = Math.max(0, trunk.length - STOP_INSET * 2);
   const feeders: MapLayout['feeders'] = [];
-  expressStops.forEach((stop) => {
+  _forEach(expressStops, (stop) => {
     if (stop.express === undefined || !hasTrunk) return;
     const at = lastStop <= 1 ? trunk.length / 2 : STOP_INSET + ((stop.express - 1) / (lastStop - 1)) * usable;
     const pose = poseAt({ path: trunk, at });
@@ -376,7 +379,7 @@ export function layoutMap({ lines, stations, expressStops }: MapInput): MapLayou
       labelAngle: LABEL_ANGLES[0],
       shape: shapeFor({ bullets: 1, heading: 'horizontal', angle: 0 }),
     });
-    const home = drafts.find((draft) => draft.role === 'lane' && draft.station.id === stop.id);
+    const home = _find(drafts, (draft) => draft.role === 'lane' && draft.station.id === stop.id);
     if (!home) return;
     const path = roundedPath({ points: withoutRepeats(feederPoints({ from: home, to: pose })), radius: FEEDER_RADIUS });
     feeders.push({ lineId: stop.line, d: path.d });
@@ -386,7 +389,7 @@ export function layoutMap({ lines, stations, expressStops }: MapInput): MapLayou
   // A terminal's name sits on the side its first or last stop's feeder arrives from, so it stays
   // clear of that stop's own label.
   const feederSide = (stop: Draft | undefined): 'above' | 'below' => {
-    const home = stop && drafts.find((draft) => draft.role === 'lane' && draft.station.id === stop.station.id);
+    const home = stop && _find(drafts, (draft) => draft.role === 'lane' && draft.station.id === stop.station.id);
     return home && home.y > trunkY ? 'below' : 'above';
   };
   const stopDrafts = _sortBy(_filter(drafts, { role: 'stop' }), 'stop');
@@ -398,14 +401,14 @@ export function layoutMap({ lines, stations, expressStops }: MapInput): MapLayou
   const problems: string[] = [];
   const labels = new Map<string, PlacedLabel>();
   const placeLabels = (group: readonly Draft[]) =>
-    group.forEach((draft) => {
+    _forEach(group, (draft) => {
       const isStop = draft.role === 'stop';
       const maxChars = isStop ? STOP_LABEL_CHARS : draft.role === 'guide' ? GUIDE_LABEL_CHARS : Infinity;
       const text = wrapLabel({ text: draft.station.title, maxChars });
-      const home = drafts.find((other) => other.role === 'lane' && other.station.id === draft.station.id);
+      const home = _find(drafts, (other) => other.role === 'lane' && other.station.id === draft.station.id);
       const options = isStop ? (home && home.y < trunkY ? BELOW_FIRST : ABOVE_FIRST) : optionsFor({ draft, trunkY });
       const built = _map(options, (option) => buildLabel({ option, draft, lines: text }));
-      const clear = built.find(({ box }) => isClear({ box, obstacles, labelBoxes, id: draft.key }));
+      const clear = _find(built, ({ box }) => isClear({ box, obstacles, labelBoxes, id: draft.key }));
       if (!clear) problems.push(`${draft.key}: label touches something in every position`);
       const chosen = clear ?? built[0];
       labels.set(draft.key, chosen.label);
@@ -430,7 +433,7 @@ export function layoutMap({ lines, stations, expressStops }: MapInput): MapLayou
     });
     tracks.push({ lineId: 'express', d: guide.d, double: true, role: 'guide' });
     addChords({ id: 'track:guide', path: guide, thickness: TRUNK_WIDTH });
-    guideStations.forEach((station, index) => {
+    _forEach(guideStations, (station, index) => {
       const at = guide.length - (guideStations.length - 1 - index) * GUIDE_PITCH;
       const pose = poseAt({ path: guide, at });
       addDraft({
@@ -456,16 +459,16 @@ export function layoutMap({ lines, stations, expressStops }: MapInput): MapLayou
     const width = 28 + 8 + estimateTextWidth({ text: name, fontSize: 15, weight: 700 }) + 4;
     const blockers = [...obstacles, ...labelBoxes, ..._map(tags, (tag) => ({ id: tag.lineId, box: cornerRectBox(tag) }))];
     const spots = _map(candidates, (candidate) => candidate(width));
-    const spot = spots.find((candidate) => {
+    const spot = _find(spots, (candidate) => {
       const box = cornerRectBox({ ...candidate, width, height: TAG_HEIGHT });
       const inside = candidate.x >= 0 && candidate.x + width <= MAP_WIDTH && candidate.y >= 0;
-      return inside && !blockers.some((blocker) => touches({ box, obstacle: blocker, gap: CLEAR_LABEL }));
+      return inside && !_some(blockers, (blocker) => touches({ box, obstacle: blocker, gap: CLEAR_LABEL }));
     });
     if (!spot) problems.push(`${lineId}: line name has no clear spot`);
     tags.push({ lineId, name, ...(spot ?? spots[0]), width, height: TAG_HEIGHT });
   };
-  laneLines.forEach((line) => {
-    const first = drafts.find((draft) => draft.role === 'lane' && draft.lineId === line.id);
+  _forEach(laneLines, (line) => {
+    const first = _find(drafts, (draft) => draft.role === 'lane' && draft.lineId === line.id);
     if (!first) return;
     // Labels fan away from the trunk, so the free side faces it. Slide along the lane until clear.
     const towardTrunk = first.y < trunkY ? 1 : -1;

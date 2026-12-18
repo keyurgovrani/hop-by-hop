@@ -1,8 +1,11 @@
+import _filter from 'lodash/filter';
+import _find from 'lodash/find';
 import _forEach from 'lodash/forEach';
 import _groupBy from 'lodash/groupBy';
 import _map from 'lodash/map';
 import _mapValues from 'lodash/mapValues';
 import _some from 'lodash/some';
+import _sortBy from 'lodash/sortBy';
 import { describe, expect, it } from 'vitest';
 import { LINES } from '@data/lines';
 import { parseCurriculum } from './curriculumFixture';
@@ -24,41 +27,41 @@ const full = layoutMap(inputFor(entries));
 
 describe('line geometry', () => {
   it('uses only horizontal, vertical and 45 degree segments', () => {
-    LINES.forEach((line) => {
+    _forEach(LINES, (line) => {
       const { waypoints } = line.geometry;
-      waypoints.slice(1).forEach((to, index) => {
+      _forEach(waypoints.slice(1), (to, index) => {
         expect(isOctilinear({ from: waypoints[index], to }), `${line.id} segment ${index}`).toBe(true);
       });
     });
   });
 
   it('gives every line a track', () => {
-    LINES.forEach((line) => expect(line.geometry.waypoints.length, line.id).toBeGreaterThanOrEqual(2));
+    _forEach(LINES, (line) => expect(line.geometry.waypoints.length, line.id).toBeGreaterThanOrEqual(2));
   });
 });
 
 describe('full curriculum', () => {
   it('places every lesson once on its line, plus one stop per express lesson', () => {
-    const lane = full.stations.filter((station) => station.role !== 'stop');
+    const lane = _filter(full.stations, (station) => station.role !== 'stop');
     expect(lane).toHaveLength(entries.length);
     expect(new Set(_map(lane, 'key')).size).toBe(entries.length);
-    expect(full.stations.filter((station) => station.role === 'stop')).toHaveLength(9);
+    expect(_filter(full.stations, (station) => station.role === 'stop')).toHaveLength(9);
   });
 
   it('keeps stations in lesson order along each track', () => {
-    const lane = full.stations.filter((station) => station.role !== 'stop');
+    const lane = _filter(full.stations, (station) => station.role !== 'stop');
     _forEach(_groupBy(lane, 'lineId'), (group) => {
-      const ordered = [...group].sort((first, second) => first.station.order - second.station.order);
-      expect(_map(ordered, 'at')).toEqual([..._map(ordered, 'at')].sort((first, second) => first - second));
+      const ordered = _sortBy(group, (placed) => placed.station.order);
+      expect(_map(ordered, 'at')).toEqual(_sortBy(_map(ordered, 'at')));
     });
   });
 
   it('puts the stops on the trunk in express order', () => {
-    const stops = full.stations.filter((station) => station.role === 'stop');
-    const trunkY = LINES.find((line) => line.id === 'express')?.geometry.waypoints[0].y;
-    stops.forEach((stop) => expect(stop.y).toBe(trunkY));
-    const byNumber = [...stops].sort((first, second) => (first.stop ?? 0) - (second.stop ?? 0));
-    expect(_map(byNumber, 'x')).toEqual([..._map(byNumber, 'x')].sort((first, second) => first - second));
+    const stops = _filter(full.stations, (station) => station.role === 'stop');
+    const trunkY = _find(LINES, { id: 'express' })?.geometry.waypoints[0].y;
+    _forEach(stops, (stop) => expect(stop.y).toBe(trunkY));
+    const byNumber = _sortBy(stops, (stop) => stop.stop ?? 0);
+    expect(_map(byNumber, 'x')).toEqual(_sortBy(_map(byNumber, 'x')));
   });
 
   it('joins every stop to its home lesson with a feeder', () => {
@@ -89,15 +92,15 @@ describe('thin data', () => {
   });
 
   it('copes with one lesson per line and no express stops, as the repo has today', () => {
-    const one = layoutMap(inputFor(entries.filter((entry) => entry.order === 1)));
+    const one = layoutMap(inputFor(_filter(entries, { order: 1 })));
     expect(one.stations.length).toBeGreaterThan(0);
     expect(hasNaN(one)).toBe(false);
     expect(findOverlaps(one)).toEqual([]);
   });
 
   it('keeps a stop where its number says when earlier stops are missing', () => {
-    const gap = layoutMap(inputFor(entries.filter((entry) => !entry.express || entry.express >= 8)));
-    const stops = gap.stations.filter((station) => station.role === 'stop');
+    const gap = layoutMap(inputFor(_filter(entries, (entry) => !entry.express || entry.express >= 8)));
+    const stops = _filter(gap.stations, (station) => station.role === 'stop');
     expect(_map(stops, 'stop')).toEqual([8, 9]);
     expect(hasNaN(gap)).toBe(false);
   });

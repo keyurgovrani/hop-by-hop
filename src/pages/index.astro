@@ -27,7 +27,7 @@ const firstStop = firstExpressStop ?? _find(_map(LINES, (line) => stations[line.
     <RequestJourney client:visible />
     <ul class="hbh-line-list">
       {
-        LINES.map((line) => (
+        _map(LINES, (line) => (
           <li>
             <LineBullet line={line.id} size="lg" />
             <div>

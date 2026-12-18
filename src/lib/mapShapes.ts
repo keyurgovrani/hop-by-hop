@@ -1,7 +1,11 @@
 // Geometry for the transit map: rounded octilinear paths, points along them, and rotated boxes
 // for collision tests. Pure functions only. Units are map pixels, y grows downward.
+import _every from 'lodash/every';
+import _find from 'lodash/find';
 import _flatMap from 'lodash/flatMap';
+import _forEach from 'lodash/forEach';
 import _map from 'lodash/map';
+import _some from 'lodash/some';
 import _times from 'lodash/times';
 
 export interface Point {
@@ -100,7 +104,7 @@ export function roundedPath({ points, radius }: { points: readonly Point[]; radi
     cursor = target;
   };
   const dParts = [`M${fmt(points[0])}`];
-  corners.forEach((corner, index) => {
+  _forEach(corners, (corner, index) => {
     if (!corner) return;
     lineTo(corner.entry);
     const length = corner.radius * Math.abs(corner.turn);
@@ -120,7 +124,7 @@ export function roundedPath({ points, radius }: { points: readonly Point[]; radi
 export function poseAt({ path, at }: { path: RoundedPath; at: number }): Pose {
   if (path.pieces.length === 0) return { x: 0, y: 0, heading: 0 };
   const clamped = Math.max(0, Math.min(path.length, at));
-  const piece = path.pieces.find((candidate) => clamped <= candidate.start + candidate.length + EPSILON) ?? path.pieces[path.pieces.length - 1];
+  const piece = _find(path.pieces, (candidate) => clamped <= candidate.start + candidate.length + EPSILON) ?? path.pieces[path.pieces.length - 1];
   const local = clamped - piece.start;
   if (piece.kind === 'line') {
     const along = piece.length === 0 ? 0 : local / piece.length;
@@ -208,7 +212,7 @@ export function boxesOverlap({ first, second, gap = 0 }: { first: Box; second: B
   ]);
   const leftCorners = cornersOf(left);
   const rightCorners = cornersOf(right);
-  return axes.every((axis) => {
+  return _every(axes, (axis) => {
     const project = (corners: Point[]) => _map(corners, (corner) => corner.x * axis.x + corner.y * axis.y);
     const [leftProjected, rightProjected] = [project(leftCorners), project(rightCorners)];
     return Math.max(...leftProjected) >= Math.min(...rightProjected) && Math.max(...rightProjected) >= Math.min(...leftProjected);
@@ -253,7 +257,7 @@ export function capsuleBoxGap({ capsule, box }: { capsule: Capsule; box: Box }):
     { x: -halfWidth, y: halfHeight },
   ];
   const insideBox = (point: Point) => Math.abs(point.x) <= halfWidth && Math.abs(point.y) <= halfHeight;
-  const crossesEdge = corners.some((corner, index) => segmentsCross({ from, to, start: corner, end: corners[(index + 1) % 4] }));
+  const crossesEdge = _some(corners, (corner, index) => segmentsCross({ from, to, start: corner, end: corners[(index + 1) % 4] }));
   if (insideBox(from) || insideBox(to) || crossesEdge) return -capsule.radius;
   const toBox = (point: Point) => Math.hypot(Math.max(Math.abs(point.x) - halfWidth, 0), Math.max(Math.abs(point.y) - halfHeight, 0));
   const nearest = Math.min(toBox(from), toBox(to), ..._map(corners, (corner) => distanceToSegment({ point: corner, from, to })));
