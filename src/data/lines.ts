@@ -79,6 +79,15 @@ export const LINES = [
     geometry: { waypoints: [] },
   },
   {
+    id: 'identity',
+    name: 'Identity',
+    bullet: 'I',
+    colour: { day: '#8A6A00', night: '#E3B341' },
+    style: 'single',
+    description: 'Who you are, what you may do, and the secrets that prove it.',
+    geometry: { waypoints: [] },
+  },
+  {
     id: 'delivery',
     name: 'Delivery',
     bullet: 'D',
@@ -114,7 +123,7 @@ export const LINE_IDS = LINES.map((line) => line.id) as [LineId, ...LineId[]];
 
 export const LINES_BY_ID = Object.fromEntries(
   LINES.map((line) => [line.id, line]),
-) as Record<LineId, Line>;
+) as unknown as Record<LineId, Line & { id: LineId }>;
 
 export function isLineId(value: string): value is LineId {
   return value in LINES_BY_ID;
