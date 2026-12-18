@@ -12,7 +12,7 @@ import Terms from '@components/Terms.astro';
 import Sequence from '@components/Sequence.tsx';
 import Quiz from '@components/Quiz.tsx';
 
-<Term id="workload-identity">Workload identity</Term> is an identity for a program, such as a deploy job that uploads to a bucket or a pod that reads a queue. The common mistake is to give that program a cloud access key and store it as a CI secret. This lesson shows how a pipeline proves who it is without any stored key.
+<Term id="workload-identity">Workload identity</Term> is an identity for a program, such as a deploy job that uploads to a bucket or a pod that reads a queue. The common mistake is to give that program a cloud access key and store it as a secret in CI, the system that builds and deploys your code. This lesson shows how a pipeline proves who it is without any stored key.
 
 <FrontendTerms to="a Sign in with GitHub button">
   Your app trusts GitHub's word about who the user is, through a signed token. Workload identity is the same idea for a CI job. The cloud trusts GitHub's signed word that "this is a job from `example-org/shop-web` deploying to production".
@@ -43,7 +43,7 @@ The old way is a <Term id="long-lived-credential">long-lived credential</Term>. 
   messages={[
     { from: 'job', to: 'issuer', label: 'Request OIDC token', note: 'The job asks for a token with the audience the cloud expects, such as sts.amazonaws.com. This needs the id-token: write permission.' },
     { from: 'issuer', to: 'job', label: 'Signed JWT, minutes', note: 'The token says iss is GitHub, sub is repo:example-org/shop-web:environment:production, plus the repository, ref and workflow.' },
-    { from: 'job', to: 'cloud', label: 'Exchange token for role', note: 'In AWS this is AssumeRoleWithWebIdentity with the role ARN and the token.' },
+    { from: 'job', to: 'cloud', label: 'Exchange token for role', note: 'In AWS this is AssumeRoleWithWebIdentity with the token and the role ARN, the Amazon Resource Name that identifies the role.' },
     { from: 'cloud', to: 'cloud', label: 'Check signature and claims', note: 'The cloud fetches the issuer keys through its discovery document, checks the signature, then compares aud and sub with the role trust policy.' },
     { from: 'cloud', to: 'job', label: 'Temporary credentials', note: 'They expire on their own, often within an hour. Nothing long-lived was stored or sent.' },
     { from: 'job', to: 'bucket', label: 'Upload build', note: 'The job deploys with credentials that will be useless by the time anyone could copy them.' },
@@ -87,8 +87,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: arn:aws:iam::123456789012:role/shop-web-deploy
           aws-region: us-east-1

@@ -57,7 +57,7 @@ Try each strategy below. Play a rolling, blue-green and canary rollout, and watc
 | Blue-green | A full second copy | Everyone, at the switch | One switch back | You need to test the exact release first, or both versions cannot run at once |
 | Canary | A few pods | A small share you pick | Set the share to zero | You have good metrics and want to limit who sees a bad release |
 
-Rolling and canary both run two versions at the same time, so both versions must work with the same database and the same API. Frontend apps hit this in a specific way. A user loads `index.html` from a new pod, then the browser asks for `/assets/index-B7kq2LmD.js`, and that request lands on an old pod that has never heard of the file. The result is a 404 and a blank page. The usual fix is to serve hashed assets from a CDN or a bucket that keeps old and new files, so every version can find its own.
+Rolling and canary both run two versions at the same time, so both versions must work with the same database and the same API. Frontend apps hit this in a specific way. A user loads `index.html` from a new pod, then the browser asks for `/assets/index-B7kq2LmD.js`, and that request lands on an old pod that has never heard of the file. The result is a 404 and a blank page. The usual fix is to serve hashed assets from a content delivery network (CDN) or a storage bucket that keeps old and new files, so every version can find its own.
 
 There is also Recreate, which stops all old pods before starting new ones. It causes downtime, and it only fits when two versions must never run together.
 

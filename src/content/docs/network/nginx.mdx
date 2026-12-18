@@ -142,7 +142,7 @@ server {
 
 `$proxy_add_x_forwarded_for` takes the <Term id="x-forwarded-for">`X-Forwarded-For`</Term> header the client sent and appends the address that connected to nginx. The `proxy_set_header` lines sit in the server block, so every location inherits them. A location that sets even one `proxy_set_header` of its own inherits none of them.
 
-`/api/admin/` is a longer prefix than `/api/`, so admin calls land in their own block. `allow` and `deny` are read top to bottom, and the first match decides. A caller from inside `10.0.0.0/16` gets through. Anyone else gets `403 Forbidden`, and the backend never sees the request.
+Admin calls match the longer `/api/admin/` prefix. `allow` and `deny` are read top to bottom, and the first match decides. A caller from inside `10.0.0.0/16` gets through. Anyone else gets `403 Forbidden`, and the backend never sees the request.
 
 ### How ingress-nginx relates
 
@@ -209,7 +209,7 @@ sudo tail -n 1 /var/log/nginx/error.log
 2026/12/19 10:16:05 [error] 31#31: *42 connect() failed (111: Connection refused) while connecting to upstream, client: 198.51.100.7, server: shop.example.com, request: "GET /api/cart HTTP/1.1", upstream: "http://10.0.2.16:8080/api/cart", host: "shop.example.com"
 ```
 
-`connect() failed (111: Connection refused)` is the cause. The machine answered, but nothing listened on port 8080. `upstream` names the exact server and path nginx tried. A line above it shows the same failure for `10.0.2.15`.
+`connect() failed (111: Connection refused)` is the cause. The machine answered, but nothing listened on port 8080. `upstream` names the exact server and path nginx tried.
 
 <Sequence
   client:visible
@@ -276,7 +276,7 @@ sudo tail -n 1 /var/log/nginx/error.log
         'The DNS record for shop.example.com',
       ],
       answer: 1,
-      explanation: 'A refused connection means the backend machine answered but no program listens on that port. The `upstream` field names the address and port nginx tried.',
+      explanation: 'A refused connection usually means the backend machine answered but no program listens on that port. The `upstream` field names the address and port nginx tried.',
     },
     {
       id: 'ingress-nginx',

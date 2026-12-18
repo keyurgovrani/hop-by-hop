@@ -52,7 +52,7 @@ Check three things in order: the Service's endpoints, the readiness probes, then
    shop-api-x7k2p   IPv4          3000    10.244.1.17,10.244.2.12,10.244.3.8   2d
    ```
 
-   Three pods are listed, so this is not the 503 case. Note the port, `3000`. That is the Service's <Term id="target-port">targetPort</Term>, the port on the pod that traffic is sent to.
+   Three pods are listed. This column shows every pod the Service selects, ready or not, so the next step checks which ones are ready. Note the port, `3000`. That is the Service's <Term id="target-port">targetPort</Term>, the port on the pod that traffic is sent to.
 
 2. Check how those pods earned their place on the list. A pod joins the endpoints once it counts as ready, and a <Term id="readiness-probe">readiness probe</Term> is the check that decides that.
 

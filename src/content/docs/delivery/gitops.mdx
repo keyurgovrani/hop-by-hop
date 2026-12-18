@@ -36,7 +36,7 @@ Two tools do most GitOps on Kubernetes. Both run inside the cluster and both are
 |---|---|---|
 | What you configure | An `Application` that points at a repository path and a target cluster | A source, such as a `GitRepository`, and a `Kustomization` or `HelmRelease` that applies it |
 | How you watch it | A web UI and the `argocd` CLI | The `flux` CLI and Kubernetes status fields |
-| Manual edits in the cluster | Reported as `OutOfSync`. Reverted only with `selfHeal: true` | Reverted at the next reconcile, every five minutes by default |
+| Manual edits in the cluster | Reported as `OutOfSync`. Reverted only with `selfHeal: true` | Reverted at the next reconcile, on the `interval` you set in the `Kustomization` |
 
 Step through one change and one drift.
 
@@ -97,17 +97,23 @@ argocd app get shop-web
 
 ```text
 deployment.apps/shop-web scaled
-Name:               shop-web
+Name:               argocd/shop-web
+Project:            default
 Server:             https://kubernetes.default.svc
 Namespace:          shop
-Repo:               https://github.com/example-org/shop-deploy.git
-Path:               apps/shop-web
+URL:                https://argocd.example.com/applications/shop-web
+Source:
+- Repo:             https://github.com/example-org/shop-deploy.git
+  Target:           main
+  Path:             apps/shop-web
+SyncWindow:         Sync Allowed
+Sync Policy:        Automated (Prune)
 Sync Status:        OutOfSync from main (8c41d2e)
 Health Status:      Healthy
 
-GROUP  KIND        NAMESPACE  NAME      STATUS     HEALTH
-       Service     shop       shop-web  Synced     Healthy
-apps   Deployment  shop       shop-web  OutOfSync  Healthy
+GROUP  KIND        NAMESPACE  NAME      STATUS     HEALTH   HOOK  MESSAGE
+       Service     shop       shop-web  Synced     Healthy        service/shop-web unchanged
+apps   Deployment  shop       shop-web  OutOfSync  Healthy        deployment.apps/shop-web configured
 ```
 
 Only the Deployment is `OutOfSync`, because its replica count no longer matches git. `argocd app sync shop-web` puts it back. With `selfHeal: true`, Argo CD would have done that on its own.

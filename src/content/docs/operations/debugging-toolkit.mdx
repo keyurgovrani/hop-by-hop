@@ -12,10 +12,10 @@ import Terms from '@components/Terms.astro';
 import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 
-When a request fails, the browser often says only "Failed to fetch". The tools on this page each test one step of the request on its own: the name lookup, the route, the port, the TLS handshake and the HTTP exchange. Run them in that order and the first one that fails points at the broken hop. Come back to this page whenever you need a command.
+When a request fails, the browser often says only "Failed to fetch". The tools on this page each test one step of the request on its own: the name lookup, the route, the port, the TLS handshake that sets up encryption, and the HTTP exchange. Run them in that order and the first one that fails points at the broken hop.
 
 <FrontendTerms to="the Network tab's Timing panel">
-  The Timing panel splits one request into DNS lookup, initial connection, TLS and waiting for the server. Each tool below runs one of those phases alone, from any machine, including a server or a pod where no browser exists.
+  The Timing panel splits one request into DNS lookup, which turns the name into an address, initial connection, TLS and waiting for the server. Each tool below runs one of those phases alone, from any machine, including a server or a pod where no browser exists.
 
   **Where it stops being true.** The browser uses its own cache, its own proxy settings and sometimes its own DNS. A command-line tool on the same laptop can take a different path, so a tool that works does not prove the browser's path works.
 </FrontendTerms>
@@ -39,8 +39,6 @@ Each tool talks to a different place on the path. `dig` and `nslookup` ask a DNS
     { from: 'routers', to: 'server', label: 'TCP, TLS, HTTP' },
   ]}
 />
-
-The usual order is a checklist. Does the name resolve? Does the port answer? Does TLS succeed? What does HTTP return? Stop at the first no.
 
 ## See it yourself
 
@@ -66,7 +64,7 @@ curl -v https://shop.example.com/health
 * Server certificate:
 *  subject: CN=shop.example.com
 *  expire date: Mar 10 23:59:59 2027 GMT
-*  issuer: C=US; O=Let's Encrypt; CN=R11
+*  issuer: C=US; O=Example CA; CN=Example Issuing CA 1
 *  SSL certificate verify ok.
 > GET /health HTTP/2
 > Host: shop.example.com
@@ -76,7 +74,7 @@ curl -v https://shop.example.com/health
 < server: nginx
 ```
 
-Read it top to bottom. `IPv4` is what DNS returned. `Connected` means the TCP port answered. `SSL certificate verify ok` means TLS passed. ALPN, Application-Layer Protocol Negotiation, is how client and server agree on the HTTP version inside TLS, so `ALPN: server accepted h2` means HTTP/2. The `<` headers show who answered, here `server: nginx`. If the output stops early, the last line names the step that failed.
+`IPv4` is what DNS returned. `Connected` means the TCP port answered. `SSL certificate verify ok` means TLS passed. ALPN, Application-Layer Protocol Negotiation, is how client and server agree on the HTTP version inside TLS, so `ALPN: server accepted h2` means HTTP/2. The `<` headers show who answered, here `server: nginx`. If the output stops early, the last line names the step that failed.
 
 ### dig
 
@@ -118,7 +116,7 @@ Name:	shop-lb.example.net
 Address: 203.0.113.50
 ```
 
-"Non-authoritative" means the answer came from a resolver's cache, not from the server that owns the domain. That is normal.
+"Non-authoritative" means a resolver passed the answer along, not the server that owns the domain. That is normal.
 
 ### traceroute
 
@@ -164,16 +162,16 @@ openssl s_client -connect shop.example.com:443 -servername shop.example.com </de
 
 ```text
 CONNECTED(00000003)
-depth=2 C=US, O=Internet Security Research Group, CN=ISRG Root X1
+depth=2 C=US, O=Example CA, CN=Example Root CA
 verify return:1
-depth=1 C=US, O=Let's Encrypt, CN=R11
+depth=1 C=US, O=Example CA, CN=Example Issuing CA 1
 verify return:1
 depth=0 CN=shop.example.com
 verify return:1
 ---
 Certificate chain
  0 s:CN=shop.example.com
-   i:C=US, O=Let's Encrypt, CN=R11
+   i:C=US, O=Example CA, CN=Example Issuing CA 1
    v:NotBefore: Dec 10 00:00:00 2026 GMT; NotAfter: Mar 10 23:59:59 2027 GMT
 ...
 Verify return code: 0 (ok)
@@ -211,7 +209,7 @@ dig +short myip.opendns.com @resolver1.opendns.com
 203.0.113.7
 ```
 
-The first asks a web service over HTTPS. The second asks a DNS server that answers with your address. Run the same command inside a pod, with `kubectl exec deploy/shop-api -- curl -s https://checkip.amazonaws.com`, to see the address a partner sees from your cluster. That is the address a partner must add to an <Term id="allowlist">allowlist</Term>, explained in [NAT gateways and egress IPs](/cloud/nat-gateways-and-egress-ips/). On a VPN or behind a corporate proxy, the two commands can print different addresses, because web traffic and DNS leave by different paths.
+The second command asks a DNS server instead of a web service. Run the first inside a pod, with `kubectl exec deploy/shop-api -- curl -s https://checkip.amazonaws.com`, to see the address your cluster calls out from. A partner adds that address to an <Term id="allowlist">allowlist</Term>, explained in [NAT gateways and egress IPs](/cloud/nat-gateways-and-egress-ips/). On a VPN or behind a corporate proxy, the two commands can print different addresses, because web traffic and DNS leave by different paths.
 
 ## When it breaks
 

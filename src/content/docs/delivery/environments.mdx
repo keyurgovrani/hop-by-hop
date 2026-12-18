@@ -86,11 +86,20 @@ Production has two protection rules, such as a required reviewer and a wait time
 A workflow job names its environment. The job then reads that environment's variables and secrets, and waits for its approvals.
 
 ```yaml title=".github/workflows/deploy.yml"
+name: Deploy
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
 jobs:
   deploy-staging:
     runs-on: ubuntu-latest
     environment: staging
     steps:
+      - uses: actions/checkout@v7
       - run: ./scripts/deploy.sh
         env:
           API_URL: ${{ vars.API_URL }}
@@ -101,7 +110,7 @@ Now watch a build-time value get baked into a bundle.
 
 ```sh frame="terminal" title="Find the API address inside a built bundle"
 VITE_API_URL=https://api.staging.example.com npx vite build
-grep -o 'https://api[^"]*' dist/assets/*.js
+grep -Ho 'https://api[^"]*' dist/assets/*.js
 ```
 
 ```text

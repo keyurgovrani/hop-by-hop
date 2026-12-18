@@ -83,9 +83,9 @@ For a breach, a leaked secret or other security incident, the same roles apply w
 During an incident on Kubernetes, the most common mitigation is undoing the last release.
 
 ```sh frame="terminal" title="See recent releases and roll back"
-kubectl rollout history deployment/shop-api
-kubectl rollout undo deployment/shop-api
-kubectl rollout status deployment/shop-api
+kubectl rollout history deployment/shop-api -n shop
+kubectl rollout undo deployment/shop-api -n shop
+kubectl rollout status deployment/shop-api -n shop
 ```
 
 ```text

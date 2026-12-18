@@ -35,7 +35,7 @@ scrape_configs:
       - targets: ['10.0.1.15:8080', '10.0.1.16:8080']
 ```
 
-`job_name` names the group of targets. `metrics_path` defaults to `/metrics`, so it is left out. Prometheus adds two labels to every series it scrapes: `job` and `instance`, the host and port. It also records a series called `up`, which is 1 when a scrape worked and 0 when it failed. In Kubernetes the target list usually comes from service discovery instead of fixed addresses.
+`job_name` names the group of targets. `metrics_path` defaults to `/metrics`, so it is left out. Prometheus adds two labels to every series it scrapes: `job` and `instance`, the host and port. It also records a series called `up`, which is 1 when a scrape worked and 0 when it failed. In Kubernetes the target list usually comes from service discovery, where Prometheus asks the Kubernetes API for the current pods, instead of fixed addresses.
 
 <Flow
   title="Prometheus pulls numbers, Grafana and Alertmanager read them"

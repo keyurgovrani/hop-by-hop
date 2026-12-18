@@ -30,7 +30,7 @@
   lesson: /operations/observability/
 - id: golden-signals
   term: Four golden signals
-  short: Latency, traffic, errors and saturation, the four numbers Google's SRE book says to watch on any service that answers requests.
+  short: Latency, traffic, errors and saturation, the four numbers Google's Site Reliability Engineering book says to watch on any service that answers requests.
   lesson: /operations/observability/
 - id: structured-log
   term: Structured log
@@ -174,7 +174,7 @@
   lesson: /operations/debugging-toolkit/
 - id: nslookup
   term: nslookup
-  short: A command-line DNS lookup tool with shorter output than dig. It comes with Windows, macOS and most Linux systems.
+  short: A command-line DNS lookup tool with shorter output than dig. It comes with Windows and macOS.
   lesson: /operations/debugging-toolkit/
 - id: traceroute
   term: traceroute
@@ -190,7 +190,7 @@
   lesson: /operations/debugging-toolkit/
 - id: tcpdump
   term: tcpdump
-  short: A command that captures and prints packets crossing a network interface, such as TCP SYNs and resets. It needs root.
+  short: A command that captures and prints packets crossing a network interface, such as TCP SYNs and resets. It usually needs root.
   lesson: /operations/debugging-toolkit/
 - id: upstream
   term: Upstream
@@ -198,7 +198,7 @@
   lesson: /operations/reading-http-errors/
 - id: service-unavailable
   term: 503 Service Unavailable
-  short: A reply that means no healthy server can take the request right now, such as when every pod fails its readiness probe.
+  short: A reply that means the server cannot take the request right now, such as when it is overloaded or every pod fails its readiness probe.
   lesson: /operations/reading-http-errors/
 - id: gateway-timeout
   term: 504 Gateway Timeout
@@ -238,7 +238,7 @@
   lesson: /operations/backups-and-disaster-recovery/
 - id: rpo
   term: RPO
-  short: Recovery point objective. The most data, measured in time, you accept losing, set by how far back the last usable copy is.
+  short: Recovery point objective. The most data, measured in time, you accept losing. Your backups must keep the last usable copy at least that recent.
   lesson: /operations/backups-and-disaster-recovery/
 - id: rto
   term: RTO

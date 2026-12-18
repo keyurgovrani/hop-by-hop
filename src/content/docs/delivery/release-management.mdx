@@ -16,7 +16,7 @@ Release management is how a team names what it ships and keeps older shipped ver
 <FrontendTerms to="package.json versions">
   You already read version numbers every day. `"react": "^19.2.0"` in `package.json` trusts that any 19.x release after 19.2.0 will not break your code. That promise is semantic versioning, and your own releases can make it too.
 
-  **Where it stops being true.** npm stores each published version forever and never lets it change. In your own repository, a version is just a git tag, and a tag can be deleted and pointed somewhere else unless you protect it.
+  **Where it stops being true.** npm never lets a published version change, and a version number cannot be reused even after an unpublish. In your own repository, a version is just a git tag, and a tag can be deleted and pointed somewhere else unless you protect it.
 </FrontendTerms>
 
 ## How it works

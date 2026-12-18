@@ -103,7 +103,7 @@ The `tls` section turns on HTTPS for the hosts it lists. `secretName` names a [S
 
 The Ingress spec only covers hosts, paths and TLS. Everything else, such as timeouts, body size limits, rewrites and redirects, goes in annotations, key and value pairs under `metadata.annotations`. Each controller reads its own annotations with its own prefix. The community ingress-nginx controller, for example, used keys such as `nginx.ingress.kubernetes.io/proxy-body-size`. Annotations do not carry over to another controller, and a typo in one is ignored without an error.
 
-The Ingress API is frozen. It stays in Kubernetes and keeps working, but it gets no new features, and the Kubernetes project recommends [Gateway API](/kubernetes/gateway-api/) for new work. The ingress-nginx project was retired in March 2026 and gets no more fixes, so many teams are moving off it.
+The Ingress API is frozen. It stays in Kubernetes and keeps working, but it gets no new features, and the Kubernetes project recommends [Gateway API](/kubernetes/gateway-api/) for new work. The ingress-nginx project was retired in March 2026 and its repository was archived, so it gets no more releases or security fixes, and a new cluster should not install it.
 
 ## See it yourself
 

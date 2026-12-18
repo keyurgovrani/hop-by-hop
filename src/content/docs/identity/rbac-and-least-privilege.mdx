@@ -47,7 +47,7 @@ A <Term id="permission">permission</Term> is one action on one kind of resource,
 
 ### Organisation roles
 
-Code hosts and SaaS tools have their own roles. A GitHub organisation has owners, members, moderators, billing managers, security managers and app managers, plus outside collaborators who reach only chosen repositories. Owners can do everything, so keep that group small. GitHub suggests at least two owners so the organisation never loses its last one. Give everyone else member and add repository roles where needed.
+Code hosts and SaaS tools, software you use as a hosted web service, have their own roles. A GitHub organisation has owners, members, moderators, billing managers, security managers and app managers, plus outside collaborators who reach only chosen repositories. Owners can do everything, so keep that group small. GitHub suggests at least two owners so the organisation never loses its last one. Give everyone else member and add repository roles where needed.
 
 ### Tenant isolation
 
@@ -98,7 +98,7 @@ Each cloud's details live in [cloud IAM](/cloud/cloud-iam/), and the Kubernetes 
 Kubernetes answers "can this identity do this?" directly. Ask as a <Term id="serviceaccount">ServiceAccount</Term>.
 
 ```sh frame="terminal" title="Check one permission"
-kubectl auth can-i delete secrets -n shop --as=system:serviceaccount:shop:shop-api
+kubectl auth can-i delete secrets -n default --as=system:serviceaccount:shop:shop-api
 kubectl auth can-i get configmaps -n shop --as=system:serviceaccount:shop:shop-api
 ```
 
@@ -106,6 +106,8 @@ kubectl auth can-i get configmaps -n shop --as=system:serviceaccount:shop:shop-a
 no
 yes
 ```
+
+The first check asks about `default`, where this ServiceAccount has no role.
 
 List everything that identity can do in the namespace.
 
@@ -115,14 +117,14 @@ kubectl auth can-i --list -n shop --as=system:serviceaccount:shop:shop-api
 
 ```text
 Resources                                       Non-Resource URLs   Resource Names   Verbs
+*.*                                             []                  []               [*]
 selfsubjectreviews.authentication.k8s.io        []                  []               [create]
 selfsubjectaccessreviews.authorization.k8s.io   []                  []               [create]
 selfsubjectrulesreviews.authorization.k8s.io    []                  []               [create]
 configmaps                                      []                  []               [get list watch]
-*.*                                             []                  []               [*]
 ```
 
-The last line is a wildcard grant. This ServiceAccount can do anything to anything in `shop`, and that is the line to remove.
+The real list also has lines with only Non-Resource URLs, such as `/api` and `/version`, which any signed-in identity may read. They are left out here. The `*.*` line is a wildcard grant. This ServiceAccount can do anything to anything in `shop`, and that is the line to remove.
 
 ## When it breaks
 
@@ -166,7 +168,7 @@ The last line is a wildcard grant. This ServiceAccount can do anything to anythi
     },
     {
       id: 'abac-new-resource',
-      question: 'With tag-based ABAC, a team creates a new bucket tagged `project=checkout`. Who can use it?',
+      question: 'With tag-based ABAC, a team creates a new resource tagged `project=checkout` in a service that supports tag conditions. Who can use it?',
       options: [
         'Nobody until an admin edits a policy',
         'Callers whose own `project` tag is `checkout`, with no policy change',

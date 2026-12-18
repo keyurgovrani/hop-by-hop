@@ -116,15 +116,15 @@
   lesson: /identity/saml-and-sso/
 - id: api-key
   term: API key
-  short: A long random string that identifies a calling program to an API. It has no expiry of its own and works for whoever holds it.
+  short: A long random string that identifies a calling program to an API. It often has no expiry and works for whoever holds it.
   lesson: /identity/api-keys-and-access-tokens/
 - id: personal-access-token
   term: Personal access token
-  short: A token a person creates to use an API or git as themselves from a script. It carries that person's access, cut down by its scopes.
+  short: A token a person creates to use an API or git as themselves from a script. It carries that person's access, cut down by the scopes or permissions chosen when it was made.
   lesson: /identity/api-keys-and-access-tokens/
 - id: fine-grained-token
   term: Fine-grained token
-  short: A personal access token limited to one owner, a chosen list of repositories, named permissions and an expiry date.
+  short: A personal access token limited to one resource owner, to some or all of that owner's repositories and to named permissions. An expiry date is optional but recommended.
   lesson: /identity/api-keys-and-access-tokens/
 - id: basic-auth
   term: Basic auth

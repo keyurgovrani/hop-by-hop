@@ -61,7 +61,7 @@
 - id: link-local-address
   term: Link-local address
   short: An address from 169.254.0.0/16 that only works on the local link and is never routed, so nothing outside the machine's own network segment can reach it.
-  lesson: /cloud/instance-metadata/
+  lesson: /network/ip-addresses/
 - id: instance-profile
   term: Instance profile
   short: The AWS wrapper that attaches one IAM role to an EC2 instance, so the metadata service can hand out that role's credentials.

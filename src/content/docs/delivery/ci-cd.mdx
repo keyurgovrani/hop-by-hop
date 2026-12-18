@@ -11,7 +11,7 @@ import Terms from '@components/Terms.astro';
 import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 
-<Term id="continuous-integration">Continuous integration</Term>, or CI, means every change is merged into the main branch often and checked by a machine each time. CD goes further and takes the checked change toward users. You meet CI the first time a red cross appears next to your pull request, and CD when your merge shows up on staging without anyone running a command.
+<Term id="continuous-integration">Continuous integration</Term>, or CI, means every change is merged into the main branch often and checked by a machine each time. CD, which stands for continuous delivery or continuous deployment, goes further and takes the checked change toward users. You meet CI the first time a red cross appears next to your pull request, and CD when your merge shows up on staging without anyone running a command.
 
 <FrontendTerms to="npm scripts">
   A pipeline is a chain of `npm run lint`, `npm test` and `npm run build`, run for you on a clean machine after every push. If one step fails, the chain stops, the same way `npm run lint && npm test` stops at the first error.
@@ -76,6 +76,9 @@ on:
   push:
     branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   build:

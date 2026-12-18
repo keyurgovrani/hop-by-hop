@@ -125,7 +125,7 @@ net.inet.ip.portrange.last: 65535
 | `Error: listen EADDRINUSE: address already in use :::3000` | Another process already listens on that port, often an old dev server still running | `lsof -nP -iTCP:3000 -sTCP:LISTEN` to find it, then stop it |
 | `connect ECONNREFUSED 127.0.0.1:5432` | The machine answered, but no program listens on that port | Is the service running? Does it listen on the port you think? Check with `ss -tln` or `lsof` |
 | The dev server works in your browser but not from your phone or from another container | It listens on `127.0.0.1`, so only the same machine can reach it | Look at the `Local Address` column. Start the server with its host option set to `0.0.0.0` |
-| The connection hangs and ends in `ETIMEDOUT` | Nothing answered at all. A firewall dropped the packets, or the address is wrong | Test with `nc -vz <host> <port>`. A refusal proves the machine is reachable and a timeout does not |
+| The connection hangs and ends in `ETIMEDOUT` | Nothing answered at all. A firewall dropped the packets, or the address is wrong | Test with `nc -vz <host> <port>`. A refusal means something at that address replied, the machine or a firewall rule that rejects, and a timeout means nothing replied |
 | A TLS error such as `wrong version number`, where TLS is the encryption behind HTTPS | You spoke HTTPS to a port that serves plain HTTP | Try `http://` on that port, or find the port that serves HTTPS |
 
 ## Words to know
@@ -161,10 +161,10 @@ net.inet.ip.portrange.last: 65535
     },
     {
       id: 'refused-vs-timeout',
-      question: 'One call ends in "connection refused" and another in a timeout. Which one proves the machine is reachable?',
+      question: 'One call ends in "connection refused" and another in a timeout. Which one shows that something at that address replied?',
       options: ['The refusal', 'The timeout', 'Both', 'Neither'],
       answer: 0,
-      explanation: 'A refusal is a reply. Something at that address answered and said nothing listens there. A timeout means no reply came, which can be a firewall, a wrong address or a dead machine.',
+      explanation: 'A refusal is a reply. Something at that address answered, either the machine saying nothing listens there or a firewall rule that rejects the call. A timeout means no reply came, which can be a firewall, a wrong address or a dead machine.',
     },
   ]}
 />

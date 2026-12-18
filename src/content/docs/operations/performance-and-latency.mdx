@@ -26,7 +26,7 @@ A slow page is rarely slow because of one big thing. More often it is many small
 
 The <Term id="round-trip-time">round-trip time</Term>, or RTT, is how long a message takes to reach the server and the reply to come back. It depends mostly on distance. A server in the same city might be 5 ms away. One on another continent might be 150 ms away, and no code change makes light travel faster.
 
-A fresh HTTPS request costs several round trips before the first byte of the answer arrives.
+A fresh HTTPS request costs several round trips before the first byte of the answer arrives. One opens a TCP connection, the reliable channel underneath HTTP. One runs the TLS handshake, which sets up encryption. One carries the request.
 
 <Sequence
   client:visible
@@ -84,7 +84,7 @@ An HTTP/1.1 connection carries one request at a time. The next request on it wai
 
 ### Why one customer is slow
 
-Most servers and CDNs speak HTTP/2, so you rarely see this queue yourself. But every proxy in the path decides the HTTP version for its own leg. If a customer's traffic passes through a forward proxy, an old load balancer or a TLS inspection box that only speaks HTTP/1.1, their browser falls back to six connections.
+Most servers and CDNs, the content delivery networks that cache files close to users, speak HTTP/2, so you rarely see this queue yourself. But a proxy that decrypts the traffic picks the HTTP version for its own leg. If a customer's traffic passes through a corporate proxy that inspects encrypted traffic and only speaks HTTP/1.1, their browser falls back to six connections.
 
 Now the round-trip time multiplies the cost. Suppose a page loads 60 files and each takes one round trip.
 
@@ -94,7 +94,7 @@ Now the round-trip time multiplies the cost. Suppose a page loads 60 files and e
 | HTTP/1.1 proxy, office near the server | 10, because 60 files over 6 connections | 20 ms | about 200 ms |
 | HTTP/1.1 proxy, office on another continent | 10 | 180 ms | about 1.8 s |
 
-Same page, same server. Only the path changed. The fix lives on the path: get the proxy to speak HTTP/2, serve the files from a CDN, a content delivery network with caches close to the customer, or ship fewer, larger files.
+Same page, same server. Only the path changed. The fix lives on the path: get the proxy to speak HTTP/2, serve the files from a CDN, or ship fewer, larger files.
 
 ### Reading a waterfall
 
@@ -117,11 +117,11 @@ curl -s -o /dev/null -w 'dns %{time_namelookup}\nconnect %{time_connect}\ntls %{
 ```
 
 ```text
-dns 0.012
-connect 0.093
-tls 0.176
-first byte 0.402
-total 0.415
+dns 0.012104
+connect 0.093187
+tls 0.176412
+first byte 0.402291
+total 0.415376
 version 2
 ```
 

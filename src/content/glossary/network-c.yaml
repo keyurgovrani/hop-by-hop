@@ -8,7 +8,7 @@
   lesson: /network/nginx/
 - id: nginx-location-block
   term: Location block
-  short: An nginx block that holds the rules for a group of URL paths, such as everything under /api/. The longest matching prefix wins.
+  short: An nginx block that holds the rules for a group of URL paths, such as everything under /api/. Among prefix locations, the longest match wins.
   lesson: /network/nginx/
 - id: proxy-pass
   term: proxy_pass

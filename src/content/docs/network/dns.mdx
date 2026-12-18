@@ -49,8 +49,8 @@ Step through a lookup that nobody has cached yet.
     { from: 'resolver', to: 'tld', label: 'shop.example.com?', note: 'The resolver asks a .com server the same question.' },
     { from: 'tld', to: 'resolver', label: 'Ask the example.com servers', note: 'The .com server returns the NS records, short for name server, for example.com. They name its authoritative servers.' },
     { from: 'resolver', to: 'auth', label: 'shop.example.com?', note: 'The resolver asks the server that holds the real records.' },
-    { from: 'auth', to: 'resolver', label: '203.0.113.50, TTL 300', note: 'The authoritative server answers with the address and a time to live of 300 seconds.' },
-    { from: 'resolver', to: 'laptop', label: '203.0.113.50', note: 'The resolver caches the answer for 300 seconds and hands it to the laptop. The next person who asks gets it straight from the cache.' },
+    { from: 'auth', to: 'resolver', label: 'CNAME shop-web.cdn.example.org, TTL 300', note: 'The authoritative server answers that the name is an alias, with a time to live of 300 seconds. The resolver looks up shop-web.cdn.example.org the same way and gets the A record, 203.0.113.50.' },
+    { from: 'resolver', to: 'laptop', label: '203.0.113.50', note: 'The resolver caches both answers for their TTLs and hands the address to the laptop. The next person who asks gets it straight from the cache.' },
   ]}
 />
 

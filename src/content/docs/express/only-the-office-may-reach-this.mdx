@@ -30,7 +30,7 @@ Content-Type: text/html
 
 The first guess is that the teammate's change was lost, so you ask them to add your address again. It works again, until the next time it stops.
 
-Your home address is not yours to keep. Your internet provider lends it to your router, and the router gets a new one whenever it reconnects, restarts or reaches the end of its lease. Some providers also put many homes behind one shared address. Allowlisting that address would let in strangers who happen to share it. No home address is a good allowlist entry, however many times you add it.
+Your home address is not yours to keep. Your internet provider lends it to your router, and the provider can hand the router a new one when it reconnects, restarts or reaches the end of its lease. Some providers also put many homes behind one shared address. Allowlisting that address would let in strangers who happen to share it. No home address is a good allowlist entry, however many times you add it.
 
 ## How to find the real cause
 
@@ -46,7 +46,7 @@ Your home address is not yours to keep. Your internet provider lends it to your 
 
    Yesterday the teammate added `198.51.100.77`. Your router reconnected overnight and got a new address.
 
-2. Confirm on the server that the <Term id="allowlist">allowlist</Term> refused you. nginx writes one line to its error log for each request a `deny` rule stops.
+2. Confirm on the server that the <Term id="allowlist">allowlist</Term> refused you. [nginx](/network/nginx/), the web server in front of the dashboard, writes one line to its error log for each request a `deny` rule stops.
 
    ```sh frame="terminal" title="On the dashboard server"
    grep 'access forbidden' /var/log/nginx/error.log | tail -n 1
@@ -101,7 +101,7 @@ location /admin/ {
 
 Anyone working from home connects to the VPN first. Their traffic leaves from `198.51.100.8` wherever they sit, and that address does not change because the company reserves it. If the VPN uses a split tunnel, add `203.0.113.60` to the list of addresses it carries. Otherwise the dashboard traffic still goes out through the home router.
 
-A second answer is an access gateway that checks who you are before it forwards your request, the zero trust approach. It also reaches the dashboard from one fixed address, and it adds a login check that an address list cannot give.
+A second answer is an access gateway that checks who you are before it forwards your request, the <Term id="zero-trust">zero trust</Term> approach. It also reaches the dashboard from one fixed address, and it adds a login check that an address list cannot give.
 
 ## Why it happened
 

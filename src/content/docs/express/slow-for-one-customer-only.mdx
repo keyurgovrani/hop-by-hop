@@ -31,7 +31,7 @@ The first guess is the server. Perhaps this customer's account triggers a slow q
      74 http/1.1
    ```
 
-   Every request used HTTP/1.1. Your CDN, the content delivery network in front of the shop, and your load balancer speak <Term id="http-2">HTTP/2</Term>, and a HAR from your own laptop shows `http/2.0` on every request. Something between the customer and you speaks only HTTP/1.1.
+   Every request used HTTP/1.1. Your CDN, the content delivery network in front of the shop, and your <Term id="load-balancer">load balancer</Term> speak <Term id="http-2">HTTP/2</Term>, and a HAR from your own laptop shows `http/2.0` on every request. Something between the customer and you speaks only HTTP/1.1.
 
 2. Measure the time the API calls spent waiting. In a HAR, `blocked` is the time a request sat in the queue waiting for a connection, and `wait` is the time from sending it to the first byte of the answer.
 
@@ -52,7 +52,7 @@ The first guess is the server. Perhaps this customer's account triggers a slow q
 
    Each widget call waits almost two seconds in the queue and only 0.4 seconds for its answer. The time goes to waiting for a free connection.
 
-3. Ask the customer to run one `curl` from their network, and run the same one from yours. `-w` prints timings after the request.
+3. Ask the customer to run one `curl` from their network, and run the same one from yours. `-w` prints timings after the request. `ttfb` is the time to the first byte of the answer. If the customer's browser gets its proxy from its own settings, curl ignores them and takes a different path. In that case add `-x <proxy-url>` with the proxy address their IT team uses, so curl goes the way the browser does.
 
    ```sh frame="terminal" title="Run on the customer's network"
    curl -so /dev/null -w 'http=%{http_version} connect=%{time_connect} ttfb=%{time_starttransfer}\n' \
@@ -67,7 +67,7 @@ The first guess is the server. Perhaps this customer's account triggers a slow q
    http=2 connect=0.011 ttfb=0.052
    ```
 
-   From the customer, one request takes 0.4 seconds to start answering, because their office is far from your servers and their traffic passes a proxy. Their IT team confirms the proxy: a <Term id="secure-web-gateway">secure web gateway</Term> that inspects TLS and speaks only HTTP/1.1 to browsers.
+   From the customer, one request takes 0.4 seconds to start answering, because their office is far from your servers and their traffic passes a proxy. Their IT team confirms the proxy: a <Term id="secure-web-gateway">secure web gateway</Term> that inspects <Term id="tls">TLS</Term>, the encryption behind HTTPS, and speaks only HTTP/1.1 to browsers.
 
 ## The fix
 

@@ -80,7 +80,7 @@ The best publish token is none at all. <Term id="trusted-publishing">Trusted pub
   ]}
 />
 
-Trusted publishing needs npm 11.5.1 or newer and Node 22.14.0 or newer. With GitHub Actions it works only on GitHub-hosted runners. GitLab CI/CD and CircleCI also work, on their own cloud runners. Publishes from GitHub Actions and GitLab also get <Term id="provenance">provenance</Term> automatically, a signed record of where the package was built, though not from private repositories. Once it works, set the package to require two-factor authentication and disallow tokens, so an old token cannot publish either.
+Trusted publishing needs npm 11.5.1 or newer and Node 22.14.0 or newer. With GitHub Actions it works only on GitHub-hosted runners. GitLab CI and CircleCI also work, on their own cloud runners. Publishes from GitHub Actions and GitLab also get <Term id="provenance">provenance</Term> automatically, a signed record of where the package was built, but only for a public package from a public repository. Once it works, set the package to require two-factor authentication and disallow tokens, so an old token cannot publish either.
 
 ## See it yourself
 
@@ -117,6 +117,8 @@ npm publish --dry-run
 ```
 
 ```text
+npm notice
+npm notice 📦  @example-org/shop-ui@1.8.0
 npm notice Tarball Contents
 npm notice 1.2kB README.md
 npm notice 2.1kB dist/index.d.ts
@@ -125,7 +127,11 @@ npm notice 812B package.json
 npm notice Tarball Details
 npm notice name: @example-org/shop-ui
 npm notice version: 1.8.0
+npm notice filename: example-org-shop-ui-1.8.0.tgz
+npm notice package size: 5.9 kB
+npm notice unpacked size: 18.4 kB
 npm notice total files: 4
+npm notice
 npm notice Publishing to https://registry.npmjs.org/ with tag latest and default access (dry-run)
 + @example-org/shop-ui@1.8.0
 ```

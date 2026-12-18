@@ -37,7 +37,7 @@ The three work best together. A metric tells you something is wrong. A trace tel
 | Metrics | How much and how often? | Low, a few numbers per interval | Prometheus, Grafana |
 | Traces | Where did the time go? | Medium, usually only a sample of requests is kept | OpenTelemetry, Jaeger, Grafana Tempo |
 
-Each service sends its signals to a backend that stores them. A collector in the middle is common, because then the service only knows one address. You read everything through a user interface, often Grafana, which can show all three signals side by side.
+Each service sends its signals to a backend that stores them. A collector, a program that receives signals and forwards them to the stores, often sits in the middle, because then the service only knows one address. You read everything through a user interface, often Grafana, which can show all three signals side by side.
 
 <Flow
   title="How logs, metrics and traces leave a service and reach you"

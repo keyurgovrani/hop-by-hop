@@ -14,7 +14,7 @@ import Quiz from '@components/Quiz.tsx';
 A service level objective is a written target for how reliable a service should be, such as "99.9 percent of checkout requests succeed over 30 days". It turns "is the site fine?" into a number. It also decides when someone gets paged at 3 a.m., which is where most engineers first run into it.
 
 <FrontendTerms to="a performance budget">
-  A performance budget says "the main bundle stays under 200 KB", and CI fails the build when it goes over. An SLO is a budget for failure. It says how many bad requests are allowed in a window, and the team acts when the service spends them too fast.
+  A performance budget says "the main bundle stays under 200 KB", and continuous integration, the automated build on every push, fails the build when it goes over. An SLO is a budget for failure. It says how many bad requests are allowed in a window, and the team acts when the service spends them too fast.
 
   **Where it stops being true.** A bundle size is checked once per build and is either over or under. Reliability is spent continuously by real users. The question is not only "are we over?" but "how fast are we spending?"
 </FrontendTerms>
@@ -58,7 +58,7 @@ The <Term id="burn-rate">burn rate</Term> is how fast you spend the budget compa
 
 ### Alerts worth waking for
 
-A good page has three things. A user is hurting or soon will be. Someone must act now. A person can actually fix it. An alert on high CPU often fails all three, because the service may be fine at 90 percent CPU. Page on symptoms users feel, such as errors and slowness. Send causes like CPU and disk to a dashboard or a ticket.
+A good page has three things. A user is hurting or soon will be. Someone must act now. A person can actually fix it. An alert on high CPU, meaning a busy processor, often fails all three, because the service may be fine at 90 percent CPU. Page on symptoms users feel, such as errors and slowness. Send causes like CPU and disk to a dashboard or a ticket.
 
 Alerting on burn rate does this well. Google's Site Reliability Workbook suggests these thresholds for a 99.9 percent SLO. Each one checks a long window and a short window. The short window lets the alert stop soon after the problem ends.
 
@@ -82,7 +82,7 @@ echo '(1 - 0.999) * 30 * 24 * 60' | bc -l
 43.200
 ```
 
-Then measure the SLI with PromQL through the Prometheus API. This query gives the success ratio over the last 30 days.
+Then measure the SLI with PromQL, the Prometheus query language, through the Prometheus HTTP API. This query gives the success ratio over the last 30 days.
 
 ```sh frame="terminal" title="The availability SLI"
 curl -s 'http://prometheus.example.com:9090/api/v1/query' --data-urlencode \

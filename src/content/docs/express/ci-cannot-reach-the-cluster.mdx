@@ -9,7 +9,7 @@ import Flow from '@components/Flow.astro';
 import Term from '@components/Term.astro';
 import Quiz from '@components/Quiz.tsx';
 
-Your deploy job runs on GitHub-hosted runners and ends with `kubectl apply`. Last week the security team limited the cluster's API endpoint to the office and the VPN, and deleted the kubeconfig secret the job logged in with. Today's deploy fails.
+Your deploy job runs on GitHub-hosted runners and ends with `kubectl apply`. Last week the security team limited the cluster's API endpoint to the office and the VPN. Today's deploy fails. While you look into it, the team also deletes the kubeconfig secret the job logged in with.
 
 ## What you see
 
@@ -40,7 +40,7 @@ A hosted runner is a fresh virtual machine for each job, taken from a pool the C
    Run 2: 192.0.2.213
    ```
 
-   Two runs, two unrelated addresses. The next run will bring a third.
+   Two runs, two unrelated addresses. The next run will likely bring a third.
 
 2. Count the ranges those addresses come from. GitHub publishes them in its `meta` API.
 
@@ -52,7 +52,7 @@ A hosted runner is a fresh virtual machine for each job, taken from a pool the C
    7475
    ```
 
-   About seven and a half thousand ranges, updated every week, and shared by every GitHub customer. Allowlisting them would let anyone's workflow reach your API server. GitHub's own documentation advises against it.
+   Your count will differ. The list held 7475 IPv4 and IPv6 ranges when this page was written, GitHub updates it once a week, and every GitHub customer shares it. Allowlisting them would let anyone's workflow reach your API server. GitHub's own documentation advises against it.
 
 3. Check what the API endpoint accepts. On EKS, Amazon's managed Kubernetes service, the cluster's settings list the ranges allowed to reach the public endpoint.
 
@@ -74,7 +74,7 @@ A hosted runner is a fresh virtual machine for each job, taken from a pool the C
 
    The office range and the VPN exit address. The runner is in neither, so its packets are dropped, which is the timeout you saw.
 
-4. Check the credential. Even with a network path, the job has nothing to log in with.
+4. Check the credential. The secret is gone now, so a rerun of the job has nothing to log in with, even if the network let it through.
 
    ```sh frame="terminal" title="In the job"
    kubectl config current-context

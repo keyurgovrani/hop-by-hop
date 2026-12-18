@@ -12,7 +12,7 @@ import Terms from '@components/Terms.astro';
 import Sequence from '@components/Sequence.tsx';
 import Quiz from '@components/Quiz.tsx';
 
-An SSH key proves who you are to a git host or a server without a password. You meet one the first time `git clone git@...` fails with "Permission denied (publickey)", or when someone asks for "your public key" to let you into a machine. This lesson is about the key itself, and the [SSH lesson](/network/ssh/) covers the protocol and port forwarding.
+An SSH key, a key for the Secure Shell protocol, proves who you are to a git host or a server without a password. You meet one the first time `git clone git@...` fails with "Permission denied (publickey)", or when someone asks for "your public key" to let you into a machine. This lesson is about the key itself, and the [SSH lesson](/network/ssh/) covers the protocol and port forwarding.
 
 <FrontendTerms to="an HTTPS certificate">
   A website keeps a private key on its server and shows everyone a certificate with the matching public key. An SSH key works the same way for you. The private half stays on your laptop and the public half goes to every server you use.
@@ -51,7 +51,7 @@ The first step relies on the server's <Term id="host-key">host key</Term> and yo
 |---|---|
 | `ed25519` | A good default. Short keys, fast, supported by current servers and git hosts |
 | `ecdsa` | Supported almost everywhere. Some organisations require it for policy reasons |
-| `rsa` | Only for old systems. Use at least 3072 bits, and 4096 if you can |
+| `rsa` | Only for old systems. Use at least 3072 bits, which is the `ssh-keygen` default |
 | `ed25519-sk`, `ecdsa-sk` | The private key lives on a hardware security key, and each use needs a touch |
 
 ### Fingerprints
@@ -125,8 +125,8 @@ Hi dev-example! You've successfully authenticated, but GitHub does not provide s
 | `Permission denied (publickey)` | No key the server accepts was offered | `ssh -v` shows which keys were offered. Compare their fingerprints with the account's keys |
 | `WARNING: UNPROTECTED PRIVATE KEY FILE!` | The private key file is readable by other users, so SSH refuses to use it | Run `chmod 600` on the private key |
 | `The agent has no identities.` | The agent is running but no key was added | Run `ssh-add` with the key file |
-| `Too many authentication failures` | The agent offered many keys and the server stopped counting | Pick one key with `IdentityFile` and `IdentitiesOnly yes` in the SSH config |
-| A key works for personal repositories but not the company's | The organisation enforces SSO and the key is not authorized for it | The key's SSO authorization in your account settings |
+| `Too many authentication failures` | The agent offered many keys and the server hit its limit of attempts | Pick one key with `IdentityFile` and `IdentitiesOnly yes` in the SSH config |
+| A key works for personal repositories but not the company's | The organisation enforces single sign-on, SSO, and the key is not authorized for it | The key's SSO authorization in your account settings |
 
 ## Words to know
 

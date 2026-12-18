@@ -77,7 +77,7 @@ curl -sI https://api.github.com/user -H "Authorization: Bearer $GITHUB_TOKEN" | 
 x-oauth-scopes: read:org, repo, workflow
 ```
 
-`repo` and `workflow` mean this token can push code and change CI in every private repository you can reach. Fine-grained tokens and apps have permissions instead of scopes. On any response, the `x-accepted-github-permissions` header lists the permissions that endpoint needs.
+`repo` and `workflow` mean this token can push code and change CI in every private repository you can reach. Fine-grained tokens and apps have permissions instead of scopes. When a fine-grained token or an app calls the REST API, the response carries an `x-accepted-github-permissions` header that lists the permissions that endpoint needs.
 
 Ask for an installation token limited to one repository and one permission.
 
@@ -114,7 +114,7 @@ ci-bot:ghp_EXAMPLEEXAMPLEEXAMPLE
 | 403 with "Resource not accessible by integration" | The app installation token lacks a permission this call needs | The `x-accepted-github-permissions` header on the response |
 | A script fails on a fixed date with 401 | The token expired | The expiry date, then replace it with one that has an expiry and a calendar reminder |
 | An app's calls start failing after exactly an hour | It fetched one installation token and kept it | Request a new token before `expires_at` |
-| A token works for your repositories but not your company's | The organisation requires SSO authorization or blocks classic tokens | The organisation's token policy and the token's SSO status |
+| A token works for your repositories but not your company's | The organisation enforces single sign-on, SSO, and the token is not authorized for it, or the organisation blocks classic tokens | The organisation's token policy and the token's SSO status |
 
 ## Words to know
 
@@ -157,7 +157,7 @@ ci-bot:ghp_EXAMPLEEXAMPLEEXAMPLE
         'Yes, if the username is empty',
       ],
       answer: 2,
-      explanation: 'Base64 is reversible by anyone. Only TLS keeps the header private on the wire.',
+      explanation: 'Base64 is reversible by anyone. Only HTTPS keeps the header private on the wire.',
     },
     {
       id: 'leaked-ghs',

@@ -11,7 +11,7 @@ import Terms from '@components/Terms.astro';
 import Sequence from '@components/Sequence.tsx';
 import Quiz from '@components/Quiz.tsx';
 
-[OAuth](/identity/oauth/) gives an app an access token for an API, but it does not tell the app who signed in. <Term id="openid-connect">OpenID Connect</Term>, or OIDC, adds that missing piece on top of OAuth. Most "Sign in with" buttons use it, and so do CI systems that prove their identity to a cloud.
+[OAuth](/identity/oauth/) gives an app an access token for an API, but it does not tell the app who signed in. <Term id="openid-connect">OpenID Connect</Term>, or OIDC, adds that missing piece on top of OAuth. Most "Sign in with" buttons use it, and so do CI systems, the servers that build and deploy code, when they prove their identity to a cloud.
 
 <FrontendTerms to="calling /api/me after login">
   After a login, many apps call `/api/me` to learn the user's id, name and email. An ID token is that answer, handed over at login time and signed by the identity provider, so the app can trust it without another call.
@@ -34,7 +34,7 @@ OIDC reuses the authorization code flow. The app adds the scope `openid` to its 
   ]}
   messages={[
     { from: 'app', to: 'browser', label: 'Redirect, scope=openid', note: 'The request also carries a random nonce, which will come back inside the ID token.' },
-    { from: 'browser', to: 'idp', label: 'GET /authorize', note: 'The identity provider signs the user in, with MFA if its policy says so.' },
+    { from: 'browser', to: 'idp', label: 'GET /authorize', note: 'The identity provider signs the user in, with MFA, a second check such as a code from a phone, if its policy says so.' },
     { from: 'idp', to: 'browser', label: 'Redirect with code', note: 'The browser carries a single-use code back to the app, as in plain OAuth.' },
     { from: 'browser', to: 'app', label: 'GET /callback?code', note: 'The app checks state, then keeps the code for the token request.' },
     { from: 'app', to: 'idp', label: 'POST /token', note: 'The app trades the code, plus its PKCE verifier, for tokens.' },
@@ -45,7 +45,7 @@ OIDC reuses the authorization code flow. The app adds the scope `openid` to its 
 
 ### Inside an ID token
 
-An ID token is a [JWT](/identity/sessions-and-tokens/). The standard requires five claims and defines more.
+An ID token is a [JWT](/identity/sessions-and-tokens/), a JSON Web Token, which is signed JSON. The standard requires five claims and defines more.
 
 | Claim | Meaning |
 |---|---|
@@ -70,7 +70,7 @@ The clouds act as identity providers for your users, and also trust OIDC tokens 
 
 | Idea | AWS | Google Cloud | Azure |
 |---|---|---|---|
-| Identity provider for your app's users | Amazon Cognito user pools | Identity Platform | Microsoft Entra ID |
+| Identity provider for your app's users | Amazon Cognito user pools | Identity Platform | Microsoft Entra External ID |
 | Trust tokens from an outside OIDC issuer | IAM OIDC identity provider | Workload identity federation | Federated identity credential |
 
 ## See it yourself

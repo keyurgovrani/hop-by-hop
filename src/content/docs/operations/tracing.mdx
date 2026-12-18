@@ -80,7 +80,7 @@ It has four parts split by hyphens. `00` is the version. The next 32 hex charact
 
 ### Sampling
 
-Recording every request costs storage. Most setups keep a <Term id="sampling">sample</Term>, such as 10 percent of traces, and the trace flags say whether a request is in the sample. Some setups keep all traces with errors and only a share of the healthy ones. That choice is why the exact request a user reports is sometimes not there.
+Recording every request costs storage. Most setups keep a <Term id="sampling">sample</Term>, such as 10 percent of traces, and the last part of `traceparent` says whether a request is in the sample. Some setups keep all traces with errors and only a share of the healthy ones. That choice is why the exact request a user reports is sometimes not there.
 
 ### The tools
 
@@ -130,7 +130,7 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 200
 ```
 
-Open `http://localhost:16686`, paste `0af7651916cd43dd8448eb211c80319c` into the trace id search, and the trace opens. Your service's span names `b7ad6b7169203331` as its parent. No service recorded that parent span, because curl only sent the header, so Jaeger flags it as missing.
+Open `http://localhost:16686`, paste `0af7651916cd43dd8448eb211c80319c` into the trace id search, and the trace opens. Your service's span names `b7ad6b7169203331` as its parent. No service recorded that parent span, because curl only sent the header. The trace has no root span, but Jaeger still shows your span.
 
 If your browser code adds `traceparent` to a cross-origin `fetch()`, the browser first sends a CORS preflight. The API must list `traceparent` in `Access-Control-Allow-Headers`, or the browser blocks the call. See [Same-origin policy, CORS and CSP](/security/same-origin-cors-csp/).
 

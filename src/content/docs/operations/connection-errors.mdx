@@ -15,7 +15,7 @@ import Quiz from '@components/Quiz.tsx';
 Some requests fail before any HTTP status code exists. The connection itself fails, and you get a short error such as `ECONNREFUSED` or `ERR_CONNECTION_TIMED_OUT`. Each of these names one step that failed, and each one also proves that every earlier step worked. Read them that way and they tell you where to look.
 
 <FrontendTerms to="TypeError: Failed to fetch">
-  In the browser, every one of these errors reaches your code as the same `TypeError: Failed to fetch`. The real reason is printed in the DevTools Console and Network tab, such as `net::ERR_CONNECTION_REFUSED`. Node.js gives you the reason on `error.code`.
+  In Chrome, every one of these errors reaches your code as the same `TypeError: Failed to fetch`. The real reason is printed in the DevTools Console and Network tab, such as `net::ERR_CONNECTION_REFUSED`. Node.js gives you the reason on `error.code`.
 
   **Where it stops being true.** A CORS block also shows up as "Failed to fetch", but there the connection worked and the browser threw away the response. Check the Console message before you assume a network problem.
 </FrontendTerms>
@@ -86,7 +86,7 @@ A request goes through steps in a fixed order. First the client looks up the nam
 |---|---|---|---|
 | Name not resolved | `ERR_NAME_NOT_RESOLVED` | `(6) Could not resolve host` | `ENOTFOUND` |
 | Refused | `ERR_CONNECTION_REFUSED` | `(7) Failed to connect ... Couldn't connect to server` | `ECONNREFUSED` |
-| Timed out | `ERR_CONNECTION_TIMED_OUT` | `(28) ... Timeout was reached` | `ETIMEDOUT` |
+| Timed out | `ERR_CONNECTION_TIMED_OUT` | `(28) ... Timeout was reached` | `ETIMEDOUT`, or `UND_ERR_CONNECT_TIMEOUT` from `fetch()` |
 | Reset | `ERR_CONNECTION_RESET` | `(56) Recv failure: Connection reset by peer` | `ECONNRESET` |
 | Certificate | `NET::ERR_CERT_DATE_INVALID`, `NET::ERR_CERT_AUTHORITY_INVALID` | `(60) SSL certificate problem` | `CERT_HAS_EXPIRED`, `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` |
 

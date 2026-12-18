@@ -44,7 +44,7 @@ Every hop that forwards a request is a <Term id="reverse-proxy">reverse proxy</T
 
 ### 401, 403 and 404
 
-**401 Unauthorized** means the request has no valid credentials. Despite the name, it is about who you are. Send a token or log in again. The response should carry a `WWW-Authenticate` header naming the scheme the server expects.
+**401 Unauthorized** means the request has no valid credentials. Despite the name, it is about who you are. Send a token or log in again. The response must carry a `WWW-Authenticate` header naming the scheme the server expects.
 
 **403 Forbidden** means the server will not do this for you. The app sends a 403 when your account lacks permission. A WAF sends one when a rule matches the request, such as a body that looks like an injection attack. An <Term id="allowlist">allowlist</Term> at the edge or the load balancer sends one when your address is not on the list. All three look the same in `fetch()`. Only the first reaches your code. A 403 from a WAF needs a change to one rule, not to your app.
 
@@ -57,7 +57,7 @@ Each of these is a proxy telling you about its upstream. The code says what went
 | Code | What the proxy is saying | Typical causes |
 |---|---|---|
 | 502 Bad Gateway | "I reached my upstream, and what came back was broken or nothing" | The app crashed mid-request, the connection was refused or reset, the upstream sent a malformed response, a TLS error between proxy and upstream |
-| 503 Service Unavailable | "I have no healthy upstream to send this to" | Every pod fails its <Term id="readiness-probe">readiness probe</Term>, the Service has no endpoints, the load balancer's targets are all unhealthy, or the app sheds load on purpose |
+| 503 Service Unavailable | "I have no healthy upstream to send this to" | Every pod fails its <Term id="readiness-probe">readiness probe</Term>, the Service has no endpoints, the load balancer has no targets to send to, or the app sheds load on purpose |
 | 504 Gateway Timeout | "I waited for my upstream and gave up" | The app is too slow for the proxy's timeout, or a firewall drops packets between the proxy and the app |
 
 AWS documents this split for its Application Load Balancer. It sends a 502 when a target resets the connection or sends a malformed response. It sends a 503 when the target group has no registered targets, and a 504 when a target does not answer before the idle timeout. It sends a 403 when an attached AWS WAF rule blocks the request. Other load balancers and ingress controllers follow the same pattern.
@@ -174,4 +174,4 @@ The pods run, but `READY 0/1` means they fail their readiness probe. The Service
 
 - [Troubleshoot your Application Load Balancers, AWS](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html) lists what makes a load balancer send 403, 502, 503 and 504, separately from errors the targets send.
 - [504 Gateway Timeout, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/504) defines the gateway timeout and links to the other status codes.
-- [RFC 9110, status codes](https://www.rfc-editor.org/rfc/rfc9110#section-15) is the standard that defines every HTTP status code.
+- [RFC 9110, status codes](https://www.rfc-editor.org/rfc/rfc9110.html#section-15) is the standard that defines every HTTP status code.

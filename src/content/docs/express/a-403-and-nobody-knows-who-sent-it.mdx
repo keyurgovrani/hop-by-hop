@@ -25,9 +25,9 @@ Payments with a plain receipt arrive. Payments whose receipt includes formatted 
 
 ## The first guess, and why it is wrong
 
-The first guess is the app, because the app checks a signature on every webhook and could refuse a bad one. But your app answers errors in JSON, and this body is HTML. Four milliseconds is also too fast for the app to read the body and check a signature. Something in front of the app answered.
+The first guess is the app, because the app checks a signature on every webhook and could refuse a bad one. But your app answers errors in JSON, and this body is HTML. Something in front of the app answered.
 
-Three hops can send a 403 on this path: the <Term id="waf">WAF</Term>, the web application firewall on the load balancer, the IP <Term id="allowlist">allowlist</Term> on the ingress controller, and the app. Each one writes its answer in its own way, so the response itself tells you which hop sent it.
+Three hops can send a 403 on this path: the <Term id="waf">WAF</Term>, the web application firewall on the <Term id="load-balancer">load balancer</Term>, the IP <Term id="allowlist">allowlist</Term> on the <Term id="ingress-controller">ingress controller</Term>, and the app. Each one writes its answer in its own way, so the response itself tells you which hop sent it.
 
 ## How to find the real cause
 
@@ -58,9 +58,9 @@ Three hops can send a 403 on this path: the <Term id="waf">WAF</Term>, the web a
    |---|---|
    | shop-api | JSON body such as `{"error":"invalid_signature"}` and an `x-request-id` header |
    | Allowlist on the ingress controller | HTML body that ends with an `nginx` line, and `server: nginx` |
-   | WAF on the load balancer | Short HTML body and `server: awselb/2.0` |
+   | WAF on the load balancer | Usually a short HTML body and `server: awselb/2.0` on an AWS Application Load Balancer, unless someone set a custom block response |
 
-   The `server` header names the load balancer, and the load balancer only refuses requests on its own when its WAF blocks them.
+   The `server` header names the load balancer, so the load balancer answered and the app never saw the request. A load balancer sends its own 403 when its WAF blocks a request, or when one of its listener rules is set to return a fixed 403. The standard HTML page points at the WAF, and the WAF log confirms it.
 
 2. Search the WAF logs for requests from the partner to that path. The partner's webhooks come from `198.51.100.60`.
 
@@ -69,7 +69,7 @@ Three hops can send a 403 on this path: the <Term id="waf">WAF</Term>, the web a
      --log-group-name aws-waf-logs-hooks \
      --filter-pattern '{ $.action = "BLOCK" && $.httpRequest.clientIp = "198.51.100.60" }' \
      --query 'events[0].message' --output text \
-     | jq '{uri: .httpRequest.uri, terminatingRuleId, rule: .ruleGroupList[0].terminatingRule.ruleId}'
+     | jq '{uri: .httpRequest.uri, terminatingRuleId, rule: (.ruleGroupList[] | select(.terminatingRule != null) | .terminatingRule.ruleId)}'
    ```
 
    ```json
@@ -80,7 +80,7 @@ Three hops can send a 403 on this path: the <Term id="waf">WAF</Term>, the web a
    }
    ```
 
-   One rule inside the managed rule group, `CrossSiteScripting_BODY`, blocked the request. It looks for HTML and script patterns in the request body, the kind an attacker sends in a cross-site scripting attack.
+   `terminatingRuleId` names the entry in your WAF's rule list that holds the group, and `rule` names the rule inside that group. The log lists every group the request passed through, so the jq filter keeps only the one that blocked it. One rule inside the <Term id="managed-rule-group">managed rule group</Term>, `CrossSiteScripting_BODY`, blocked the request. It looks for HTML and script patterns in the request body, the kind an attacker sends in a cross-site scripting attack.
 
 3. Find the part of the body that matched.
 

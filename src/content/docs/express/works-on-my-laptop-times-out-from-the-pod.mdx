@@ -25,7 +25,7 @@ No status code, no response body. The connection never opened.
 
 ## The first guess, and why it is wrong
 
-The first guess is that the partner is down, or that DNS, the name lookup inside the cluster, is broken. Your laptop still gets answers, so the partner is up. And the error names an attempted address, so the name was looked up before the connection failed.
+The first guess is that the partner is down, or that DNS, the name lookup inside the cluster, is broken. Your laptop still gets answers, so the partner is up. The error alone does not rule DNS out, because it shows the name and not an address. Step 1 below settles that.
 
 The real difference is where the call starts. Your laptop and the pod are two different machines on two different networks. The pod's packets carry a different source address, and they pass through rules your laptop's packets never meet.
 

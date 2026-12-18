@@ -14,7 +14,7 @@ A reader opens the shop and the page runs one line of JavaScript.
 const response = await fetch('https://shop.example.com/api/orders');
 ```
 
-The request leaves the browser and passes through nine hops before an answer comes back. At the last hop, `shop-api`, a program running in a Kubernetes cluster, calls a payment partner's API to check each order. The partner accepts calls only from IP addresses on its list. This tour follows the request through every hop and links each one to the lesson that explains it.
+The request leaves the browser and passes nine stops before an answer comes back. At the seventh stop, `shop-api` runs in a pod, the smallest unit Kubernetes runs, on a cluster, a group of machines that Kubernetes manages. It calls a payment partner's API to check each order. The partner accepts calls only from IP addresses on its list. This tour follows the request through every hop and links each one to the lesson that explains it.
 
 <RequestJourney client:visible />
 
@@ -53,7 +53,7 @@ The request leaves the browser and passes through nine hops before an answer com
 
 ## Stop 1. DNS
 
-The browser only has a name, `shop.example.com`, and a packet needs an IP address. It asks a resolver from DNS, the Domain Name System, which asks the servers that own the name and caches the answer for as long as the record's TTL, its time to live, allows. Here the answer is `203.0.113.50`, an address of the CDN. Read [DNS](/network/dns/).
+The browser only has a name, `shop.example.com`, and a packet needs an IP address, the Internet Protocol number that names a machine. It asks a resolver from DNS, the Domain Name System, which asks the servers that own the name and caches the answer for as long as the record's TTL, its time to live, allows. Here the answer is `203.0.113.50`, an address of the CDN, the content delivery network at stop 3. Read [DNS](/network/dns/).
 
 ## Stop 2. TLS
 
@@ -69,11 +69,11 @@ The edge sends the request to the load balancer, the public front door of your V
 
 ## Stop 5. Ingress
 
-Inside the cluster, an ingress controller reads the host name and the path. Its rules say that `shop.example.com/api` goes to the Service `shop-api`, and every other path goes to `shop-web`. Read [Ingress](/kubernetes/ingress/).
+Inside the cluster, an ingress controller, a reverse proxy that runs as pods, reads the host name and the path. Its rules say that `shop.example.com/api` goes to the Service `shop-api`, and every other path goes to `shop-web`. Read [Ingress](/kubernetes/ingress/).
 
 ## Stop 6. Service
 
-A Service is a stable name and address in front of a changing set of pods. Kubernetes keeps a list of the pods that are ready to take traffic, and the Service sends each request to one of them. Read [Services](/kubernetes/services/).
+A Service is a stable name and address in front of a changing set of pods. Kubernetes keeps a list of the pods that are ready to take traffic. A call to the Service address goes to one of them, picked once per connection, not per request. Many ingress controllers read the same list and connect to a pod directly. Read [Services](/kubernetes/services/).
 
 ## Stop 7. The pod
 
@@ -85,11 +85,11 @@ The pod's address is private, so the internet cannot send replies to it. The cal
 
 ## Stop 9. IP allowlisting
 
-The partner checks the source address of every call against its allowlist. It sees `203.0.113.25`, which stays the same because the NAT gateway holds a static address, so the call goes through. The answer then travels back through every hop to your `fetch()`. Read [IP allowlisting](/security/ip-allowlisting/).
+The partner checks the source address of every call against its allowlist. It sees `203.0.113.25`, which stays the same because the NAT gateway holds a static address, so the call goes through. The partner's answer comes back through the NAT gateway to the pod. The response from `shop-api` then goes back the way the request came, through the ingress controller, the load balancer and the edge, to your `fetch()`. Read [IP allowlisting](/security/ip-allowlisting/).
 
 ## If you are starting from zero
 
-The nine stops skip the basics they stand on. Read in this order and each lesson only uses words the earlier ones taught.
+The nine stops skip the basics they stand on. Read in this order and each lesson builds on the ones before it.
 
 1. Addresses and packets: [IP addresses](/network/ip-addresses/), [CIDR and subnets](/network/cidr-and-subnets/), [Ports and sockets](/network/ports-and-sockets/), [The network layers](/network/layers/), [TCP and UDP](/network/tcp-and-udp/).
 2. Finding the way: [DNS](/network/dns/), [Routing and gateways](/network/routing-and-gateways/), [NAT](/network/nat/).

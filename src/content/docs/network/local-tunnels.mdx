@@ -137,20 +137,20 @@ With ngrok, the `traffic_policy` block above does the same. Its <Term id="ngrok-
 
 ### Keep it running
 
-A tunnel started in a terminal dies when the terminal closes or the laptop sleeps. To run one in the background, install it as an operating system service.
+A tunnel started in a terminal stops when you close the terminal or log out. To run one in the background, install it as an operating system service.
 
 - `cloudflared service install` adds a launch agent on macOS that starts at login, and `sudo cloudflared service install` starts it at boot. On Linux it adds a systemd service, which `systemctl start cloudflared` starts.
 - `ngrok service install --config <path-to-ngrok.yml>` then `ngrok service start`. The service behaves like `ngrok start --all`.
 
 ### Behind a corporate proxy
 
-On a company network, a tunnel often fails before it starts. cloudflared connects to Cloudflare on port 7844. It prefers QUIC over UDP and falls back to HTTP/2 over TCP. Office firewalls often block both, and a [secure web gateway](/security/secure-web-gateways/) usually steers only ports 80 and 443.
+On a company network, a tunnel often fails before it starts. cloudflared connects to Cloudflare on port 7844. It prefers QUIC, a fast protocol that runs over UDP, and falls back to HTTP/2 over TCP. Office firewalls often block both, and a [secure web gateway](/security/secure-web-gateways/) usually steers only ports 80 and 443.
 
-TLS inspection breaks the agent's own connection too. The gateway replaces the provider's certificate with one signed by the company's CA. By default the ngrok agent trusts only ngrok's own root certificate, so it rejects the swap. You can point `agent.connect_cas` at the company CA, but that is a workaround. A tunnel creates a way into the company network that bypasses its inbound controls, and many companies block tunnels on purpose. Ask IT first.
+TLS inspection breaks the agent's own connection too. The gateway replaces the provider's certificate with one signed by the company's own certificate authority, or CA. By default the ngrok agent trusts only ngrok's own root certificate, so it rejects the swap. You can point `agent.connect_cas` at the company CA, but that is a workaround. A tunnel creates a way into the company network that bypasses its inbound controls, and many companies block tunnels on purpose. Ask IT first.
 
 ### When a tunnel is the wrong tool
 
-- Production traffic. A laptop sleeps, moves networks and restarts. Quick tunnels have no uptime guarantee. Put production behind a real host and a [load balancer](/network/load-balancers/).
+- Production traffic. A laptop sleeps, moves networks and restarts. Put production behind a real host and a [load balancer](/network/load-balancers/).
 - Anything that holds secrets. A dev server hands out your source code and every `VITE_` environment value. An admin panel or a database behind a public URL is one leaked link away from a breach.
 - Giving a teammate your whole private network. That is a [VPN](/network/vpn-and-tunnels/), which joins machines, not one port.
 
@@ -171,7 +171,7 @@ cloudflared tunnel --url http://localhost:5173
 2026-12-19T10:20:14Z INF Registered tunnel connection connIndex=0 ip=198.51.100.27 protocol=quic
 ```
 
-The output is trimmed. `Registered tunnel connection` means the outbound connection is up. `protocol=quic` means UDP got through. Vite will answer `Blocked request. This host is not allowed.` until you add the hostname to `server.allowedHosts`.
+The output is trimmed. `Registered tunnel connection` means the outbound connection is up. `protocol=quic` means UDP got through. Vite will answer `Blocked request. This host ("quiet-river-lamp-seven.trycloudflare.com") is not allowed.` until you add the hostname to `server.allowedHosts`.
 
 Before you run a named tunnel, ask cloudflared which ingress rule a URL hits. This works offline.
 
@@ -181,7 +181,7 @@ cloudflared tunnel ingress rule https://dev.example.com/api/cart
 ```
 
 ```text
-Validating rules from /Users/you/.cloudflared/config.yml
+Validating rules from  /Users/you/.cloudflared/config.yml
 OK
 Using rules from /Users/you/.cloudflared/config.yml
 Matched rule #0
@@ -210,7 +210,7 @@ The output is trimmed. Open `http://127.0.0.1:4040` to see every request that ca
 
 | What you see | What it usually means | What to check first |
 |---|---|---|
-| Vite shows `Blocked request. This host is not allowed.` | Vite answers only hostnames it knows, and the tunnel's hostname is new | Add the hostname to `server.allowedHosts` in `vite.config` |
+| Vite shows `Blocked request. This host ("<hostname>") is not allowed.` | Vite answers only hostnames it knows, and the tunnel's hostname is new | Add the hostname to `server.allowedHosts` in `vite.config` |
 | Cloudflare error 1033 on your hostname | No healthy cloudflared is connected for that tunnel | Whether `cloudflared tunnel run` is still going, with `cloudflared tunnel info shop-dev` |
 | A 502 page through the tunnel, and the log says `Unable to reach the origin service` | The agent is up, but nothing listens on the local port | That the dev server runs on the port in your ingress rule |
 | `ERR_NGROK_8012` | ngrok reached the agent, but the agent could not reach your local service | The port after `ngrok http`, and whether the app listens there |

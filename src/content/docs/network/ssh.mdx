@@ -18,7 +18,7 @@ import Quiz from '@components/Quiz.tsx';
 <FrontendTerms to="git push">
   A remote like `git@git.example.com:shop/shop-web.git` makes `git` run `ssh` behind the scenes. A remote like `https://git.example.com/shop/shop-web.git` makes it speak HTTPS with a token. Both reach the same repository.
 
-  **Where it stops being true.** The two are different protocols on different ports, 22 for SSH and 443 for HTTPS, with different credentials. A network that blocks port 22 breaks one and not the other, as the [git over SSH story](/express/git-works-in-the-browser-but-not-over-ssh/) shows.
+  **Where it stops being true.** The two are different protocols on different ports, 22 for SSH and 443 for HTTPS, with different credentials. They can also leave your network from different source addresses. If the git host's allowlist holds only one of those addresses, one protocol works and the other is refused, as the [git over SSH story](/express/git-works-in-the-browser-but-not-over-ssh/) shows.
 </FrontendTerms>
 
 ## How it works

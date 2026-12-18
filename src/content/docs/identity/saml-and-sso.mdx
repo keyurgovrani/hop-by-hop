@@ -21,7 +21,7 @@ import Quiz from '@components/Quiz.tsx';
 
 ## How it works
 
-Two parties take part. The <Term id="identity-provider">identity provider</Term>, or IdP, holds the accounts and checks passwords and MFA. The <Term id="service-provider">service provider</Term>, or SP, is the app you want to use. They never talk to each other directly during a sign-in. The browser carries every message.
+Two parties take part. The <Term id="identity-provider">identity provider</Term>, or IdP, holds the accounts and checks passwords and MFA, multi-factor authentication. The <Term id="service-provider">service provider</Term>, or SP, is the app you want to use. They never talk to each other directly during a sign-in. The browser carries every message.
 
 <Sequence
   client:visible
@@ -58,13 +58,13 @@ SAML and OIDC solve the same problem. SAML uses XML and form posts and is common
 
 ### Enforcing SSO on an organisation
 
-Many services let an organisation turn SSO from optional into required. GitHub is a clear example, and other code hosts and SaaS tools work in a similar way. When an owner enforces SAML SSO on a GitHub organisation, these things change.
+Many services let an organisation turn SSO from optional into required. GitHub is a clear example, and other code hosts and SaaS tools, software you use as a hosted web service, work in a similar way. When an owner enforces SAML SSO on a GitHub organisation, these things change.
 
 - Members who have not linked their account to the identity provider are removed from the organisation. They can rejoin by signing in through SSO, and within three months their old access comes back.
-- Members must sign in at the identity provider again from time to time. The identity provider sets the period, generally 24 hours.
+- Members must sign in at the identity provider again from time to time. The period is 24 hours unless the identity provider sets another.
 - A personal access token (classic) or an SSH key reaches the organisation only after you authorize it for that organisation. A token or key that worked before enforcement needs this step too.
 - A fine-grained token is authorized during creation, so it needs no extra step.
-- Owners can see each member's authorized credentials and revoke them. Revoking removes the authorization only. It does not delete the token or key, and a key whose authorization was revoked cannot be authorized again.
+- Owners can see each member's authorized credentials and revoke them. Revoking removes the authorization only. It does not delete the token or key.
 - Outside collaborators do not need SSO.
 
 The point for you is that enforcement changes what your existing [tokens and keys](/identity/api-keys-and-access-tokens/) can reach, even though nothing about them changed.
@@ -85,14 +85,15 @@ pbpaste | base64 --decode | xmllint --format - \
 ```
 
 ```text
-<saml:Issuer>https://idp.example.com/saml</saml:Issuer>
-    <saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">dev@example.com</saml:NameID>
-      <saml:SubjectConfirmationData NotOnOrAfter="2026-12-19T09:17:00Z" Recipient="https://app.example.org/saml/acs"/>
-  <saml:Conditions NotBefore="2026-12-19T09:11:30Z" NotOnOrAfter="2026-12-19T09:17:00Z">
-      <saml:Audience>https://app.example.org/saml/metadata</saml:Audience>
+  <saml:Issuer>https://idp.example.com/saml</saml:Issuer>
+    <saml:Issuer>https://idp.example.com/saml</saml:Issuer>
+      <saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">dev@example.com</saml:NameID>
+        <saml:SubjectConfirmationData NotOnOrAfter="2026-12-19T09:17:00Z" Recipient="https://app.example.org/saml/acs"/>
+    <saml:Conditions NotBefore="2026-12-19T09:11:30Z" NotOnOrAfter="2026-12-19T09:17:00Z">
+        <saml:Audience>https://app.example.org/saml/metadata</saml:Audience>
 ```
 
-`Issuer` names the identity provider and `NameID` names you. `Audience` must match the app's own id. The window between `NotBefore` and `NotOnOrAfter` is a few minutes, so an assertion copied later is refused. On Linux, use `xclip -o` or paste into a file in place of `pbpaste`.
+`Issuer` names the identity provider. It often shows twice, once on the outer response and once on the assertion inside it. `NameID` names you. `Audience` must match the app's own id. The window between `NotBefore` and `NotOnOrAfter` is a few minutes, so an assertion copied later is refused. On Linux, use `xclip -o` or paste into a file in place of `pbpaste`.
 
 ## When it breaks
 

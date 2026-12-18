@@ -23,7 +23,7 @@ Every team ships a bad release sooner or later. What matters then is how fast yo
 
 ### Rolling back
 
-Each release you deploy keeps a numbered record. Kubernetes keeps a <Term id="rollout-revision">revision</Term> for each change to a Deployment, and Helm keeps one per upgrade. Rolling back tells the system to deploy an earlier revision again. It is a new rollout toward old code, and it uses the same [rollout strategy](/delivery/rollout-strategies/) as any other release.
+Each release you deploy keeps a numbered record. Kubernetes keeps a <Term id="rollout-revision">revision</Term> for each change to a Deployment's pod template, such as a new image, and Helm keeps one per upgrade. Rolling back tells the system to deploy an earlier revision again. It is a new rollout toward old code, and it uses the same [rollout strategy](/delivery/rollout-strategies/) as any other release.
 
 How you roll back depends on how you deploy.
 
@@ -32,7 +32,7 @@ How you roll back depends on how you deploy.
 | `kubectl apply` | `kubectl rollout undo deployment/<name>` |
 | Helm | `helm rollback <release>`, which goes to the revision before the current one |
 | GitOps with Argo CD or Flux | Revert the commit in the deploy repository. A `kubectl` rollback would count as drift and be undone |
-| A static frontend on a CDN | Point the site back at the previous build's files, which only works if you kept them |
+| A static frontend on a content delivery network (CDN) | Point the site back at the previous build's files, which only works if you kept them |
 
 Rollbacks have one hard limit, which is data. If release 42 added a database column and started writing to it, going back to release 41 leaves the column and its data behind. If release 42 renamed a column, release 41 crashes because its column is gone. So teams change databases in small steps that both versions can live with: add the new column first, ship code that uses it, and remove the old column in a later release. Each step can then be rolled back alone.
 

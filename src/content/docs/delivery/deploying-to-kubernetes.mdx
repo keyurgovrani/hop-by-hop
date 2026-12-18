@@ -81,6 +81,11 @@ Push deploys can be made safer. A pipeline can swap the stored kubeconfig for a 
 A push deploy job stores a kubeconfig as a secret, runs Helm, and waits for the rollout.
 
 ```yaml title=".github/workflows/deploy.yml"
+name: Deploy
+on:
+  push:
+    branches: [main]
+
 jobs:
   deploy:
     runs-on: [self-hosted, linux]
@@ -121,17 +126,23 @@ argocd app get shop-web
 ```
 
 ```text
-Name:               shop-web
+Name:               argocd/shop-web
+Project:            default
 Server:             https://kubernetes.default.svc
 Namespace:          shop
-Repo:               https://github.com/example-org/shop-deploy.git
-Path:               apps/shop-web
+URL:                https://argocd.example.com/applications/shop-web
+Source:
+- Repo:             https://github.com/example-org/shop-deploy.git
+  Target:           main
+  Path:             apps/shop-web
+SyncWindow:         Sync Allowed
+Sync Policy:        Automated (Prune)
 Sync Status:        Synced to main (8c41d2e)
 Health Status:      Healthy
 
-GROUP  KIND        NAMESPACE  NAME      STATUS  HEALTH
-       Service     shop       shop-web  Synced  Healthy
-apps   Deployment  shop       shop-web  Synced  Healthy
+GROUP  KIND        NAMESPACE  NAME      STATUS  HEALTH   HOOK  MESSAGE
+       Service     shop       shop-web  Synced  Healthy        service/shop-web unchanged
+apps   Deployment  shop       shop-web  Synced  Healthy        deployment.apps/shop-web configured
 ```
 
 `Synced` means the cluster matches the commit `8c41d2e` in the deploy repository. `Healthy` means the pods passed their checks.

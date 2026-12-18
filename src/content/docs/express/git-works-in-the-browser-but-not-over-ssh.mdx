@@ -128,7 +128,7 @@ The browser and the terminal sit on the same laptop but take different roads out
 
 A proxy setting belongs to one program or one protocol, not to the whole machine. The browser reads the system proxy settings for web traffic. SSH is not web traffic, and it reads none of them. Two protocols take two paths, and the git host sees two source addresses.
 
-That is also why only some people hit the error. Teammates who cloned over HTTPS send git through the gateway like the browser, so they never see it. At home, SSH leaves from your home address, which is not on the list either. The fix has to put git on the same path for everyone.
+That is also why only some people hit the error. Teammates who already send git over HTTPS through the gateway leave from the browser's address, so they never see it. At home, SSH leaves from your home address, which is not on the list either. The fix has to put git on the same path for everyone.
 
 ## Lessons behind this case
 
