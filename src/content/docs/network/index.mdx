@@ -5,4 +5,8 @@ sidebar:
   order: 0
 ---
 
-Addresses, names, routes and ports, and how a packet finds the right machine.
+import LineOverview from '@components/LineOverview.astro';
+
+This line follows a request across a network. It begins with addresses, ports and the layers, then covers DNS, TLS, proxies, CDNs and load balancers, and ends with VPNs, SSH, nginx and local tunnels. It is for a frontend engineer who calls `fetch()` and wants to know what happens between the browser and the server.
+
+<LineOverview line="network" />
