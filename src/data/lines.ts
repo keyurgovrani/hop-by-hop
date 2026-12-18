@@ -40,7 +40,7 @@ export const LINES = [
     colour: { day: '#0A6FD6', night: '#4DA3FF' },
     style: 'single',
     description: 'Addresses, names, routes and ports, and how a packet finds the right machine.',
-    geometry: { waypoints: [] },
+    geometry: { waypoints: [{ x: 80, y: 440 }, { x: 635, y: 440 }] },
   },
   {
     id: 'containers',
@@ -49,7 +49,7 @@ export const LINES = [
     colour: { day: '#00897B', night: '#2CC5B5' },
     style: 'single',
     description: 'What a container is, how an image gets built and how Docker runs it on one machine.',
-    geometry: { waypoints: [] },
+    geometry: { waypoints: [{ x: 100, y: 850 }, { x: 388, y: 850 }] },
   },
   {
     id: 'kubernetes',
@@ -58,7 +58,7 @@ export const LINES = [
     colour: { day: '#5B4BDB', night: '#9B8CFF' },
     style: 'single',
     description: 'How a cluster places pods on machines and routes traffic to them through Services and Ingress.',
-    geometry: { waypoints: [] },
+    geometry: { waypoints: [{ x: 470, y: 850 }, { x: 1070, y: 850 }] },
   },
   {
     id: 'cloud',
@@ -67,7 +67,7 @@ export const LINES = [
     colour: { day: '#C96A00', night: '#FFA940' },
     style: 'single',
     description: 'The building blocks AWS, Google Cloud and Azure all offer under different names: virtual networks, load balancers and NAT.',
-    geometry: { waypoints: [] },
+    geometry: { waypoints: [{ x: 1230, y: 440 }, { x: 712, y: 440 }] },
   },
   {
     id: 'security',
@@ -76,7 +76,7 @@ export const LINES = [
     colour: { day: '#D62F3A', night: '#FF6B72' },
     style: 'single',
     description: 'Who may talk to what, and how TLS, firewalls, policies and secrets enforce it.',
-    geometry: { waypoints: [] },
+    geometry: { waypoints: [{ x: 1255, y: 1100 }, { x: 615, y: 1100 }] },
   },
   {
     id: 'identity',
@@ -85,7 +85,7 @@ export const LINES = [
     colour: { day: '#8A6A00', night: '#E3B341' },
     style: 'single',
     description: 'Who you are, what you may do, and the secrets that prove it.',
-    geometry: { waypoints: [] },
+    geometry: { waypoints: [{ x: 130, y: 195 }, { x: 548, y: 195 }] },
   },
   {
     id: 'delivery',
@@ -94,7 +94,7 @@ export const LINES = [
     colour: { day: '#23873A', night: '#5CCB6B' },
     style: 'single',
     description: 'How code becomes a running version: builds, registries, Helm, Terraform and rollouts.',
-    geometry: { waypoints: [] },
+    geometry: { waypoints: [{ x: 660, y: 195 }, { x: 1040, y: 195 }] },
   },
   {
     id: 'operations',
@@ -103,7 +103,7 @@ export const LINES = [
     colour: { day: '#B5338A', night: '#E56BBB' },
     style: 'single',
     description: 'How you watch a running system, find the broken hop and fix it.',
-    geometry: { waypoints: [] },
+    geometry: { waypoints: [{ x: 110, y: 1100 }, { x: 490, y: 1100 }] },
   },
   {
     id: 'express',
@@ -112,7 +112,7 @@ export const LINES = [
     colour: { day: '#0F2233', night: '#EAF1F7' },
     style: 'double',
     description: 'One request from your browser to a pod and back, with a stop at each hop that matters on the way.',
-    geometry: { waypoints: [] },
+    geometry: { waypoints: [{ x: 70, y: 645 }, { x: 1290, y: 645 }] },
   },
 ] as const satisfies readonly Line[];
 

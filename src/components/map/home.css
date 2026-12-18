@@ -1,0 +1,9 @@
+/* The home page is wider than a lesson, so the map fits at 1440px. */
+:root:has(.hbh-home) {
+  --sl-content-width: 90rem;
+  --sl-content-pad-x: 1rem;
+}
+
+.hbh-home .hbh-line-list {
+  max-width: none;
+}

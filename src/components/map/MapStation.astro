@@ -1,0 +1,41 @@
+---
+import _map from 'lodash/map';
+import type { LineId } from '@data/lines';
+import { stationName, stationTip } from '@lib/mapLabels';
+import type { PlacedStation } from '@lib/mapLayout';
+
+interface Props {
+  placed: PlacedStation;
+  description?: string;
+  lineNames: Record<string, string>;
+}
+
+const { placed, description, lineNames } = Astro.props;
+const { station, shape, label, tip } = placed;
+const track = `var(--hbh-line-${placed.lineId})`;
+const isPill = placed.bullets.length > 0;
+---
+
+<li
+  class="hbh-map-station"
+  style={`left:${placed.x}px;top:${placed.y}px;--track:${track}`}
+  data-station-id={station.id}
+  data-role={placed.role}
+  data-tip-side={tip.side}
+  data-tip-align={tip.align}
+>
+  <a
+    class="hbh-map-link"
+    href={station.href}
+    aria-label={stationName({ station, role: placed.role, stop: placed.stop, lineNames })}
+    data-tip={stationTip({ station, role: placed.role, stop: placed.stop, lineNames, description })}
+  >
+    <span class="hbh-map-dot" data-pill={isPill || undefined} style={`--length:${shape.length};--thickness:${shape.thickness};--angle:${shape.angle}`} aria-hidden="true">
+      <svg class="hbh-map-tick" viewBox="0 0 12 12"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"></path></svg>
+      {_map(placed.bullets, (lineId) => <span class="hbh-map-bullet" style={`--bullet:var(--hbh-line-${lineId as LineId})`}></span>)}
+    </span>
+    <span class="hbh-map-label" data-mode={label.mode} style={`--dx:${label.dx};--dy:${label.dy};--angle:${label.angle}`} aria-hidden="true">
+      <span class="hbh-map-label-text">{_map(label.lines, (line, index) => (index === 0 ? line : [<br />, line]))}</span>
+    </span>
+  </a>
+</li>
