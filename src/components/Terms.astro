@@ -1,0 +1,40 @@
+---
+import { getEntry } from 'astro:content';
+import _map from 'lodash/map';
+import { getDocTitles } from '@lib/loadStations';
+import type { TermsProps as Props } from './types';
+
+const { ids } = Astro.props;
+const currentPath = Astro.url.pathname;
+const titles = await getDocTitles();
+
+const terms = await Promise.all(
+  _map(ids, async (id) => {
+    const entry = await getEntry('glossary', id);
+    if (!entry) throw new Error(`Unknown glossary id "${id}". Add it to src/content/glossary/<line>.yaml.`);
+    // Link to the lesson only when it exists and is not the page being read.
+    const lessonTitle = titles[entry.data.lesson.replace(/^\/|\/$/g, '')];
+    const lesson = lessonTitle && entry.data.lesson !== currentPath ? { href: entry.data.lesson, title: lessonTitle } : undefined;
+    return { id, term: entry.data.term, short: entry.data.short, lesson };
+  }),
+);
+---
+
+<dl class="hbh-terms not-content">
+  {
+    terms.map((entry) => (
+      <div class="hbh-terms-row">
+        <dt id={`term-${entry.id}`}>{entry.term}</dt>
+        <dd>
+          {entry.short}
+          {entry.lesson && (
+            <>
+              {' '}
+              <a href={entry.lesson.href}>More in {entry.lesson.title}</a>
+            </>
+          )}
+        </dd>
+      </div>
+    ))
+  }
+</dl>

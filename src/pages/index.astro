@@ -1,0 +1,36 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import _find from 'lodash/find';
+import _map from 'lodash/map';
+import LineBullet from '@components/LineBullet.astro';
+import { LINES } from '@data/lines';
+import { getAllStations, getExpressRoute } from '@lib/loadStations';
+
+// Placeholder home. The map builder replaces everything inside <StarlightPage>.
+const stations = await getAllStations();
+const [firstExpressStop] = await getExpressRoute();
+const firstStop = firstExpressStop ?? _find(_map(LINES, (line) => stations[line.id][0]));
+---
+
+<StarlightPage frontmatter={{
+    title: 'Follow one request from your browser to a pod, and back.',
+    description: 'A static course on networking, containers, Kubernetes, cloud, security, delivery and operations, for frontend engineers.',
+    template: 'splash',
+  }} hasSidebar={false}>
+  <p class="hbh-lede">Each hop the request makes is a lesson, and each lesson is a stop on the map.</p>
+  {firstStop && <p><a class="hbh-button" href={firstStop.href}>Start at the first stop</a></p>}
+  <ul class="hbh-line-list">
+    {
+      LINES.map((line) => (
+        <li>
+          <LineBullet line={line.id} size="lg" />
+          <div>
+            <a href={`/${line.id}/`}>{line.name}</a>
+            <p>{line.description}</p>
+            <p class="hbh-line-count">{stations[line.id].length === 0 ? 'No stations yet' : `${stations[line.id].length} ${stations[line.id].length === 1 ? 'station' : 'stations'}`}</p>
+          </div>
+        </li>
+      ))
+    }
+  </ul>
+</StarlightPage>

@@ -1,0 +1,79 @@
+---
+import _map from 'lodash/map';
+import _kebabCase from 'lodash/kebabCase';
+import { layoutFlow } from '@lib/flowLayout';
+import type { FlowProps as Props } from './types';
+
+const { title, caption, nodes, edges, boundaries, direction } = Astro.props;
+const layout = layoutFlow({ nodes, edges, boundaries, direction });
+const uid = `flow-${_kebabCase(title)}`;
+const description = _map(edges, (edge) => `${edge.from} to ${edge.to}${edge.label ? `, ${edge.label}` : ''}`).join('. ');
+---
+
+<figure class="hbh-figure hbh-flow not-content">
+  <div class="hbh-figure-scroll">
+    <svg
+      class="hbh-svg"
+      viewBox={`0 0 ${layout.width} ${layout.height}`}
+      width={layout.width}
+      height={layout.height}
+      style={`--natural:${layout.width}px`}
+      role="img"
+      aria-labelledby={`${uid}-title ${uid}-desc`}
+    >
+      <title id={`${uid}-title`}>{title}</title>
+      <desc id={`${uid}-desc`}>{description}</desc>
+      <defs>
+        <marker id={`${uid}-arrow`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+          <path class="hbh-arrowhead" d="M0 1L9 5L0 9z"></path>
+        </marker>
+      </defs>
+      {
+        layout.boundaries.map((boundary) => (
+          <g class="hbh-boundary-group">
+            <rect class="hbh-boundary" x={boundary.x} y={boundary.y} width={boundary.width} height={boundary.height} rx="4" />
+            <text class="hbh-boundary-label" x={boundary.x + 10} y={boundary.y + 16}>
+              {boundary.label}
+            </text>
+          </g>
+        ))
+      }
+      {
+        layout.edges.map((edge) => (
+          <g>
+            <path class="hbh-edge" d={edge.path} marker-end={`url(#${uid}-arrow)`} />
+            {edge.label && (
+              <text class="hbh-edge-label" x={edge.label.x} y={edge.label.y} text-anchor={edge.label.anchor}>
+                {edge.label.text}
+              </text>
+            )}
+          </g>
+        ))
+      }
+      {
+        layout.nodes.map((node) => (
+          <g class="hbh-node" data-highlight={node.highlight || undefined}>
+            <rect class="hbh-box" x={node.x} y={node.y} width={node.width} height={node.height} rx="4" />
+            <text class="hbh-node-label" x={node.x + node.width / 2} y={node.y + node.labelBaseline} text-anchor="middle">
+              {node.lines.map((line, index) => (
+                <tspan x={node.x + node.width / 2} dy={index === 0 ? 0 : 18}>
+                  {line}
+                </tspan>
+              ))}
+            </text>
+            {node.detailLines.length > 0 && (
+              <text class="hbh-node-detail" x={node.x + node.width / 2} y={node.y + node.detailBaseline} text-anchor="middle">
+                {node.detailLines.map((line, index) => (
+                  <tspan x={node.x + node.width / 2} dy={index === 0 ? 0 : 16}>
+                    {line}
+                  </tspan>
+                ))}
+              </text>
+            )}
+          </g>
+        ))
+      }
+    </svg>
+  </div>
+  <figcaption>{caption}</figcaption>
+</figure>

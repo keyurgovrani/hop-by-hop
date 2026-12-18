@@ -1,0 +1,88 @@
+---
+import MobileMenuFooter from '@astrojs/starlight/components/MobileMenuFooter.astro';
+import LineBullet from '@components/LineBullet.astro';
+import { LINES, LINES_BY_ID } from '@data/lines';
+import { getAllStations } from '@lib/loadStations';
+import { lineIdOf } from '@lib/stations';
+
+const { entry } = Astro.locals.starlightRoute;
+const lineId = lineIdOf(entry.id);
+const line = lineId && LINES_BY_ID[lineId];
+const stations = lineId ? (await getAllStations())[lineId] : [];
+---
+
+{
+  line ? (
+    <div class="hbh-rail" data-line-rail data-current={entry.id} style={`--track:var(--hbh-line-${line.id})`} data-style={line.style}>
+      <a class="hbh-rail-head" href={`/${line.id}/`} aria-current={entry.id === line.id ? 'page' : undefined}>
+        <LineBullet line={line.id} size="lg" />
+        <span>{line.name}</span>
+      </a>
+      <p class="hbh-rail-count">{stations.length === 0 ? 'No stations yet' : `${stations.length} ${stations.length === 1 ? 'station' : 'stations'}`}</p>
+      <ol class="hbh-stations">
+        {stations.map((station) => (
+          <li class="hbh-station" style={`--connections:${station.connections.length}`} data-station-id={station.id} data-current={station.id === entry.id || undefined} data-interchange={station.connections.length > 0 || undefined}>
+            <span class="hbh-dot" aria-hidden="true">
+              <svg class="hbh-tick" viewBox="0 0 12 12"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"></path></svg>
+              {station.connections.map((connected) => <LineBullet line={connected} size="sm" />)}
+            </span>
+            <a href={station.href} aria-current={station.id === entry.id ? 'page' : undefined}>
+              {station.title}
+              <span class="sr-only visited-note"> (visited)</span>
+              {station.connections.length > 0 && (
+                <span class="sr-only"> Connects to {station.connections.map((connected) => LINES_BY_ID[connected].name).join(' and ')}.</span>
+              )}
+            </a>
+          </li>
+        ))}
+      </ol>
+      <details class="hbh-switch">
+        <summary>Switch line</summary>
+        <ul>
+          {LINES.filter((other) => other.id !== line.id).map((other) => (
+            <li>
+              <a href={`/${other.id}/`}>
+                <LineBullet line={other.id} size="sm" />
+                {other.name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </div>
+  ) : (
+    <div class="hbh-rail">
+      <p class="hbh-rail-count">Pick a line</p>
+      <ul class="hbh-switch-list">
+        {LINES.map((other) => (
+          <li>
+            <a href={`/${other.id}/`}>
+              <LineBullet line={other.id} size="sm" />
+              {other.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+<div class="md:sl-hidden"><MobileMenuFooter /></div>
+
+<script>
+  import _forEach from 'lodash/forEach';
+  import { markVisited, readVisited } from '@lib/visited';
+
+  const rail = document.querySelector<HTMLElement>('[data-line-rail]');
+  if (rail) {
+    let visited: string[] = [];
+    try {
+      const currentId = rail.dataset.current;
+      visited = currentId ? markVisited({ storage: window.localStorage, id: currentId }) : readVisited(window.localStorage);
+    } catch {
+      // Storage is blocked. The rail still shows the current station.
+    }
+    _forEach(rail.querySelectorAll<HTMLElement>('[data-station-id]'), (station) => {
+      station.toggleAttribute('data-visited', visited.includes(station.dataset.stationId ?? ''));
+    });
+  }
+</script>

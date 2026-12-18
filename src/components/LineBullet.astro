@@ -1,0 +1,14 @@
+---
+import { LINES_BY_ID, type LineId } from '@data/lines';
+
+interface Props {
+  line: LineId;
+  size?: 'sm' | 'lg';
+}
+
+const { line, size } = Astro.props;
+---
+
+<span class="hbh-bullet" data-size={size} style={`--bullet:var(--hbh-line-${line})`} aria-hidden="true"
+  >{LINES_BY_ID[line].bullet}</span
+>

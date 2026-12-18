@@ -1,0 +1,75 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { getCollection } from 'astro:content';
+import _map from 'lodash/map';
+import { groupByLetter } from '@lib/glossary';
+import { getDocTitles } from '@lib/loadStations';
+
+const entries = _map(await getCollection('glossary'), 'data');
+// Link to a lesson only once its page exists.
+const titles = await getDocTitles();
+const withLessons = _map(entries, (entry) => ({ ...entry, lessonTitle: titles[entry.lesson.replace(/^\/|\/$/g, '')] }));
+const groups = groupByLetter(withLessons);
+---
+
+<StarlightPage frontmatter={{ title: 'Glossary', description: 'Every term the lessons define, in one list.' }} hasSidebar={false}>
+  <div class="hbh-glossary">
+    <label for="glossary-filter">Filter terms</label>
+    <input id="glossary-filter" type="search" autocomplete="off" placeholder="Try NAT, 502 or subnet" />
+    <p class="hbh-hint" id="glossary-status" role="status">{entries.length} terms</p>
+
+    <nav class="hbh-letters" aria-label="Jump to letter">
+      {groups.map((group) => <a href={`#letter-${group.letter === '#' ? 'other' : group.letter}`}>{group.letter}</a>)}
+    </nav>
+
+    {
+      groups.map((group) => (
+        <section class="hbh-glossary-group" data-glossary-group>
+          <h2 id={`letter-${group.letter === '#' ? 'other' : group.letter}`}>{group.letter}</h2>
+          <dl>
+            {group.items.map((entry) => (
+              <div class="hbh-glossary-entry" id={entry.id} data-glossary-entry data-term={entry.term} data-short={entry.short}>
+                <dt>{entry.term}</dt>
+                <dd>
+                  {entry.short}
+                  {entry.lessonTitle && (
+                    <>
+                      {' '}
+                      <a href={entry.lesson}>More in {entry.lessonTitle}</a>
+                    </>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))
+    }
+  </div>
+
+  <script>
+    import _forEach from 'lodash/forEach';
+    import _reject from 'lodash/reject';
+    import _some from 'lodash/some';
+    import { matchesQuery } from '@lib/glossary';
+
+    const input = document.querySelector<HTMLInputElement>('#glossary-filter');
+    const status = document.querySelector<HTMLElement>('#glossary-status');
+    const entries = [...document.querySelectorAll<HTMLElement>('[data-glossary-entry]')];
+    const groups = [...document.querySelectorAll<HTMLElement>('[data-glossary-group]')];
+
+    input?.addEventListener('input', () => {
+      _forEach(entries, (entry) => {
+        entry.hidden = !matchesQuery({
+          item: { id: entry.id, term: entry.dataset.term ?? '', short: entry.dataset.short ?? '' },
+          query: input.value,
+        });
+      });
+      _forEach(groups, (group) => {
+        group.hidden = !_some(group.querySelectorAll<HTMLElement>('[data-glossary-entry]'), (entry) => !entry.hidden);
+      });
+      const shown = _reject(entries, (entry) => entry.hidden).length;
+      if (status) status.textContent = shown === 0 ? 'No terms match.' : `${shown} of ${entries.length} terms`;
+    });
+  </script>
+</StarlightPage>

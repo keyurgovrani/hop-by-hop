@@ -1,0 +1,12 @@
+---
+const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
+---
+
+<a href={siteTitleHref} class="hbh-site-title">
+  <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden="true">
+    <path d="M4 15h7l6-10h7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+    <circle cx="4" cy="15" r="3" fill="var(--hbh-page)" stroke="currentColor" stroke-width="2"></circle>
+    <circle cx="24" cy="5" r="3" fill="var(--hbh-page)" stroke="currentColor" stroke-width="2"></circle>
+  </svg>
+  <span translate="no">{siteTitle}</span>
+</a>

@@ -1,0 +1,19 @@
+---
+import type { FigureProps as Props } from './types';
+
+const { title, caption } = Astro.props;
+// Hand-drawn SVG draws arrowheads with marker-end="url(#hbh-arrowhead)". The marker sits
+// off-screen at zero size instead of display:none, which stops browsers drawing it.
+---
+
+<figure class="hbh-figure not-content">
+  <div class="hbh-figure-scroll" role="img" aria-label={title}><slot /></div>
+  <figcaption>{caption}</figcaption>
+  <svg class="hbh-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <marker id="hbh-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+        <path class="hbh-arrowhead" d="M0 1L9 5L0 9z"></path>
+      </marker>
+    </defs>
+  </svg>
+</figure>

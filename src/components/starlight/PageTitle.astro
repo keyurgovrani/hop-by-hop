@@ -1,0 +1,53 @@
+---
+import LineBullet from '@components/LineBullet.astro';
+import { LINES_BY_ID } from '@data/lines';
+import { getAllStations } from '@lib/loadStations';
+import { lineIdOf, locateStation } from '@lib/stations';
+
+const { entry } = Astro.locals.starlightRoute;
+const { title, express } = entry.data;
+const lineId = lineIdOf(entry.id);
+const line = lineId && LINES_BY_ID[lineId];
+const stations = lineId ? (await getAllStations())[lineId] : [];
+const { index, total, next } = locateStation({ stations, id: entry.id });
+const isStation = index >= 0;
+const isLineOverview = lineId === entry.id;
+const connections = isStation ? stations[index].connections : [];
+---
+
+{
+  line && (isStation || isLineOverview) ? (
+    <header class="hbh-lesson-head">
+      <p class="hbh-lesson-line">
+        <LineBullet line={line.id} />
+        <a href={`/${line.id}/`}>{line.name}</a>
+        <span>{isStation ? `Stop ${index + 1} of ${total}` : 'Line overview'}</span>
+      </p>
+      <h1 id="_top">{title}</h1>
+      {connections.length > 0 && (
+        <p class="hbh-lesson-meta">
+          Interchange
+          {connections.map((connected) => (
+            <a class="hbh-chip" href={`/${connected}/`}>
+              <LineBullet line={connected} size="sm" />
+              {connected === 'express' && express ? `Express route, stop ${express}` : LINES_BY_ID[connected].name}
+            </a>
+          ))}
+        </p>
+      )}
+      {isStation && (
+        <p class="hbh-lesson-meta">
+          {next ? (
+            <>
+              Next stop <a href={next.href}>{next.title}</a>
+            </>
+          ) : (
+            'Last stop on this line'
+          )}
+        </p>
+      )}
+    </header>
+  ) : (
+    <h1 id="_top" class="hbh-plain-title">{title}</h1>
+  )
+}

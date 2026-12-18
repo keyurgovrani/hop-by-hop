@@ -1,0 +1,13 @@
+---
+import Default from '@astrojs/starlight/components/Head.astro';
+import { LINES } from '@data/lines';
+import { lineColourCss } from '@lib/lineCss';
+import { lineIdOf } from '@lib/stations';
+
+// Colours for every line come from lines.ts. A page inside a line folder takes that line as its accent.
+const lineId = lineIdOf(Astro.locals.starlightRoute.entry.id);
+const css = lineColourCss(LINES) + (lineId ? `:root{--hbh-line-current:var(--hbh-line-${lineId})}` : '');
+---
+
+<Default><slot /></Default>
+<style is:inline set:html={css}></style>

@@ -1,0 +1,13 @@
+---
+import { getEntry } from 'astro:content';
+import type { TermProps as Props } from './types';
+
+const { id } = Astro.props;
+const entry = await getEntry('glossary', id);
+if (!entry) throw new Error(`Unknown glossary id "${id}". Add it to src/content/glossary/<line>.yaml.`);
+const { term, short } = entry.data;
+---
+
+<span class="hbh-term" tabindex="0" role="note" aria-label={`${term}: ${short}`} data-tip={short}
+  ><slot>{term}</slot></span
+>

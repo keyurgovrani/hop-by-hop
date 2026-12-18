@@ -1,20 +1,25 @@
 import react from '@astrojs/react';
 import starlight from '@astrojs/starlight';
+import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import { LINES } from './src/data/lines.ts';
 
 export default defineConfig({
+  devToolbar: { enabled: false },
+  vite: { plugins: [tailwindcss()] },
   integrations: [
     starlight({
       title: 'Hop by Hop',
       description: 'Follow one request from your browser to a pod, and back.',
       favicon: '/favicon.svg',
       // One sidebar group per line folder, sorted by sidebar.order.
-      sidebar: LINES.map((line) => ({ label: line.name, autogenerate: { directory: line.id } })),
+      sidebar: LINES.map((line) => ({ label: line.name, items: [{ autogenerate: { directory: line.id } }] })),
       tableOfContents: false,
       lastUpdated: false,
       credits: false,
       customCss: [
+        // Tailwind first, so its layer order is declared before Starlight's own layers.
+        './src/styles/tailwind.css',
         '@fontsource-variable/overpass/index.css',
         '@fontsource-variable/overpass-mono/index.css',
         './src/styles/theme.css',

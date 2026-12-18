@@ -1,0 +1,10 @@
+---
+import type { FrontendTermsProps as Props } from './types';
+
+const { to } = Astro.props;
+---
+
+<aside class="hbh-frontend-terms not-content">
+  <p class="hbh-frontend-terms-title">If you know {to}</p>
+  <div class="hbh-frontend-terms-body"><slot /></div>
+</aside>

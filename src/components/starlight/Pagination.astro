@@ -1,0 +1,29 @@
+---
+import LineBullet from '@components/LineBullet.astro';
+import { lineIdOf } from '@lib/stations';
+
+const { prev, next } = Astro.locals.starlightRoute.pagination;
+const stops = [
+  { link: prev, rel: 'prev', label: 'Previous stop' },
+  { link: next, rel: 'next', label: 'Next stop' },
+].filter((stop) => stop.link);
+---
+
+{
+  stops.length > 0 && (
+    <nav class="hbh-stops print:hidden" aria-label="Previous and next stop">
+      {stops.map(({ link, rel, label }) => {
+        const lineId = lineIdOf(link!.href.replace(/^\/|\/$/g, ''));
+        return (
+          <a href={link!.href} rel={rel}>
+            <span class="hbh-stop-label">{label}</span>
+            <span class="hbh-stop-title">
+              {lineId && <LineBullet line={lineId} size="sm" />}
+              {link!.label}
+            </span>
+          </a>
+        );
+      })}
+    </nav>
+  )
+}
