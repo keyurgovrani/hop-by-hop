@@ -12,8 +12,15 @@ interface Props {
 
 // At phone width the map is a list. Each line is one collapsible strip, drawn like the line rail.
 const { stations, expressStops } = Astro.props;
+// The two express rows share the X bullet, so each gets a line of text that says how it differs.
+// The tour is the first station on the express line. The rest are case files.
+const caseFileCount = Math.max((stations.express?.length ?? 0) - 1, 0);
+const expressNotes: Record<string, string> = {
+  'express-stops': 'The hops one request passes through, in order. Each stop opens its lesson on another line.',
+  express: `The guided tour, then ${caseFileCount} case files. Each case file starts from a symptom and traces it to its cause.`,
+};
 const strips = [
-  { id: 'express-stops', name: 'Express stops', bullet: 'express', track: 'var(--hbh-line-express)', double: true, items: expressStops },
+  { id: 'express-stops', name: 'Request path', bullet: 'express', track: 'var(--hbh-line-express)', double: true, items: expressStops },
   ..._map(LINES, (line) => ({ id: line.id, name: line.name, bullet: line.id, track: `var(--hbh-line-${line.id})`, double: line.style === 'double', items: stations[line.id] ?? [] })),
 ];
 ---
@@ -24,7 +31,10 @@ const strips = [
       <details class="hbh-strip">
         <summary>
           <LineBullet line={strip.bullet as LineId} size="lg" />
-          <span class="hbh-strip-name">{strip.name}</span>
+          <span class="hbh-strip-text">
+            <span class="hbh-strip-name">{strip.name}</span>
+            {expressNotes[strip.id] && <span class="hbh-strip-note">{expressNotes[strip.id]}</span>}
+          </span>
           <span class="hbh-strip-count">{stationCount(strip.items.length)}</span>
         </summary>
         <div class="hbh-rail" style={`--track:${strip.track}`} data-style={strip.double ? 'double' : undefined}>
@@ -50,3 +60,17 @@ const strips = [
     ))
   }
 </div>
+
+<style>
+  .hbh-strip-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .hbh-strip-note {
+    color: var(--hbh-muted);
+    font-size: var(--hbh-step-0);
+    line-height: 1.35;
+  }
+</style>
