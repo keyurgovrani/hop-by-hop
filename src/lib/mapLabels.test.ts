@@ -1,6 +1,6 @@
 import _map from 'lodash/map';
 import { describe, expect, it } from 'vitest';
-import { stationCount, stationName, stationTip } from './mapLabels';
+import { stationCount, stationName } from './mapLabels';
 import type { Station } from './stations';
 
 const lineNames = { network: 'Network', cloud: 'Cloud', security: 'Security', express: 'Express route' };
@@ -13,19 +13,12 @@ describe('stationCount', () => {
 });
 
 describe('stationName', () => {
-  it('names the lines an interchange connects to', () => {
-    expect(stationName({ station: { ...station, connections: ['cloud', 'security'] }, role: 'lane', lineNames })).toBe('NAT, interchange with Cloud and Security');
-    expect(stationName({ station: { ...station, connections: ['cloud'] }, role: 'lane', lineNames })).toBe('NAT, interchange with Cloud');
+  it('names the lesson, its line and the lines an interchange connects to', () => {
+    expect(stationName({ station: { ...station, connections: ['cloud', 'security'] }, role: 'lane', lineNames })).toBe('NAT, Network line, interchange with Cloud and Security');
+    expect(stationName({ station: { ...station, connections: ['cloud'] }, role: 'lane', lineNames })).toBe('NAT, Network line, interchange with Cloud');
   });
-  it('leaves a plain station as its title and numbers an express stop', () => {
-    expect(stationName({ station, role: 'lane', lineNames })).toBe('NAT');
-    expect(stationName({ station, role: 'stop', stop: 4, lineNames })).toBe('Express stop 4, NAT');
-  });
-});
-
-describe('stationTip', () => {
-  it('puts the place first and the lesson summary after it', () => {
-    expect(stationTip({ station, role: 'lane', lineNames, description: 'How a router rewrites addresses' })).toBe('Network line. How a router rewrites addresses');
-    expect(stationTip({ station, role: 'stop', stop: 4, lineNames })).toBe('Express route, stop 4, Network line');
+  it('names the line of a plain station and numbers an express stop', () => {
+    expect(stationName({ station, role: 'lane', lineNames })).toBe('NAT, Network line');
+    expect(stationName({ station, role: 'stop', stop: 4, lineNames })).toBe('Express stop 4, NAT, Network line');
   });
 });
