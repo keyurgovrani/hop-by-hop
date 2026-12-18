@@ -153,12 +153,12 @@ Terminal 1 printed the raw request. Nothing checked the header. Any client can c
       id: 'xff-trust',
       question: 'Your app sits behind one load balancer that appends to `X-Forwarded-For`. A request arrives with `X-Forwarded-For: 203.0.113.99, 198.51.100.7`. Which address is the real caller?',
       options: [
-        '`203.0.113.99`, the leftmost entry',
         '`198.51.100.7`, the entry your load balancer added',
-        'Neither, the header is always empty',
         'The load balancer\'s own address',
+        'Neither, the header is always empty',
+        '`203.0.113.99`, the leftmost entry',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'Your load balancer appended the address that connected to it, `198.51.100.7`. The client wrote `203.0.113.99` itself, so it may be fake.',
     },
     {
@@ -177,12 +177,12 @@ Terminal 1 printed the raw request. Nothing checked the header. Any client can c
       id: 'wrong-scheme',
       question: 'A reverse proxy ends HTTPS and calls the app over plain HTTP. The app now redirects users to `http://` links. What fixes it?',
       options: [
-        'Turn off TLS at the proxy',
         'Make the app read `X-Forwarded-Proto` from its trusted proxy',
+        'Turn off TLS at the proxy',
         'Add a CORS header',
         'Switch the app to HTTP/2',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'The app only sees the plain HTTP hop. The proxy tells it the original scheme in `X-Forwarded-Proto`.',
     },
   ]}

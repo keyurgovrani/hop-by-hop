@@ -134,8 +134,8 @@ docker run --rm -p 5173:5173 -v "$(pwd)/src":/app/src shop-web-dev
     {
       id: 'restart-versus-remove',
       question: 'An app writes uploads to `/app/uploads` with nothing mounted. After which action are the uploads gone?',
-      options: ['`docker restart`', '`docker stop` then `docker start`', '`docker rm` and a new `docker run`', 'Reading the logs'],
-      answer: 2,
+      options: ['Reading the logs', '`docker stop` then `docker start`', '`docker restart`', '`docker rm` and a new `docker run`'],
+      answer: 3,
       explanation: 'Restart and stop keep the writable layer. Removing the container deletes it, and a new container starts empty.',
     },
     {

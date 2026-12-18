@@ -172,12 +172,12 @@ Each line is one step. `build` and `stage-1` name the two stages, because the se
       id: 'shell-form',
       question: 'With `CMD npm start`, `docker stop` always waits 10 seconds before the app dies. What is the first fix?',
       options: [
-        'Add `EXPOSE`',
         'Use the exec form, such as `CMD ["node", "dist/server.js"]`',
-        'Run the container with `-d`',
         'Add `.env` to `.dockerignore`',
+        'Run the container with `-d`',
+        'Add `EXPOSE`',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'The shell form runs a shell that does not pass the stop signal on. The exec form makes Node.js the process that receives it. Node.js still needs a SIGTERM handler or `--init` to act on it.',
     },
     {
@@ -197,11 +197,11 @@ Each line is one step. `build` and `stage-1` name the two stages, because the se
       question: 'Why put `node_modules` in `.dockerignore` when the image runs `npm ci` anyway?',
       options: [
         'Docker cannot copy folders',
-        'Your local packages may be built for another operating system, and sending them slows every build',
         'npm refuses to run if `node_modules` exists',
+        'Your local packages may be built for another operating system, and sending them slows every build',
         'It makes the tag shorter',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'The image should install its own Linux packages. Sending your laptop copy wastes time and can overwrite the right ones.',
     },
   ]}

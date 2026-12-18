@@ -40,7 +40,7 @@
   lesson: /security/firewalls/
 - id: shared-ip-range
   term: Shared address range
-  short: A block of public addresses that many customers of one provider send traffic from, such as a CI service's runner range.
+  short: A block of public addresses that many customers of one provider send traffic from, such as the runner range of a continuous integration (CI) service.
   lesson: /security/ip-allowlisting/
 - id: waf
   term: WAF
@@ -48,11 +48,11 @@
   lesson: /security/waf/
 - id: managed-rule-group
   term: Managed rule group
-  short: A set of WAF rules a vendor writes and updates for you, such as rules against SQL injection or oversized bodies.
+  short: A set of web application firewall (WAF) rules a vendor writes and updates for you, such as rules against SQL injection or oversized bodies.
   lesson: /security/waf/
 - id: waf-exception
   term: WAF exception
-  short: A narrow change that stops one WAF rule from acting on one known kind of request, while every other rule still runs.
+  short: A narrow change that stops one web application firewall (WAF) rule from acting on one known kind of request, while every other rule still runs.
   lesson: /security/waf/
 - id: ddos
   term: DDoS
@@ -76,7 +76,7 @@
   lesson: /security/secure-web-gateways/
 - id: secure-web-gateway
   term: Secure web gateway
-  short: A corporate proxy that web traffic from company devices passes through, so policy and malware checks apply to it.
+  short: A corporate forward proxy that web traffic from company devices passes through, so policy and malware checks apply to it.
   lesson: /security/secure-web-gateways/
 - id: tls-inspection
   term: TLS inspection
@@ -112,7 +112,7 @@
   lesson: /security/encryption/
 - id: envelope-encryption
   term: Envelope encryption
-  short: Encrypt data with a fresh data key, then encrypt that data key with a master key held in a KMS.
+  short: Encrypt data with a fresh data key, then encrypt that data key with a master key held in a key management service (KMS).
   lesson: /security/encryption/
 - id: mtls
   term: mTLS
@@ -140,5 +140,5 @@
   lesson: /security/dns-security/
 - id: bastion-host
   term: Bastion host
-  short: One hardened machine that is the only way in from outside to private servers and tools.
+  short: One hardened machine that is the only way in from outside to private servers and tools. Also called a jump host.
   lesson: /security/exposed-admin-tools/

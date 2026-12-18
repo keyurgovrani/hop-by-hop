@@ -152,12 +152,12 @@ aws kms generate-data-key --key-id alias/shop-data --key-spec AES_256
       id: 'tls-both',
       question: 'Why does TLS use both asymmetric and symmetric keys?',
       options: [
-        'Asymmetric keys prove identity and agree on a key, and the faster symmetric key encrypts the data',
-        'Symmetric keys are only for IPv6',
-        'It encrypts each byte twice',
-        'Asymmetric keys are faster',
+        'It encrypts each byte twice, once with each key, so one broken key is not enough',
+        'Asymmetric keys agree on a key, and the faster symmetric key encrypts the data',
+        'Symmetric keys work only on IPv6, so IPv4 needs asymmetric ones',
+        'Asymmetric keys are faster, so they carry the bulk of the data',
       ],
-      answer: 0,
+      answer: 1,
       explanation: 'Asymmetric operations are slow but need no shared secret. They set up a symmetric key that does the bulk work.',
     },
     {
@@ -165,11 +165,11 @@ aws kms generate-data-key --key-id alias/shop-data --key-spec AES_256
       question: 'The database disk is encrypted at rest. An injection bug in the app dumps the users table. Did encryption at rest help?',
       options: [
         'Yes, the dump is encrypted',
+        'Only for backups',
         'No, the app reads the data already decrypted',
         'Yes, if the key is long',
-        'Only for backups',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'Encryption at rest protects the stored disk. A query through the app gets the decrypted data.',
     },
     {

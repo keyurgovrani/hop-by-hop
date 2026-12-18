@@ -119,12 +119,12 @@ The numbers multiply. 60 requests in groups of six make ten rounds. Each round c
       id: 'stalled-meaning',
       question: 'Most of a request\'s time shows as `Stalled` in DevTools, and the protocol is HTTP/1.1. What is the likely reason?',
       options: [
-        'The server is slow to answer',
-        'Six connections to the host are already busy, so the request waits for one',
-        'DNS failed and was retried',
-        'The certificate is invalid',
+        'Six connections to the host are busy, so it waits in a queue',
+        'The server is slow to send the first byte',
+        'The DNS lookup is slow for this customer',
+        'The customer\'s gateway scans each response',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'On HTTP/1.1 Chrome opens at most six connections per host, and each carries one request at a time. Extra requests queue in the browser.',
     },
     {

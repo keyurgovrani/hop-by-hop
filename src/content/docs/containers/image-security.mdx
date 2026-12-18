@@ -148,24 +148,24 @@ The top digest names the whole list. Each entry under `Manifests` is one build w
       id: 'non-root-why',
       question: 'Why add `USER node` to a Node.js image that listens on port 3000?',
       options: [
-        'Node.js refuses to run as root',
         'If the app is broken into, the attacker gets a normal user instead of root',
+        'Node.js refuses to run as root',
         'It makes the image smaller',
         'Ports below 4000 need a non-root user',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'A non-root user limits what an attacker can change and makes escaping the container harder. Port 3000 needs no root.',
     },
     {
       id: 'arm-laptop',
       question: 'You build on an arm64 laptop and push. An amd64 server fails with `exec format error`. What fixes it?',
       options: [
-        'Use a different tag',
         'Build with `--platform linux/amd64,linux/arm64`',
+        'Use a different tag',
         'Run the container with `--rm`',
         'Add `EXPOSE`',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'The image only had an arm64 build. A multi-platform build adds the amd64 one under the same name.',
     },
     {
@@ -173,11 +173,11 @@ The top digest names the whole list. Each entry under `Manifests` is one build w
       question: 'A new CVE is announced in a popular library. What does an SBOM per image let you do?',
       options: [
         'Fix the CVE automatically',
-        'Find which images ship that library without pulling and scanning each one',
         'Block the CVE at the firewall',
+        'Find which images ship that library without pulling and scanning each one',
         'Make the image multi-platform',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'An SBOM is the list of what is inside. Searching the lists answers "where do we ship this" quickly.',
     },
   ]}

@@ -152,12 +152,12 @@ registry.example.com/shop/shop-web@sha256:7e2b4c9d1a6f3e8b0c5d2a7f9e1b4c6d8a3f5e
       id: 'layer-exists',
       question: 'A push prints `Layer already exists` for most layers. What does that tell you?',
       options: [
-        'The push failed',
         'The registry already had those layers, so Docker skipped uploading them',
-        'Someone else pushed the same tag',
         'The image has no new code',
+        'Someone else pushed the same tag',
+        'The push failed',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'Layers are named by digest. The registry only needs the ones it does not have, usually your code layers.',
     },
     {

@@ -140,8 +140,8 @@ Both windows must be over the line. The 1-hour window proves the problem is real
     {
       id: 'sla-vs-slo',
       question: 'A contract promises 99.5 percent uptime, with service credits if it is missed. The team targets 99.9 percent internally. Which is the SLA?',
-      options: ['99.9 percent', '99.5 percent', 'Both', 'Neither, they are SLIs'],
-      answer: 1,
+      options: ['99.9 percent', 'Both', 'Neither, they are SLIs', '99.5 percent'],
+      answer: 3,
       explanation: 'The SLA is the one with consequences. The tighter internal target is the SLO, which warns the team early.',
     },
     {
@@ -163,11 +163,11 @@ Both windows must be over the line. The 1-hour window proves the problem is real
       question: 'Which alert most deserves to wake someone at night?',
       options: [
         'CPU above 85 percent on one node for 5 minutes',
+        'A new version was deployed',
         'Disk 70 percent full',
         'Checkout errors burning the monthly budget 14 times too fast for the last hour',
-        'A new version was deployed',
       ],
-      answer: 2,
+      answer: 3,
       explanation: 'It is a symptom users feel, it is happening now, and at that pace the budget runs out in about two days.',
     },
   ]}

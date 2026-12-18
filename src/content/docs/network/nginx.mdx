@@ -262,8 +262,8 @@ sudo tail -n 1 /var/log/nginx/error.log
     {
       id: 'trailing-slash',
       question: 'Inside `location /api/`, you change `proxy_pass http://shop_api;` to `proxy_pass http://shop_api/;`. What path does the backend get for `/api/cart`?',
-      options: ['`/api/cart`', '`/cart`', '`/api/api/cart`', '`/`'],
-      answer: 1,
+      options: ['`/api/cart`', '`/`', '`/api/api/cart`', '`/cart`'],
+      answer: 3,
       explanation: 'With a path in `proxy_pass`, nginx replaces the matched `/api/` with that path, so `/api/cart` becomes `/cart`.',
     },
     {
@@ -271,11 +271,11 @@ sudo tail -n 1 /var/log/nginx/error.log
       question: 'Users see `502 Bad Gateway`. `error.log` says `connect() failed (111: Connection refused) while connecting to upstream`. What do you check next?',
       options: [
         'The TLS certificate',
-        'Whether the app is running and listening on the port in the `upstream` field',
         'The browser cache',
+        'Whether the app is running and listening on the port in the `upstream` field',
         'The DNS record for shop.example.com',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'A refused connection usually means the backend machine answered but no program listens on that port. The `upstream` field names the address and port nginx tried.',
     },
     {
@@ -283,11 +283,11 @@ sudo tail -n 1 /var/log/nginx/error.log
       question: 'How did the ingress-nginx controller relate to the nginx in this lesson?',
       options: [
         'It was a different server that only shared the name',
+        'It only worked with Gateway API',
         'It turned Ingress objects into an nginx config and ran plain nginx with it',
         'It replaced nginx with Kubernetes Services',
-        'It only worked with Gateway API',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'The controller watched the cluster, wrote location blocks from Ingress rules, and reloaded nginx when the rules changed.',
     },
   ]}

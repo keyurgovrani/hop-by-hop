@@ -43,8 +43,8 @@
   short: Out of memory killed. The reason Kubernetes shows when a container went over its memory limit, with exit code 137.
   lesson: /kubernetes/health-and-resources/
 - id: hpa
-  term: Horizontal Pod Autoscaler
-  short: HPA. A Kubernetes object that raises or lowers a Deployment's replica count to keep a metric, such as CPU use, near a target.
+  term: HPA
+  short: Horizontal Pod Autoscaler. A Kubernetes object that raises or lowers a Deployment's replica count to keep a metric, such as CPU use, near a target.
   lesson: /kubernetes/scaling/
 - id: metrics-server
   term: metrics-server
@@ -63,7 +63,7 @@
   short: A workload kind that runs one pod on every node, or on every node that matches a rule. Used for per-machine agents.
   lesson: /kubernetes/workload-types/
 - id: job
-  term: Job
+  term: Job (Kubernetes)
   short: A workload kind that runs pods until a set number finish with success, retrying failures up to a limit.
   lesson: /kubernetes/workload-types/
 - id: cronjob
@@ -76,11 +76,11 @@
   lesson: /kubernetes/workload-types/
 - id: persistent-volume
   term: PersistentVolume
-  short: PV. A piece of real storage, such as one cloud disk, described as a cluster object that outlives any pod.
+  short: A piece of real storage, such as one cloud disk, described as a cluster object that outlives any pod. Shortened to PV.
   lesson: /kubernetes/storage/
 - id: persistent-volume-claim
   term: PersistentVolumeClaim
-  short: PVC. An app's request for storage of a given size and access mode. Kubernetes binds it to one PersistentVolume.
+  short: An app's request for storage of a given size and access mode. Kubernetes binds it to one PersistentVolume. Shortened to PVC.
   lesson: /kubernetes/storage/
 - id: storage-class
   term: StorageClass
@@ -116,7 +116,7 @@
   lesson: /kubernetes/network-policies/
 - id: ip-block
   term: ipBlock
-  short: The part of a network policy rule that picks an address range in CIDR form, used for traffic to or from outside the cluster.
+  short: The part of a network policy rule that picks an address range, such as 203.0.113.0/24, used for traffic to or from outside the cluster.
   lesson: /kubernetes/network-policies/
 - id: kubernetes-role
   term: Role (Kubernetes)

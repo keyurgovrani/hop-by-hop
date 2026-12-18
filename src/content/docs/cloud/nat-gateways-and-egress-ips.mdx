@@ -153,20 +153,20 @@ Two gateways means two egress addresses, and a gateway with extra addresses list
     {
       id: 'partner-sees',
       question: 'A pod at `10.0.1.11` calls a partner through a NAT gateway whose public address is `203.0.113.10`. Which source address does the partner log?',
-      options: ['10.0.1.11', '203.0.113.10', 'The address of the internet gateway', 'The address of the node that runs the pod'],
-      answer: 1,
+      options: ['The address of the internet gateway', '10.0.1.11', '203.0.113.10', 'The address of the node that runs the pod'],
+      answer: 2,
       explanation: 'The NAT gateway rewrites the source to its own public address. Private addresses never reach the internet.',
     },
     {
       id: 'inbound-blocked',
       question: 'Why can a partner not open a new connection to your pod through the NAT gateway?',
       options: [
-        'The NAT gateway encrypts every packet',
         'A new incoming connection matches no entry in the gateway table, so it is dropped',
+        'The NAT gateway encrypts every packet',
         'Partners are not allowed to use port 443',
         'The internet gateway blocks all inbound traffic to every subnet',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'The gateway only knows where to send replies to connections it opened. A connection that starts outside has nowhere to go.',
     },
     {
@@ -174,11 +174,11 @@ Two gateways means two egress addresses, and a gateway with extra addresses list
       question: 'Your VPC has a NAT gateway in each of two zones. The partner allowlisted one address. What happens?',
       options: [
         'Every call works, because both gateways share one address',
-        'Every call fails',
         'Calls from pods in one zone work and calls from the other zone fail',
         'The NAT gateways merge into one',
+        'Every call fails',
       ],
-      answer: 2,
+      answer: 1,
       explanation: 'Each gateway has its own public address. Pods leave through the gateway in their own zone, so only half the traffic matches the allowlist.',
     },
     {
@@ -187,10 +187,10 @@ Two gateways means two egress addresses, and a gateway with extra addresses list
       options: [
         'Inbound traffic from users to the load balancer',
         'DNS lookups inside the VPC',
-        'Calls to partners that allowlist your old egress IP',
         'Traffic between pods in the same subnet',
+        'Calls to partners that allowlist your old egress IP',
       ],
-      answer: 2,
+      answer: 3,
       explanation: 'Only outbound internet traffic goes through the NAT gateway. Its new address no longer matches what partners allow.',
     },
   ]}

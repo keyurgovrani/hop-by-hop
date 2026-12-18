@@ -177,11 +177,11 @@ This is a refresh-only plan, so Terraform will not take any actions to undo thes
       question: 'The state file is deleted, but every resource still exists. What does the next `terraform plan` propose?',
       options: [
         'Nothing, because the resources already exist',
-        'Creating every resource again, since Terraform no longer knows they are its own',
         'Deleting every resource',
+        'Creating every resource again, since Terraform no longer knows they are its own',
         'Rebuilding the state automatically from git',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'State is how Terraform links a block in your files to a real resource. Without it, every block looks new.',
     },
     {
@@ -189,11 +189,11 @@ This is a refresh-only plan, so Terraform will not take any actions to undo thes
       question: 'Someone fixed a setting by hand in the console. What happens on the next normal `terraform apply`?',
       options: [
         'Terraform keeps the manual change',
-        'Terraform sets the value back to what the files say',
         'Terraform refuses to run',
+        'Terraform sets the value back to what the files say',
         'Terraform deletes the resource',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'The files are the source of truth. To keep a manual change, put it in the files too.',
     },
     {
@@ -201,11 +201,11 @@ This is a refresh-only plan, so Terraform will not take any actions to undo thes
       question: 'Why does a shared backend lock the state while a run is going?',
       options: [
         'To make plans faster',
-        'So two runs cannot change the same resources and write conflicting state',
-        'To hide the state from other people',
         'Because the cloud API allows one caller at a time',
+        'To hide the state from other people',
+        'So two runs cannot change the same resources and write conflicting state',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'Two applies at once could each act on stale state and overwrite each other. The lock makes runs take turns.',
     },
     {

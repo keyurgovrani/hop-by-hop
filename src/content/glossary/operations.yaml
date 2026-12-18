@@ -205,8 +205,8 @@
   short: A proxy's reply when its upstream did not answer before the proxy's timeout ran out.
   lesson: /operations/reading-http-errors/
 - id: ttfb
-  term: Time to first byte (TTFB)
-  short: The time from sending a request until the first byte of the response arrives. It includes one round trip and the server's work.
+  term: TTFB
+  short: Time to first byte. The time from sending a request until the first byte of the response arrives. It includes one round trip and the server's work.
   lesson: /operations/performance-and-latency/
 - id: request-queueing
   term: Request queueing
@@ -234,7 +234,7 @@
   lesson: /operations/incidents-and-postmortems/
 - id: disaster-recovery
   term: Disaster recovery
-  short: The plan and setup for getting a service and its data back after a large failure, such as losing a zone, a region or a database.
+  short: The plan and setup for getting a service and its data back after a large failure, such as losing a zone, a region or a database. Shortened to DR.
   lesson: /operations/backups-and-disaster-recovery/
 - id: rpo
   term: RPO

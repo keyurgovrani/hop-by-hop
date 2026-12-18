@@ -198,23 +198,23 @@ ResolvedRefs=True ResolvedRefs
       question: 'Your HTTPRoute in `shop` names the Gateway in `infra`, but it is not accepted. What is the most likely missing piece?',
       options: [
         'A LoadBalancer Service in shop',
-        'The Gateway listener does not allow routes from the shop namespace',
-        'An Ingress for the same host',
         'A second GatewayClass',
+        'An Ingress for the same host',
+        'The Gateway listener does not allow routes from the shop namespace',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'Attachment needs both sides. The route points at the Gateway, and the listener `allowedRoutes` must include the route namespace.',
     },
     {
       id: 'who-owns-tls',
       question: 'In Gateway API, where is the TLS certificate for `shop.example.com` configured?',
       options: [
-        'On the HTTPRoute',
         'On the Gateway listener',
+        'On the HTTPRoute',
         'On the Service',
         'On the GatewayClass',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'TLS is a property of the listener, so the team that owns the Gateway owns the certificate.',
     },
     {
@@ -222,11 +222,11 @@ ResolvedRefs=True ResolvedRefs
       question: 'You want 10% of `/api` traffic to go to a new Service. How do you do it in Gateway API?',
       options: [
         'Add a controller-specific annotation',
-        'List both Services in `backendRefs` with weights 90 and 10',
         'Create a second Gateway',
+        'List both Services in `backendRefs` with weights 90 and 10',
         'It is not possible',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'Weights on `backendRefs` are part of the spec, where Ingress needed annotations.',
     },
     {
@@ -234,11 +234,11 @@ ResolvedRefs=True ResolvedRefs
       question: 'An HTTPRoute rule has `backendRefs` but no `matches`. Which requests does it catch?',
       options: [
         'None',
-        'Every request, as a prefix match on `/`',
         'Only `/` exactly',
         'Only requests with no path',
+        'Every request, as a prefix match on `/`',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'A rule with no `matches` defaults to a `PathPrefix` match on `/`. More specific rules still win.',
     },
   ]}

@@ -141,8 +141,8 @@ kubectl run curl-test -n shop --rm -i -q --restart=Never --image=curlimages/curl
     {
       id: 'port-vs-targetport',
       question: 'A Service has `port: 80` and `targetPort: 8080`. Which port does your Node.js app listen on?',
-      options: ['80', '8080', 'Both', 'A port from 30000 to 32767'],
-      answer: 1,
+      options: ['A port from 30000 to 32767', '80', 'Both', '8080'],
+      answer: 3,
       explanation: '`targetPort` is the container side. Callers use 80, and the Service sends their traffic to 8080 on the pod.',
     },
     {
@@ -150,11 +150,11 @@ kubectl run curl-test -n shop --rm -i -q --restart=Never --image=curlimages/curl
       question: 'The pods run fine, but the Service has no endpoints. What is the most likely cause?',
       options: [
         'The Service type is ClusterIP',
-        'The Service selector does not match the pod labels',
-        'The cluster DNS is down',
         'The port is too low',
+        'The cluster DNS is down',
+        'The Service selector does not match the pod labels',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'Endpoints come from pods that match the selector. A label mismatch leaves the list empty.',
     },
     {
@@ -173,12 +173,12 @@ kubectl run curl-test -n shop --rm -i -q --restart=Never --image=curlimages/curl
       id: 'no-path-routing',
       question: 'You want `/api` to go to `shop-api` and `/` to go to `shop-web`. Can a Service do that?',
       options: [
-        'Yes, with two selectors',
-        'No, a Service only sees addresses and ports, so path rules belong in an Ingress or Gateway',
-        'Yes, with targetPort',
-        'Yes, if the type is LoadBalancer',
+        'No. A Service sees only addresses and ports, so paths need an Ingress or Gateway',
+        'Yes, if the type is LoadBalancer, because the cloud load balancer reads the request path',
+        'Yes, with one targetPort for each path',
+        'Yes, with two selectors, one for each path',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'A Service works at layer 4. Reading the URL path needs a layer 7 proxy such as an ingress controller.',
     },
   ]}

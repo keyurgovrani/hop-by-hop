@@ -28,7 +28,7 @@
   lesson: /cloud/managed-kubernetes/
 - id: eks-access-entry
   term: Access entry
-  short: An EKS record that lets one IAM role or user into a cluster and attaches access policies to it, for the whole cluster or chosen namespaces.
+  short: A record in Amazon EKS, the AWS managed Kubernetes service, that lets one AWS role or user into a cluster and attaches access policies to it, for the whole cluster or chosen namespaces.
   lesson: /cloud/managed-kubernetes/
 - id: iam-principal
   term: Principal
@@ -36,15 +36,15 @@
   lesson: /cloud/cloud-iam/
 - id: iam-policy
   term: IAM policy
-  short: A JSON document of statements, each with an Effect of Allow or Deny, a list of actions and the resources they cover.
+  short: A JSON document in a cloud's identity and access management (IAM) system. Each statement in it has an Effect of Allow or Deny, a list of actions and the resources they cover.
   lesson: /cloud/cloud-iam/
 - id: iam-role
   term: IAM role
-  short: An identity with policies attached but no password or long-lived key. A principal assumes it to get temporary credentials.
+  short: An identity in a cloud's identity and access management (IAM) system with policies attached but no password or long-lived key. A person or program assumes it to get temporary credentials.
   lesson: /cloud/cloud-iam/
 - id: trust-policy
   term: Trust policy
-  short: The policy on an IAM role that says which principals may assume it.
+  short: The policy on an identity and access management (IAM) role that says which people or programs may assume it.
   lesson: /cloud/cloud-iam/
 - id: resource-based-policy
   term: Resource-based policy
@@ -64,15 +64,15 @@
   lesson: /network/ip-addresses/
 - id: instance-profile
   term: Instance profile
-  short: The AWS wrapper that attaches one IAM role to an EC2 instance, so the metadata service can hand out that role's credentials.
+  short: The AWS wrapper that attaches one identity and access management (IAM) role to an EC2 virtual machine, so the metadata service can hand out that role's credentials.
   lesson: /cloud/instance-metadata/
 - id: imdsv2
   term: IMDSv2
-  short: Version 2 of the AWS instance metadata service. A caller must PUT for a session token before any GET, which blocks most SSRF attacks.
+  short: Version 2 of the AWS instance metadata service. A caller must PUT for a session token before any GET, which blocks most server-side request forgery (SSRF) attacks.
   lesson: /cloud/instance-metadata/
 - id: hop-limit
   term: Hop limit
-  short: The number of network hops a packet may cross before it is dropped. IMDSv2 sets it to 1 on token replies by default, so they cannot leave the machine.
+  short: The number of routers a packet may cross before it is dropped, which IPv4 calls time to live (TTL). The AWS instance metadata service sets it to 1 on token replies by default, so they cannot leave the machine.
   lesson: /cloud/instance-metadata/
 - id: object-storage
   term: Object storage
@@ -92,7 +92,7 @@
   lesson: /cloud/object-storage/
 - id: infrastructure-as-code
   term: Infrastructure as code
-  short: Describing cloud resources in text files kept in git, and letting a tool such as Terraform create and change the real resources to match.
+  short: Describing cloud resources in text files kept in git, and letting a tool such as Terraform create and change the real resources to match. Shortened to IaC.
   lesson: /cloud/infrastructure-as-code/
 - id: terraform-state
   term: Terraform state

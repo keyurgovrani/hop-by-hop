@@ -129,8 +129,8 @@ monitoring   grafana     LoadBalancer   10.96.88.3     203.0.113.41    80:30080/
     {
       id: 'cia-skimmer',
       question: 'An attacker swaps a script on a third-party CDN so it copies card numbers. Which property failed first?',
-      options: ['Availability', 'Integrity', 'Least privilege', 'Blast radius'],
-      answer: 1,
+      options: ['Availability', 'Least privilege', 'Integrity', 'Blast radius'],
+      answer: 2,
       explanation: 'The script was changed without anyone noticing. That is an integrity failure, and the stolen card numbers then become a confidentiality failure.',
     },
     {
@@ -138,18 +138,18 @@ monitoring   grafana     LoadBalancer   10.96.88.3     203.0.113.41    80:30080/
       question: 'The WAF blocks SQL injection, so a teammate wants to drop parameterised queries. What is the problem?',
       options: [
         'Parameterised queries are slower',
-        'The WAF only works on GET requests',
         'One missed pattern in the WAF would then reach the database with nothing behind it',
         'WAFs cannot read request bodies',
+        'The WAF only works on GET requests',
       ],
-      answer: 2,
+      answer: 1,
       explanation: 'Defence in depth assumes each layer can fail. The WAF matches known patterns. The query code stops injection whatever the pattern looks like.',
     },
     {
       id: 'blast-token',
       question: 'The CI token, the credential your build pipeline uses, deploys the frontend and can also delete databases. Which idea does this break?',
-      options: ['Least privilege', 'Availability', 'Threat modelling', 'Encryption at rest'],
-      answer: 0,
+      options: ['Availability', 'Least privilege', 'Threat modelling', 'Encryption at rest'],
+      answer: 1,
       explanation: 'The token holds far more access than its job needs. If it leaks, the blast radius includes every database.',
     },
     {
@@ -157,11 +157,11 @@ monitoring   grafana     LoadBalancer   10.96.88.3     203.0.113.41    80:30080/
       question: '`ss -tlnp` shows Redis on `0.0.0.0:6379`. What is the smallest fix if only the app on this machine uses it?',
       options: [
         'Add a WAF in front of Redis',
-        'Bind Redis to `127.0.0.1`',
-        'Move Redis to port 6380',
         'Turn on TLS for Redis',
+        'Move Redis to port 6380',
+        'Bind Redis to `127.0.0.1`',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'Binding to loopback closes the door to every other machine. Changing the port only hides it.',
     },
   ]}

@@ -145,32 +145,32 @@ A timeout means nothing answered, which usually means a firewall dropped the pac
     {
       id: 'order-allow-first',
       question: 'Rule 1 allows TCP 22 from anywhere. Rule 2 drops TCP 22 from `198.51.100.0/24`. A packet arrives from `198.51.100.9` to port 22. What happens?',
-      options: ['It is dropped by rule 2', 'It is allowed by rule 1', 'It is rejected with an error', 'The firewall asks the server'],
-      answer: 1,
+      options: ['It is dropped by rule 2', 'The firewall asks the server', 'It is allowed by rule 1', 'It is rejected with an error'],
+      answer: 2,
       explanation: 'The firewall stops at the first match. Rule 1 matches every source, so rule 2 never runs.',
     },
     {
       id: 'stateless-replies',
       question: 'Outbound HTTPS works through a security group but fails through a network ACL with the same outbound rule. Why?',
       options: [
-        'Network ACLs cannot allow port 443',
         'The network ACL is stateless and drops the replies on ephemeral ports',
+        'Network ACLs cannot allow port 443',
         'Security groups encrypt traffic',
         'The network ACL needs a web application firewall',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'A stateless firewall does not remember the connection. Replies arrive on a high port and need their own inbound rule.',
     },
     {
       id: 'timeout-meaning',
       question: '`nc -vz` to a server times out on port 8080. What does that most likely tell you?',
       options: [
-        'No program listens on 8080',
         'A firewall dropped the packet',
+        'No program listens on 8080',
         'DNS failed',
         'The certificate expired',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'No program listening gives an instant `Connection refused`. Silence until the timeout means something dropped the packet.',
     },
   ]}

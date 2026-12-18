@@ -121,8 +121,8 @@ x-trace-id: 0af7651916cd43dd8448eb211c80319c
     {
       id: 'which-signal-first',
       question: 'Checkout errors doubled ten minutes ago. Which signal shows you that fastest?',
-      options: ['A trace of one request', 'A metric of the error rate', 'The full log of every request', 'A health check'],
-      answer: 1,
+      options: ['A metric of the error rate', 'A health check', 'The full log of every request', 'A trace of one request'],
+      answer: 0,
       explanation: "A metric counts errors over time, so a jump stands out on a chart at once. Traces and logs help after you know something changed.",
     },
     {
@@ -137,11 +137,11 @@ x-trace-id: 0af7651916cd43dd8448eb211c80319c
       question: 'A health check calls `/health` every minute and it always passes, yet users see errors on `/checkout`. Why?',
       options: [
         'Health checks only work over HTTP/2',
-        'The check proves the process answers, not that every route works',
         'Metrics are delayed by one hour',
+        'The check proves the process answers, not that every route works',
         'The check uses the wrong port',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'A health check is a narrow black-box test. It can pass while one route, one dependency or one customer fails.',
     },
     {
@@ -149,11 +149,11 @@ x-trace-id: 0af7651916cd43dd8448eb211c80319c
       question: 'What lets you jump from a spike on an error chart to the log lines of one failed request?',
       options: [
         'A larger log storage disk',
-        'A shared request id or trace id on logs and spans',
         'Shorter scrape intervals',
         'Using JSON for the response body',
+        'A shared request id or trace id on logs and spans',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'An id that every signal carries is the link between them. Without it you match by timestamp and guess.',
     },
   ]}

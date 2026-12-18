@@ -131,18 +131,18 @@ Each line is one hop with three round-trip times, one per probe. Hop 2 has a pri
       question: 'A route table has `10.0.0.0/8` to the VPN and `10.0.5.0/24` to a local network. Where does a packet for `10.0.5.9` go?',
       options: [
         'To the VPN, because that line comes first',
-        'To the local network, because the /24 is the more specific match',
-        'To the default gateway',
         'Nowhere, because two lines match',
+        'To the default gateway, because neither line is exact',
+        'To the local network, because the /24 is more specific',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'Routing always takes the longest matching prefix. A /24 is more specific than a /8, so it wins.',
     },
     {
       id: 'distance-floor',
       question: 'A server is about 6,000 km away by fibre. What is the lowest round-trip time you can expect?',
-      options: ['About 6 ms', 'About 30 ms', 'About 60 ms', 'About 600 ms'],
-      answer: 2,
+      options: ['About 30 ms', 'About 60 ms', 'About 6 ms', 'About 600 ms'],
+      answer: 1,
       explanation: 'Light in fibre covers about 200 km per millisecond, so 6,000 km takes 30 ms each way and 60 ms for the round trip.',
     },
     {
@@ -150,11 +150,11 @@ Each line is one hop with three round-trip times, one per probe. Hop 2 has a pri
       question: '`traceroute` shows `* * *` on hop 4, and hops 5 to 9 answer normally. What does hop 4 tell you?',
       options: [
         'The path is broken at hop 4',
-        'Hop 4 does not send replies to probes, but it still forwards packets',
         'The TTL ran out at hop 4',
-        'Hop 4 is a DNS server',
+        'Hop 4 forwards packets but does not answer probes',
+        'Hop 4 is a firewall that blocks traffic to the server',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'Later hops could not answer unless hop 4 forwarded the probes to them. The router simply chose not to reply.',
     },
   ]}

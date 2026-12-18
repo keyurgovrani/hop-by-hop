@@ -76,11 +76,11 @@
   lesson: /identity/oauth/
 - id: openid-connect
   term: OpenID Connect
-  short: A layer on top of OAuth 2.0 that adds sign-in. The client asks for the openid scope and gets an ID token that says who the user is.
+  short: A layer on top of OAuth 2.0 that adds sign-in, shortened to OIDC. The client asks for the openid scope and gets an ID token that says who the user is.
   lesson: /identity/oidc/
 - id: oidc-id-token
   term: ID token
-  short: A signed JWT from an OpenID Connect provider that tells the app who signed in. It is for the app to read, not for calling APIs.
+  short: A signed JSON Web Token (JWT) from an OpenID Connect provider that tells the app who signed in. It is for the app to read, not for calling APIs.
   lesson: /identity/oidc/
 - id: oidc-discovery
   term: Discovery document
@@ -132,7 +132,7 @@
   lesson: /identity/api-keys-and-access-tokens/
 - id: installation-access-token
   term: Installation access token
-  short: A token that lasts one hour, made by an app from its app id, the id of one installation and a JWT signed with the app's private key.
+  short: A GitHub App token that lasts one hour, made by the app from its app id, the id of one installation and a JSON Web Token (JWT) signed with the app's private key.
   lesson: /identity/api-keys-and-access-tokens/
 - id: key-fingerprint
   term: Key fingerprint

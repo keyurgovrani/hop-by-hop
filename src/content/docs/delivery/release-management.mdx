@@ -135,20 +135,20 @@ https://github.com/example-org/shop-web/releases/tag/v2.4.1
     {
       id: 'which-number',
       question: 'Your component library adds an optional `size` prop and changes nothing else. The last release was 3.2.5. What is the next version?',
-      options: ['3.2.6', '3.3.0', '4.0.0', '3.2.5-size'],
-      answer: 1,
+      options: ['3.2.6', '3.2.5-size', '3.3.0', '4.0.0'],
+      answer: 2,
       explanation: 'A new feature that breaks nobody raises the minor number, and the patch number goes back to 0.',
     },
     {
       id: 'fix-main-first',
       question: 'Why fix `main` first and then cherry-pick to `release/2.4`, rather than the other way round?',
       options: [
-        'Git cannot cherry-pick from a release branch',
-        'So the fix is already in every future release and the bug cannot come back',
-        'Release branches cannot hold new commits',
         'Tags only work on main',
+        'Git cannot cherry-pick from a release branch',
+        'Release branches cannot hold new commits',
+        'So the fix is already in every future release and the bug cannot come back',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'Future releases are cut from `main`. A fix that only lives on an old release branch is lost the next time you cut one.',
     },
     {
@@ -156,11 +156,11 @@ https://github.com/example-org/shop-web/releases/tag/v2.4.1
       question: 'A bug is found right after tagging `v2.4.0`. What should you do?',
       options: [
         'Delete the tag and tag the fixed commit as `v2.4.0`',
-        'Release the fix as `v2.4.1`',
         'Rename the tag to `v2.4.0-final`',
+        'Release the fix as `v2.4.1`',
         'Edit the release notes',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'A released version must never change. Someone may already have the old 2.4.0, and moving the tag gives two different 2.4.0s.',
     },
   ]}

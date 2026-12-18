@@ -15,8 +15,8 @@
   short: The nginx directive that forwards a request to a backend server or an upstream group. A path after the server name changes the path the backend receives.
   lesson: /network/nginx/
 - id: nginx-upstream
-  term: Upstream
-  short: A named group of backend servers in nginx. nginx spreads requests across the group and stops using a server for a while after it fails.
+  term: Upstream (nginx)
+  short: A named group of backend servers that nginx forwards requests to. nginx spreads requests across the group and stops using a server for a while after it fails.
   lesson: /network/nginx/
 - id: access-log
   term: Access log

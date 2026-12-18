@@ -168,12 +168,12 @@ In the browser, open DevTools, go to the Network panel, right-click a column hea
       id: 'queueing',
       question: 'A page loads 30 small images from one host over HTTP/1.1, and DevTools shows most of them waiting before they start. Why?',
       options: [
-        'The images are too large for HTTP',
-        'The browser opens about 6 connections per host, and each carries one request at a time',
-        'DNS has to run once per image',
         'HTTP/1.1 does not support keep-alive',
+        'The images are too large for HTTP',
+        'DNS has to run once per image',
+        'The browser opens about 6 connections per host, and each carries one request at a time',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'With HTTP/1.1, each connection handles one request at a time and the browser caps connections per host. HTTP/2 sends all 30 on one connection.',
     },
     {
@@ -181,11 +181,11 @@ In the browser, open DevTools, go to the Network panel, right-click a column hea
       question: 'A proxy loses the connection to the app halfway through a request. Which request could it safely send again on its own?',
       options: [
         '`POST /api/orders`',
-        '`PATCH /api/cart`',
         '`PUT /api/profile` with the full profile',
+        '`PATCH /api/cart`',
         'None, HTTP never allows a resend',
       ],
-      answer: 2,
+      answer: 1,
       explanation: 'PUT is idempotent. Sending the same full profile twice leaves the same result. A second POST could create a second order.',
     },
     {

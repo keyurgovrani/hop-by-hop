@@ -137,8 +137,8 @@ The pods run, but `READY 0/1` means they fail their readiness probe. The Service
     {
       id: 'who-sent-403',
       question: 'A `fetch()` gets a 403 with an HTML body, and the API logs have no line for the request. Who most likely sent it?',
-      options: ['The API', 'A WAF or allowlist in front of the API', 'The browser', 'The database'],
-      answer: 1,
+      options: ['The API, before it wrote its log line', 'The database, through the API\'s error page', 'The browser, after a CORS check failed', 'A WAF or allowlist in front of the API'],
+      answer: 3,
       explanation: 'The API writes JSON and logs every request. An HTML 403 with no log line came from a hop in front of it.',
     },
     {
@@ -151,8 +151,8 @@ The pods run, but `READY 0/1` means they fail their readiness probe. The Service
     {
       id: 'slow-report',
       question: 'A report endpoint takes 75 seconds. The load balancer timeout is 60 seconds. What does the browser get?',
-      options: ['A 502', 'A 503', 'A 504 from the load balancer', 'A 200 after 75 seconds'],
-      answer: 2,
+      options: ['A 504 from the load balancer', 'A 503', 'A 200 after 75 seconds', 'A 502'],
+      answer: 0,
       explanation: 'The load balancer gives up waiting after 60 seconds and answers with a gateway timeout.',
     },
     {

@@ -139,12 +139,12 @@ Hi dev-example! You've successfully authenticated, but GitHub does not provide s
       id: 'stolen-laptop',
       question: 'Your laptop was stolen. You delete `~/.ssh/id_ed25519` from your backup. Is the key stopped?',
       options: [
-        'Yes, the key no longer exists',
-        'No, the thief has a copy. You must remove the public key from every place that trusts it',
-        'Yes, if the key had a comment',
-        'No, but it expires in 24 hours',
+        'No. The thief has a copy, so remove the public key everywhere it is trusted',
+        'Yes, the key no longer exists anywhere you control',
+        'Yes, once you change the laptop\'s disk password',
+        'No, but SSH keys stop working on their own 24 hours after their last use on a server',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'Trust lives on the servers. A key stops working only when its public half is removed from `authorized_keys` and from your git host account.',
     },
     {
@@ -153,10 +153,10 @@ Hi dev-example! You've successfully authenticated, but GitHub does not provide s
       options: [
         'The private key file',
         'The passphrase',
-        'A signature over data unique to this session',
         'The fingerprint only',
+        'A signature over data unique to this session',
       ],
-      answer: 2,
+      answer: 3,
       explanation: 'The private key never leaves your machine. The server checks the signature with the public key it already holds.',
     },
     {
@@ -164,11 +164,11 @@ Hi dev-example! You've successfully authenticated, but GitHub does not provide s
       question: 'Two people want to check that they mean the same public key. What do they compare?',
       options: [
         'The comment at the end',
-        'The key size',
         'The SHA256 fingerprint',
         'The file name',
+        'The key size',
       ],
-      answer: 2,
+      answer: 1,
       explanation: 'The fingerprint is a hash of the key itself. Comments and file names are labels anyone can change.',
     },
     {

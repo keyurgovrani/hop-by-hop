@@ -166,19 +166,19 @@ The [Troubleshooting pods](/kubernetes/troubleshooting-pods/) lesson walks throu
       id: 'sidecar-localhost',
       question: 'A proxy container and the `shop-api` container run in the same pod. How does the proxy reach the app?',
       options: [
+        'Through the node IP',
         'Through the Service name',
         'On `localhost`, because they share one network',
-        'Through the node IP',
         'It cannot reach it without an Ingress',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'Containers in one pod share an IP and a set of ports, so `localhost:8080` reaches the app.',
     },
     {
       id: 'crashloop-phase',
       question: 'A pod shows `CrashLoopBackOff`. What is its phase most likely to be?',
-      options: ['`Pending`', '`Running`', '`Failed`', '`CrashLoopBackOff`'],
-      answer: 1,
+      options: ['`Running`', '`Pending`', '`Failed`', '`CrashLoopBackOff`'],
+      answer: 0,
       explanation: '`CrashLoopBackOff` is a waiting reason for one container, not a phase. The pod is on a node with containers created, so its phase is `Running`.',
     },
     {

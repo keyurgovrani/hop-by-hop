@@ -105,11 +105,11 @@ To see which containers a pod runs, use `kubectl describe pod <pod-name> -n shop
       question: 'After adding a mesh, how does `shop-web` call `shop-api`?',
       options: [
         'It must switch to `https://` and load a client certificate',
-        'It keeps calling `http://shop-api`. The sidecars add the encryption',
-        'It calls the mesh control plane, which forwards the call',
         'It calls the other pod\'s sidecar by IP address',
+        'It calls the mesh control plane, which forwards the call',
+        'It keeps calling `http://shop-api`. The sidecars add the encryption',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'The proxies pick up the connection. The app code does not change.',
     },
     {
@@ -129,11 +129,11 @@ To see which containers a pod runs, use `kubectl describe pod <pod-name> -n shop
       question: 'Which team is most likely to get value from a mesh?',
       options: [
         'One team running three services written in one language',
-        'Many teams running sixty services, with a rule that every call inside the cluster must be encrypted',
-        'A team running a static site on a CDN',
         'A team whose only service is a single monolith',
+        'A team running a static site on a CDN',
+        'Many teams running sixty services, with a rule that every call inside the cluster must be encrypted',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'A mesh pays off with many services and a rule it can enforce everywhere at once. Small setups pay its costs without the benefit.',
     },
     {
@@ -141,11 +141,11 @@ To see which containers a pod runs, use `kubectl describe pod <pod-name> -n shop
       question: 'The mesh enforces mutual TLS. A pod without a sidecar calls `shop-api` and the connection is reset. Why?',
       options: [
         'Its DNS lookup failed',
-        'It sends plain text, and the `shop-api` proxy requires a client certificate',
         'Its ServiceAccount was deleted',
         'Network policies block every pod without a sidecar',
+        'It sends plain text, and the `shop-api` proxy requires a client certificate',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'With strict mutual TLS, the receiving proxy only accepts callers that present a mesh certificate.',
     },
   ]}

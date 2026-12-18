@@ -129,11 +129,11 @@ pbpaste | base64 --decode | xmllint --format - \
       question: 'An owner revokes the SSO authorization of a member\'s token. What happens to the token?',
       options: [
         'It is deleted everywhere',
-        'It keeps existing but can no longer reach that organisation',
-        'It becomes a fine-grained token',
         'It works again after 24 hours',
+        'It becomes a fine-grained token',
+        'It keeps existing but can no longer reach that organisation',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'Revoking the authorization does not delete the token or key. It only removes access to the organisation.',
     },
     {
@@ -152,12 +152,12 @@ pbpaste | base64 --decode | xmllint --format - \
       id: 'who-talks',
       question: 'During a SAML sign-in, how does the assertion get from the identity provider to the app?',
       options: [
+        'The browser posts it in a form to the app\'s ACS URL',
         'The identity provider calls the app\'s API directly',
         'Through DNS',
-        'The browser posts it in a form to the app\'s ACS URL',
         'By email',
       ],
-      answer: 2,
+      answer: 0,
       explanation: 'In the common POST binding, the identity provider returns a self-posting form and the browser delivers the assertion.',
     },
   ]}

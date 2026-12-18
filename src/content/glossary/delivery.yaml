@@ -24,11 +24,11 @@
   lesson: /delivery/ci-cd/
 - id: continuous-delivery
   term: Continuous delivery
-  short: Keeping every passing change built and deployed to a pre-production environment, so a person can release it to production at any time.
+  short: Keeping every passing change built and deployed to a pre-production environment, so a person can release it to production at any time. Shortened to CD.
   lesson: /delivery/ci-cd/
 - id: continuous-deployment
   term: Continuous deployment
-  short: Sending every change that passes the pipeline to production automatically, with no human approval step.
+  short: Sending every change that passes the pipeline to production automatically, with no human approval step. Also shortened to CD.
   lesson: /delivery/ci-cd/
 - id: pipeline
   term: Pipeline
@@ -43,7 +43,7 @@
   short: One GitHub Actions pipeline, written as a YAML file under .github/workflows and started by events such as a push.
   lesson: /delivery/github-actions/
 - id: workflow-job
-  term: Job
+  term: Job (GitHub Actions)
   short: A group of steps in a workflow that runs on one runner. Jobs run at the same time unless one waits for another with needs.
   lesson: /delivery/github-actions/
 - id: runner
@@ -67,7 +67,7 @@
   short: A token GitHub creates for each workflow job. It works only on that repository and expires when the job ends.
   lesson: /delivery/github-actions/
 - id: permissions-block
-  term: permissions block
+  term: Permissions block
   short: The workflow key that sets what GITHUB_TOKEN may do. Naming any permission sets every unnamed one to none.
   lesson: /delivery/github-actions/
 - id: commit-tag

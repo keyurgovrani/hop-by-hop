@@ -1,5 +1,5 @@
 - id: origin
-  term: Origin
+  term: Origin (browser)
   short: The scheme, host and port of a URL together, such as https://shop.example.com:443. Two URLs share an origin only when all three match.
   lesson: /security/same-origin-cors-csp/
 - id: same-origin-policy
@@ -76,7 +76,7 @@
   lesson: /security/open-redirects-and-csrf/
 - id: owasp-top-ten
   term: OWASP Top Ten
-  short: A list of the ten most important web application risk categories, published by the OWASP Foundation every few years.
+  short: A list of the ten most important web application risk categories, published every few years by the Open Worldwide Application Security Project (OWASP) Foundation.
   lesson: /security/owasp-top-ten/
 - id: cwe
   term: CWE

@@ -145,11 +145,11 @@ LAST SEEN   TYPE      REASON      OBJECT                          MESSAGE
       question: 'A pod has been `Pending` for 10 minutes. Which check comes first?',
       options: [
         '`kubectl logs` on the pod',
-        'The `Events` in `kubectl describe pod`',
         '`kubectl exec` into the pod',
         'Restart the Deployment',
+        'The `Events` in `kubectl describe pod`',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'A Pending pod has no container yet, so there are no logs and nothing to exec into. The scheduler explains itself in the events.',
     },
     {
@@ -168,12 +168,12 @@ LAST SEEN   TYPE      REASON      OBJECT                          MESSAGE
       id: 'pull-not-found',
       question: 'Events show `Failed to pull image ... not found`. What is the most likely cause?',
       options: [
+        'The pod requests too much memory',
         'The node has no credentials for the registry',
         'The image name or tag does not exist in the registry',
-        'The pod requests too much memory',
         'The readiness probe fails',
       ],
-      answer: 1,
+      answer: 2,
       explanation: '`not found` means the registry answered and has no such image. A credentials problem says `unauthorized` or `forbidden`.',
     },
     {
@@ -181,11 +181,11 @@ LAST SEEN   TYPE      REASON      OBJECT                          MESSAGE
       question: 'What does `BackOff` mean in `CrashLoopBackOff`?',
       options: [
         'Kubernetes has given up on the pod',
-        'Kubernetes waits longer between each restart, up to 5 minutes',
-        'The pod was moved to another node',
         'The image is being rebuilt',
+        'The pod was moved to another node',
+        'Kubernetes waits longer between each restart, up to 5 minutes',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'The wait doubles from 10 seconds up to 5 minutes. Fix the cause and the next try succeeds.',
     },
   ]}

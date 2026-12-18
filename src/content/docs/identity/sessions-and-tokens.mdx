@@ -131,12 +131,12 @@ Thu Dec 31 11:20:00 UTC 2026
       id: 'jwt-secret',
       question: 'A teammate wants to put a user\'s API key inside a JWT payload because "it is signed". What is the problem?',
       options: [
-        'Signed tokens cannot hold strings',
         'Anyone holding the token can decode the payload and read the key',
+        'Signed tokens cannot hold strings',
         'The signature will be too long',
         'The key will change the token\'s expiry',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'The payload is base64url, which is an encoding. The signature stops changes, not reading.',
     },
     {
@@ -144,11 +144,11 @@ Thu Dec 31 11:20:00 UTC 2026
       question: 'An API accepts any correctly signed JWT until `exp`. A token leaks. What limits the damage?',
       options: [
         'Deleting the user\'s cookie',
+        'Rotating the refresh token on the attacker\'s side',
         'Changing the user\'s password',
         'The short lifetime of the token',
-        'Rotating the refresh token on the attacker\'s side',
       ],
-      answer: 2,
+      answer: 3,
       explanation: 'Without a revocation check, nothing recalls a signed token early. A short `exp` is what bounds how long it works.',
     },
     {
@@ -167,12 +167,12 @@ Thu Dec 31 11:20:00 UTC 2026
       id: 'aud-mismatch',
       question: 'A token decodes with `aud: "billing-api"` and `shop-api` rejects it. Why is that correct?',
       options: [
-        'The token expired',
-        'The token was issued for a different API, and accepting it would let one API\'s tokens be replayed at another',
-        'Audiences must be URLs',
-        '`shop-api` cannot read base64url',
+        'It was issued for another API, so `shop-api` must not trust it',
+        '`shop-api` cannot read base64url, so the claims look empty',
+        'Audiences must be full URLs, and `billing-api` is a plain name, so the check fails',
+        'The token expired, and `aud` shows when it was issued',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'Checking `aud` stops a token meant for one service from being used at another.',
     },
   ]}

@@ -156,10 +156,10 @@ If your browser code adds `traceparent` to a cross-origin `fetch()`, the browser
       id: 'find-slow-hop',
       question: 'A checkout takes 900 ms. The trace shows the payments-partner span at 720 ms. What do you know?',
       options: [
-        'The database is slow',
+        'The database is slow, since its spans sit under every other span in the trace',
         'Most of the time is spent waiting on the partner call',
-        'The browser is slow',
-        'The trace is broken',
+        'The browser is slow to render the response',
+        'The trace is broken, since one span is too long',
       ],
       answer: 1,
       explanation: 'A span covers the time spent on its work, including waiting for a reply. 720 of 900 ms sit in the partner span.',
@@ -167,8 +167,8 @@ If your browser code adds `traceparent` to a cross-origin `fetch()`, the browser
     {
       id: 'same-trace-id',
       question: 'Which value is the same in every span of one request?',
-      options: ['The span id', 'The parent id', 'The trace id', 'The duration'],
-      answer: 2,
+      options: ['The parent id', 'The trace id', 'The span id', 'The duration'],
+      answer: 1,
       explanation: 'The trace id ties all spans of one request together. Span ids and parent ids change at each step.',
     },
     {
@@ -187,12 +187,12 @@ If your browser code adds `traceparent` to a cross-origin `fetch()`, the browser
       id: 'cors-traceparent',
       question: 'After you add `traceparent` to a cross-origin `fetch()`, calls fail with a CORS error. Why?',
       options: [
-        'traceparent is a forbidden header name',
         'The custom header triggers a preflight, and the API does not allow it',
         'Trace ids must be sent in the body',
+        'traceparent is a forbidden header name',
         'The browser blocks all hex values',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'A non-safelisted header causes a preflight. The server must list it in `Access-Control-Allow-Headers`.',
     },
   ]}

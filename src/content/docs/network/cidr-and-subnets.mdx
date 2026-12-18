@@ -141,8 +141,8 @@ en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
     {
       id: 'count-22',
       question: 'How many addresses does `192.168.4.0/22` hold?',
-      options: ['22', '256', '1,024', '4,096'],
-      answer: 2,
+      options: ['22', '256', '4,096', '1,024'],
+      answer: 3,
       explanation: 'A /22 leaves 32 minus 22, which is 10 free bits. 2 to the 10th power is 1,024.',
     },
     {
@@ -160,20 +160,20 @@ en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
     {
       id: 'one-server',
       question: 'A partner will allow exactly one of your servers, at `198.51.100.20`. What should their rule say?',
-      options: ['`198.51.100.20/0`', '`198.51.100.0/24`', '`198.51.100.20/32`', '`198.51.100.20/24`'],
-      answer: 2,
+      options: ['`198.51.100.20/32`', '`198.51.100.0/24`', '`198.51.100.20/0`', '`198.51.100.20/24`'],
+      answer: 0,
       explanation: 'A /32 fixes all 32 bits, so it matches one address. A /0 matches every address, and a /24 lets in 256.',
     },
     {
       id: 'overlap',
       question: 'Two cloud networks both use `10.0.0.0/16`, and you peer them. What goes wrong?',
       options: [
+        'Routing cannot tell which network `10.0.4.7` belongs to',
         'Nothing, because peering hides the addresses',
-        'Packets slow down because the ranges are large',
-        'An address such as `10.0.4.7` could be in either network, so routing cannot tell where to send it',
-        'Both networks lose their public addresses',
+        'Packets slow down, because the ranges are large',
+        'Each network can reach the other only through NAT',
       ],
-      answer: 2,
+      answer: 0,
       explanation: 'Routing picks a destination by address range. Two networks with the same range give the same address two homes, so most providers refuse to peer them at all.',
     },
   ]}

@@ -1,5 +1,5 @@
 - id: ingress-traffic
-  term: Ingress
+  term: Ingress (traffic)
   short: Traffic that enters a boundary, such as a server, a network or a cluster. Also called inbound traffic.
   lesson: /network/ingress-and-egress/
 - id: egress-traffic
@@ -96,7 +96,7 @@
   lesson: /network/tls-and-certificates/
 - id: acme
   term: ACME
-  short: The protocol a server uses to prove it controls a domain and get certificates from a CA such as Let's Encrypt automatically.
+  short: Automatic Certificate Management Environment. The protocol a server uses to prove it controls a domain and get certificates automatically from a certificate authority such as Let's Encrypt.
   lesson: /network/tls-and-certificates/
 - id: forward-proxy
   term: Forward proxy
@@ -124,10 +124,10 @@
   lesson: /network/cdn/
 - id: point-of-presence
   term: Point of presence
-  short: One of a CDN's data centres in a particular city, where its edge servers answer nearby users. Shortened to PoP.
+  short: One of a content delivery network's (CDN's) data centres in a particular city, where its edge servers answer nearby users. Shortened to PoP.
   lesson: /network/cdn/
 - id: origin-server
-  term: Origin
+  term: Origin (CDN)
   short: The real server behind a CDN that holds the original content. The CDN calls it when its cache has no usable copy.
   lesson: /network/cdn/
 - id: cache-hit
@@ -144,14 +144,14 @@
   lesson: /network/cdn/
 - id: cache-purge
   term: Purge
-  short: Telling a CDN to drop its stored copies of some paths before they expire. Also called an invalidation.
+  short: Telling a content delivery network (CDN) to drop its stored copies of some paths before they expire. Also called an invalidation.
   lesson: /network/cdn/
 - id: load-balancer
   term: Load balancer
   short: A service that takes traffic for one address and spreads it across several backend servers, skipping unhealthy ones.
   lesson: /network/load-balancers/
 - id: health-check
-  term: Health check
+  term: Health check (load balancer)
   short: A small request a load balancer sends to each backend on a timer to decide whether it should get traffic.
   lesson: /network/load-balancers/
 - id: sticky-session
@@ -160,11 +160,11 @@
   lesson: /network/load-balancers/
 - id: tls-termination
   term: TLS termination
-  short: Decrypting TLS at a load balancer, CDN or proxy, which then passes the request on as plain HTTP or over a new TLS connection.
+  short: Decrypting TLS at a load balancer, content delivery network (CDN) or proxy, which then passes the request on as plain HTTP or over a new TLS connection.
   lesson: /network/load-balancers/
 - id: tunnel
   term: Tunnel
-  short: A connection that carries one network's packets wrapped inside another, so they can cross a network that would not carry them directly.
+  short: A connection that carries other traffic wrapped inside it, so that traffic can cross a network that would not carry it directly. A VPN tunnel carries whole packets, and a local tunnel carries web requests to one port on your machine.
   lesson: /network/vpn-and-tunnels/
 - id: vpn
   term: VPN
@@ -211,10 +211,10 @@
   short: The file ~/.ssh/config, which gives hosts short names and settings such as user, key, jump host and forwarded ports.
   lesson: /network/ssh/
 - id: jump-host
-  term: Jump host
-  short: A machine that accepts SSH from outside so you can hop through it to private machines. Also called a bastion.
+  term: Bastion host
+  short: A machine that accepts SSH from outside so you can hop through it to private machines. Also called a jump host.
   lesson: /network/ssh/
 - id: local-port-forwarding
-  term: Local port forwarding
+  term: Local port forwarding (SSH)
   short: An SSH feature that opens a port on your machine and carries its traffic through SSH to an address reachable from the far side.
   lesson: /network/ssh/

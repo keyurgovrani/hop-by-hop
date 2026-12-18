@@ -147,20 +147,20 @@ A tick is a pass and an `X` is a failure. Run `gh run view 16820290017 --log-fai
     {
       id: 'delivery-or-deployment',
       question: 'Every merge to `main` reaches staging on its own. A release manager clicks Approve to send it to production. Which practice is this?',
-      options: ['Continuous integration only', 'Continuous delivery', 'Continuous deployment', 'Manual deployment'],
-      answer: 1,
+      options: ['Continuous delivery', 'Manual deployment', 'Continuous deployment', 'Continuous integration only'],
+      answer: 0,
       explanation: 'The change is always ready to release, and one person still decides when. Continuous deployment would remove that click.',
     },
     {
       id: 'why-artifact',
       question: 'Why does the deploy job download the artifact instead of running `npm run build` again?',
       options: [
-        'Downloading is always faster than building',
         'So that the files deployed are the exact files that were tested',
+        'Downloading is always faster than building',
         'Deploy jobs cannot run npm',
         'Artifacts are encrypted and builds are not',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'A second build can differ from the first. Passing the artifact along keeps the tested build and the shipped build the same.',
     },
     {
@@ -168,11 +168,11 @@ A tick is a pass and an `X` is a failure. Run `gh run view 16820290017 --log-fai
       question: 'A test reads `.env.test`, which is in `.gitignore`. It passes locally and fails in CI. Why?',
       options: [
         'CI runs tests in a different order',
-        'CI machines block file reads',
         'The pipeline checks out the repository, and ignored files are not in it',
+        'CI machines block file reads',
         'CI uses an older version of Node',
       ],
-      answer: 2,
+      answer: 1,
       explanation: 'The pipeline starts from a clean checkout. Anything that is not committed, or created by a step, does not exist there.',
     },
   ]}

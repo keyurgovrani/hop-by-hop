@@ -160,23 +160,23 @@ The name changes every time you start a quick tunnel. `ngrok http 5173` does the
       question: 'Your VPN is a split tunnel for `10.0.0.0/8`. You open `https://docs.example.org`, a public site. Which path does it take?',
       options: [
         'Through the tunnel and out of the company network',
+        'Through the tunnel, then back to your home router',
         'Straight out through your home router',
         'It fails, because split tunnels block public sites',
-        'Through the tunnel, then back to your home router',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'Only the listed private ranges enter a split tunnel. Everything else leaves the normal way.',
     },
     {
       id: 'allowlist-split',
       question: 'An internal dashboard allows only the office\'s public address. You are on a split-tunnel VPN at home, and the dashboard has a public address. Why are you rejected?',
       options: [
-        'The VPN is down',
         'Your traffic to a public address skips the tunnel, so it arrives from your home address',
+        'The VPN is down',
         'Split tunnels change your DNS',
         'The dashboard does not support HTTPS',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'The dashboard sees whatever address your traffic leaves from. Add its address to the tunnel, or use a full tunnel.',
     },
     {
@@ -196,11 +196,11 @@ The name changes every time you start a quick tunnel. `ngrok http 5173` does the
       question: 'Every machine in an office must reach a cloud network, all day, without anyone running a VPN app. What fits?',
       options: [
         'A client VPN on each laptop',
-        'A site-to-site VPN between the office router and the cloud',
         'A local tunnel',
         'A full tunnel on one laptop',
+        'A site-to-site VPN between the office router and the cloud',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'A site-to-site VPN joins two networks through gateways, so the machines behind them need nothing installed.',
     },
   ]}

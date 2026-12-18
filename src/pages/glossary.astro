@@ -4,18 +4,28 @@ import { getCollection } from 'astro:content';
 import _map from 'lodash/map';
 import { groupByLetter } from '@lib/glossary';
 import { getDocTitles } from '@lib/loadStations';
+import LineBullet from '@components/LineBullet.astro';
+import type { LineId } from '@data/lines';
 
 const entries = _map(await getCollection('glossary'), 'data');
 // Link to a lesson only once its page exists.
 const titles = await getDocTitles();
-const withLessons = _map(entries, (entry) => ({ ...entry, lessonTitle: titles[entry.lesson.replace(/^\/|\/$/g, '')] }));
+// The first path segment of a lesson is its line id, which picks the entry's colour.
+const withLessons = _map(entries, (entry) => ({
+  ...entry,
+  line: entry.lesson.split('/')[1] as LineId,
+  lessonTitle: titles[entry.lesson.replace(/^\/|\/$/g, '')],
+}));
 const groups = groupByLetter(withLessons);
 ---
 
 <StarlightPage frontmatter={{ title: 'Glossary', description: 'Every term the lessons define, in one list.' }} hasSidebar={false}>
   <div class="hbh-glossary">
-    <label for="glossary-filter">Filter terms</label>
-    <input id="glossary-filter" type="search" autocomplete="off" placeholder="Try NAT, 502 or subnet" />
+    <!-- The filter needs the script below, so it stays hidden when JavaScript is off. -->
+    <div id="glossary-filter-box" hidden>
+      <label for="glossary-filter">Filter terms</label>
+      <input id="glossary-filter" type="search" autocomplete="off" placeholder="Try NAT, 502 or subnet" />
+    </div>
     <p class="hbh-hint" id="glossary-status" role="status">{entries.length} terms</p>
 
     <nav class="hbh-letters" aria-label="Jump to letter">
@@ -28,14 +38,24 @@ const groups = groupByLetter(withLessons);
           <h2 id={`letter-${group.letter === '#' ? 'other' : group.letter}`}>{group.letter}</h2>
           <dl>
             {group.items.map((entry) => (
-              <div class="hbh-glossary-entry" id={entry.id} data-glossary-entry data-term={entry.term} data-short={entry.short}>
+              <div
+                class="hbh-glossary-entry"
+                id={entry.id}
+                style={`--entry-line:var(--hbh-line-${entry.line})`}
+                data-glossary-entry
+                data-term={entry.term}
+                data-short={entry.short}
+              >
                 <dt>{entry.term}</dt>
                 <dd>
                   {entry.short}
                   {entry.lessonTitle && (
                     <>
                       {' '}
-                      <a href={entry.lesson}>More in {entry.lessonTitle}</a>
+                      <a href={entry.lesson} class="hbh-glossary-lesson">
+                        <LineBullet line={entry.line} size="sm" />
+                        More in {entry.lessonTitle}
+                      </a>
                     </>
                   )}
                 </dd>
@@ -57,6 +77,7 @@ const groups = groupByLetter(withLessons);
     const status = document.querySelector<HTMLElement>('#glossary-status');
     const entries = [...document.querySelectorAll<HTMLElement>('[data-glossary-entry]')];
     const groups = [...document.querySelectorAll<HTMLElement>('[data-glossary-group]')];
+    document.querySelector<HTMLElement>('#glossary-filter-box')?.removeAttribute('hidden');
 
     input?.addEventListener('input', () => {
       _forEach(entries, (entry) => {
@@ -73,3 +94,22 @@ const groups = groupByLetter(withLessons);
     });
   </script>
 </StarlightPage>
+
+<style>
+  /* The left stripe is the colour of the line whose lesson teaches the term. */
+  .hbh-glossary-entry {
+    padding-left: 0.75rem;
+    border-left: 4px solid var(--entry-line, var(--hbh-rule));
+  }
+
+  /* Marks the entry a tooltip or search link opened with #<id>. */
+  .hbh-glossary-entry:target {
+    background: var(--hbh-panel);
+  }
+
+  .hbh-glossary-lesson {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+</style>

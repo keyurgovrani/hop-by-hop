@@ -134,8 +134,8 @@ sudo iptables -t nat -S | grep -E 'MASQUERADE|DNAT'
     {
       id: 'partner-sees',
       question: 'A pod at `10.0.1.11` calls a partner through a NAT gateway with public address `203.0.113.10`. Which address does the partner see?',
-      options: ['`10.0.1.11`', '`203.0.113.10`', 'Both, one in a header', 'The partner\'s own address'],
-      answer: 1,
+      options: ['`10.0.1.11`', '`10.0.1.1`, the pod\'s gateway', 'Both, one in a header', '`203.0.113.10`'],
+      answer: 3,
       explanation: 'Source NAT replaces the private source address with the gateway\'s public one. NAT does not add headers, so the private address never reaches the partner.',
     },
     {
@@ -143,9 +143,9 @@ sudo iptables -t nat -S | grep -E 'MASQUERADE|DNAT'
       question: 'How can 200 laptops in an office share one public address at the same time?',
       options: [
         'They take turns, one connection at a time',
-        'The NAT device gives each connection its own public source port and keeps a table to map replies back',
-        'Each laptop gets a different public address from DHCP, the service that hands out addresses',
-        'The server sorts replies by laptop name',
+        'Each connection gets its own public port, and a table maps replies back',
+        'Each laptop borrows a public address from DHCP for each call',
+        'The NAT device adds each laptop\'s private address to its packets',
       ],
       answer: 1,
       explanation: 'Port translation tells connections apart by the public port. A reply to that port maps back to the right laptop and its original port.',
@@ -154,12 +154,12 @@ sudo iptables -t nat -S | grep -E 'MASQUERADE|DNAT'
       id: 'inbound-fails',
       question: 'A machine behind NAT can call out to any site, but nothing can connect to it from outside. Why?',
       options: [
-        'Its private address is too long',
-        'The NAT device only creates translation rows for connections that start inside',
-        'NAT encrypts incoming packets',
+        'Private addresses can send packets but not receive them',
         'The machine has no default gateway',
+        'The NAT device changes its public address too often to reach',
+        'The NAT device has no row for a connection that starts outside',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'An incoming connection finds no row in the translation table, so the NAT device has nowhere to send it. A port forward, which is destination NAT, fixes that.',
     },
     {
@@ -167,11 +167,11 @@ sudo iptables -t nat -S | grep -E 'MASQUERADE|DNAT'
       question: 'Your app reads `X-Forwarded-For` to find the client address, and the header is missing. The only thing in front of the app is a NAT device. Why?',
       options: [
         'The NAT device strips headers',
-        'NAT edits packet addresses and never reads or writes HTTP headers',
-        'The client sent the request over UDP',
-        'The header is only added for IPv6',
+        'The client\'s browser leaves the header out for privacy',
+        'The NAT device adds the header only to HTTPS requests',
+        'NAT changes packet addresses and never touches HTTP headers',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'Proxies and load balancers add `X-Forwarded-For` because they read HTTP. NAT works on addresses and ports in packets, below HTTP.',
     },
   ]}

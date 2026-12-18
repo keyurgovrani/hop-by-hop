@@ -88,7 +88,7 @@
   lesson: /network/dns/
 - id: dns-record
   term: DNS record
-  short: One entry in DNS, made of a name, a type such as A or CNAME, a TTL and a value.
+  short: One entry in DNS, made of a name, a type such as A or CNAME, a time to live (TTL) and a value.
   lesson: /network/dns/
 - id: a-record
   term: A record
@@ -128,7 +128,7 @@
   lesson: /network/routing-and-gateways/
 - id: packet-ttl
   term: TTL (IP)
-  short: A counter in every IPv4 packet that each router lowers by one. A router drops the packet when it reaches zero, so a loop cannot run forever.
+  short: Time to live. A counter in every IPv4 packet, called the hop limit in IPv6, that each router lowers by one. A router drops the packet when it reaches zero, so a loop cannot run forever.
   lesson: /network/routing-and-gateways/
 - id: round-trip-time
   term: Round-trip time
@@ -152,5 +152,5 @@
   lesson: /network/nat/
 - id: cgnat
   term: Carrier-grade NAT
-  short: NAT run by an internet provider, which puts many customers behind one public address. It often uses 100.64.0.0/10, the range RFC 6598 sets aside for it.
+  short: NAT run by an internet provider, also written CGNAT, which puts many customers behind one public address. It often uses 100.64.0.0/10, the range RFC 6598 sets aside for it.
   lesson: /network/nat/

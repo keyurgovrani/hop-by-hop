@@ -107,8 +107,8 @@
   short: One entry under services in compose.yaml. It describes one kind of container, and its name is also its name on the network.
   lesson: /containers/compose/
 - id: healthcheck
-  term: Healthcheck
-  short: A command Docker runs inside a container on a timer to decide whether the app is healthy, not only running.
+  term: Health check (Docker)
+  short: A command Docker runs inside a container on a timer to decide whether the app is healthy, not only running. Written as healthcheck in a Dockerfile or compose.yaml.
   lesson: /containers/compose/
 - id: image-scanner
   term: Image scanner

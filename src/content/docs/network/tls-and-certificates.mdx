@@ -154,12 +154,12 @@ TLS 1.3 was agreed, the server chose HTTP/2, the name matched, and the chain che
       id: 'padlock-proxy',
       question: 'Your company proxy decrypts and re-encrypts all web traffic, and its CA is installed on your laptop. What does the padlock prove?',
       options: [
-        'Nobody but the site can read your traffic',
         'The connection to the next hop is encrypted with a certificate your laptop trusts for that name',
         'The site is safe to use',
+        'Nobody but the site can read your traffic',
         'Nothing, the padlock is off',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'Your laptop trusts the proxy\'s CA, so the proxy can present a valid certificate for any name. The padlock checks trust, not who holds it.',
     },
     {
@@ -167,11 +167,11 @@ TLS 1.3 was agreed, the server chose HTTP/2, the name matched, and the chain che
       question: 'A site works in Chrome, but a Node.js script fails with `unable to verify the first certificate`. What is the most likely fix?',
       options: [
         'Turn off certificate checks in the script',
+        'Renew the root certificate',
         'Make the server send its intermediate certificate along with the leaf',
         'Switch the script to HTTP/1.1',
-        'Renew the root certificate',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'Node.js only builds the chain from what the server sends plus its own roots. Turning off checks hides the problem and removes the protection.',
     },
     {
@@ -190,12 +190,12 @@ TLS 1.3 was agreed, the server chose HTTP/2, the name matched, and the chain che
       id: 'short-lived',
       question: 'Certificates from Let\'s Encrypt last 90 days by default. What does that push teams to do?',
       options: [
-        'Buy longer certificates instead',
         'Automate renewal with an ACME client on a schedule',
+        'Buy longer certificates instead',
         'Turn off expiry checks',
         'Renew by hand every quarter',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'Short lifetimes only work with automation, and automation removes the most common outage, a forgotten renewal.',
     },
   ]}

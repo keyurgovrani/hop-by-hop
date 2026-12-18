@@ -134,12 +134,12 @@ A passing test does not prove the agent is safe. It catches the case where a pro
       id: 'why-no-escape',
       question: 'Why can you not fix prompt injection the way you fix XSS?',
       options: [
-        'Models do not read HTML',
+        'A model has no separate slot for data, so instructions and content are both just text to it',
         'Escaping makes prompts too long',
         'Prompt injection only happens in direct chat',
-        'A model has no separate slot for data, so instructions and content are both just text to it',
+        'Models do not read HTML',
       ],
-      answer: 3,
+      answer: 0,
       explanation: 'XSS has textContent. A model has no equivalent, so you limit what the agent can do after it reads something.',
     },
     {
@@ -147,23 +147,23 @@ A passing test does not prove the agent is safe. It catches the case where a pro
       question: 'Two assistants read the same poisoned page. One can only answer in text. The other can send email with an admin token. What differs?',
       options: [
         'Nothing, both are equally exposed',
-        'The first is more exposed because it has fewer tools',
         'Only the first reads the hidden text',
         'The second can be steered into sending email as an admin, the first only into a wrong answer',
+        'The first is more exposed because it has fewer tools',
       ],
-      answer: 3,
+      answer: 2,
       explanation: 'The injection is the same. The tools decide how much harm it can do.',
     },
     {
       id: 'confirm-step',
       question: 'Which tool most needs a human confirmation before it runs?',
       options: [
+        'Formatting a date',
         'Deleting a customer account',
         'Searching the docs',
-        'Formatting a date',
         'Counting words in a reply',
       ],
-      answer: 0,
+      answer: 1,
       explanation: 'Actions with side effects that are hard to undo should wait for a person to approve them.',
     },
     {

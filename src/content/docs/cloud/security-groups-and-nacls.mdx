@@ -155,27 +155,27 @@ The reply has `"Return": true` and the new rule's id. Network ACL rules come fro
     {
       id: 'reply-rule',
       question: 'A security group allows inbound port 443 and has no outbound rules at all. Can the server still send its replies?',
-      options: ['No, replies need an outbound rule', 'Yes, security groups are stateful', 'Only if the network ACL allows it', 'Only for HTTP/2'],
-      answer: 1,
+      options: ['Yes, security groups are stateful', 'No, replies need an outbound rule', 'Only if the network ACL allows it', 'Only for HTTP/2'],
+      answer: 0,
       explanation: 'A security group remembers the connection, so the reply to an allowed request goes out without a rule of its own.',
     },
     {
       id: 'nacl-order',
       question: 'A network ACL has rule 100 that denies `198.51.100.0/24` and rule 200 that allows all traffic on port 443. A packet from `198.51.100.7` to port 443 arrives. What happens?',
-      options: ['Allowed by rule 200', 'Denied by rule 100', 'Both rules apply and it is allowed', 'It reaches the final rule'],
-      answer: 1,
+      options: ['Denied by rule 100', 'It reaches the final rule', 'Both rules apply and it is allowed', 'Allowed by rule 200'],
+      answer: 0,
       explanation: 'Network ACL rules are checked from the lowest number up and the first match decides. Rule 100 matches first.',
     },
     {
       id: 'group-reference',
       question: 'Why allow port 8080 from the load balancer security group instead of from the load balancer addresses?',
       options: [
-        'Group references are faster',
         'The load balancer addresses can change, and the group reference keeps matching',
+        'Group references are faster',
         'Address rules are not allowed in security groups',
         'It opens the port to the internet',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'A group reference matches whatever machines carry that group, so replacing a machine does not break the rule.',
     },
   ]}

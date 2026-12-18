@@ -156,8 +156,8 @@ Rollback was a success! Happy Helming!
     {
       id: 'values-precedence',
       question: '`values.yaml` sets `replicaCount: 2`. You run `helm upgrade --install shop-web ./shop-web -f values-prod.yaml --set replicaCount=6`, and `values-prod.yaml` sets 4. How many replicas run?',
-      options: ['2', '4', '6', 'Helm refuses the conflicting values'],
-      answer: 2,
+      options: ['6', '2', '4', 'Helm refuses the conflicting values'],
+      answer: 0,
       explanation: '`--set` wins over every values file, and later files win over the chart defaults.',
     },
     {
@@ -165,11 +165,11 @@ Rollback was a success! Happy Helming!
       question: 'Why do pipelines use `helm upgrade --install` instead of `helm install`?',
       options: [
         'It is faster',
-        'It works whether or not the release exists yet, so the same command runs every time',
         'It skips rendering templates',
         'It deletes the old release first',
+        'It works whether or not the release exists yet, so the same command runs every time',
       ],
-      answer: 1,
+      answer: 3,
       explanation: '`helm install` fails when the release exists. `upgrade --install` covers both the first and every later deploy.',
     },
     {
@@ -187,8 +187,8 @@ Rollback was a success! Happy Helming!
     {
       id: 'template-check',
       question: 'You want to see exactly which manifests a values change produces, without changing the cluster. Which command do you run?',
-      options: ['`helm history`', '`helm template`', '`helm rollback`', '`helm list`'],
-      answer: 1,
+      options: ['`helm rollback`', '`helm history`', '`helm template`', '`helm list`'],
+      answer: 2,
       explanation: '`helm template` renders the chart locally and prints the manifests.',
     },
   ]}

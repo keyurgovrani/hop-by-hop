@@ -173,20 +173,20 @@ e81b3d5f7a92   shop-web:1.4.0   "docker-entrypoint.s…"   12 minutes ago   Exit
     {
       id: 'unless-stopped',
       question: 'You stop a container by hand, then reboot the machine. With which policy does it stay stopped?',
-      options: ['`always`', '`unless-stopped`', 'Both', 'Neither'],
-      answer: 1,
+      options: ['`unless-stopped`', '`always`', 'Both', 'Neither'],
+      answer: 0,
       explanation: '`always` starts a stopped container again when Docker restarts. `unless-stopped` respects your manual stop.',
     },
     {
       id: 'config-without-rebuild',
       question: 'Staging and production need different database addresses. What is the usual way to give the same image both?',
       options: [
-        'Build one image per environment',
         'Pass `DATABASE_URL` as an environment variable when you start the container',
+        'Build one image per environment',
         'Edit the file with `docker exec` after start',
         'Use a different tag for each database',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'Environment variables set at run time let one image run everywhere with different settings.',
     },
   ]}

@@ -176,27 +176,27 @@ Deleted 412 carts older than 30 days
     {
       id: 'pick-agent',
       question: 'A security agent must read files on every machine in the cluster, including machines added next month. Which kind fits?',
-      options: ['A Deployment with one replica per node today', 'A DaemonSet', 'A CronJob', 'A StatefulSet'],
-      answer: 1,
+      options: ['A DaemonSet', 'A Deployment with one replica per node today', 'A CronJob', 'A StatefulSet'],
+      answer: 0,
       explanation: 'A DaemonSet adds a pod to every node that joins. A fixed replica count would fall behind as nodes are added.',
     },
     {
       id: 'stable-name',
       question: 'Why does a database replica need `shop-db-1` to keep its name after a restart?',
       options: [
-        'Pod names must be short',
         'Other replicas and its own disk are tied to that identity',
         'Random names cost more',
+        'Pod names must be short',
         'Deployments do not allow restarts',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'The replica reconnects to the same disk and the other members find it by the same DNS name. A new random name would break both.',
     },
     {
       id: 'cron-overlap',
       question: 'A nightly CronJob sometimes takes longer than 24 hours, and the next run starts while it is still going. What stops the overlap?',
-      options: ['`backoffLimit: 0`', '`concurrencyPolicy: Forbid`', '`restartPolicy: Never`', '`suspend: false`'],
-      answer: 1,
+      options: ['`backoffLimit: 0`', '`suspend: false`', '`restartPolicy: Never`', '`concurrencyPolicy: Forbid`'],
+      answer: 3,
       explanation: 'Forbid skips the next run while the previous one is still active.',
     },
   ]}

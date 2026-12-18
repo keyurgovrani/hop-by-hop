@@ -140,11 +140,11 @@ net.inet.ip.portrange.last: 65535
       question: 'Your API listens on `127.0.0.1:4000`. A teammate on the same Wi-Fi calls `http://192.168.1.20:4000` and gets "connection refused". Why?',
       options: [
         'Port 4000 is a well-known port',
-        'The API only listens on loopback, so calls to the Wi-Fi address find no listener',
+        'Port 4000 needs root to accept calls from other machines',
         'The teammate needs a different ephemeral port',
-        'Private addresses cannot carry HTTP',
+        'The API listens only on loopback, not on the Wi-Fi address',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'A socket bound to 127.0.0.1 only accepts calls that arrive on loopback. On the Wi-Fi address, nothing listens on 4000, so the machine refuses the connection.',
     },
     {
@@ -152,18 +152,18 @@ net.inet.ip.portrange.last: 65535
       question: 'Two tabs call the same server on port 443 at the same moment. How does your machine keep the replies apart?',
       options: [
         'Each tab gets its own IP address',
-        'The server adds a tab id to every packet',
         'Each connection uses a different ephemeral source port',
+        'The server adds a tab id to every packet',
         'The browser waits until the first reply arrives',
       ],
-      answer: 2,
+      answer: 1,
       explanation: 'A connection is named by source address, source port, destination address and destination port. The two tabs differ in their source ports.',
     },
     {
       id: 'refused-vs-timeout',
       question: 'One call ends in "connection refused" and another in a timeout. Which one shows that something at that address replied?',
-      options: ['The refusal', 'The timeout', 'Both', 'Neither'],
-      answer: 0,
+      options: ['Neither', 'The timeout', 'Both', 'The refusal'],
+      answer: 3,
       explanation: 'A refusal is a reply. Something at that address answered, either the machine saying nothing listens there or a firewall rule that rejects the call. A timeout means no reply came, which can be a firewall, a wrong address or a dead machine.',
     },
   ]}

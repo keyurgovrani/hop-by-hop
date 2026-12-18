@@ -128,11 +128,11 @@ ci-bot:ghp_EXAMPLEEXAMPLEEXAMPLE
       question: 'A release script only reads tags from one repository. Which token fits best?',
       options: [
         'A classic token with `repo` scope and no expiry',
-        'A fine-grained token for that one repository with contents read and a 90-day expiry',
         'Your password in Basic auth',
         'A classic token with `admin:org` scope',
+        'A fine-grained token for that one repository with contents read and a 90-day expiry',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'A fine-grained token names the owner, the repository, the permission and the expiry. If it leaks, it reads one repository until it expires.',
     },
     {
@@ -140,11 +140,11 @@ ci-bot:ghp_EXAMPLEEXAMPLEEXAMPLE
       question: 'What does an app need to get an installation access token?',
       options: [
         'A user\'s password and the app id',
-        'The app id or client id, the installation id, and a JWT signed with the app\'s private key',
-        'Only the installation id',
         'A classic token with the `app` scope',
+        'Only the installation id',
+        'The app id or client id, the installation id, and a JWT signed with the app\'s private key',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'The private key signs a short JWT naming the app. The JWT plus the installation id buys a one-hour token.',
     },
     {
@@ -163,12 +163,12 @@ ci-bot:ghp_EXAMPLEEXAMPLEEXAMPLE
       id: 'leaked-ghs',
       question: 'A string starting with `ghs_` shows up in a public build log. How worried should you be about that string alone?',
       options: [
-        'Very, it never expires',
         'It is an installation token and expires within an hour of being issued, but check what made it',
+        'Very, it never expires',
         'Not at all, `ghs_` strings are public',
         'It is a classic token, so revoke your account',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'Installation tokens die after an hour. The bigger question is whether the private key that mints them is safe.',
     },
   ]}

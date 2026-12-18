@@ -164,12 +164,12 @@ logcli query --since=24h '{app="shop-api"} |= "9f2c41d0" | json | level="error"'
       id: 'late-ticket',
       question: 'Logs are kept for 7 days. A customer reports a failed payment from 10 days ago. What can you find?',
       options: [
-        'Everything, because logs are compressed',
-        'Only the ERROR lines',
         'Nothing in the log store, because those lines were deleted',
+        'Only the ERROR lines',
+        'Everything, because logs are compressed',
         'Only lines from Kibana',
       ],
-      answer: 2,
+      answer: 0,
       explanation: 'Retention deletes lines older than the window. Only metrics, traces with longer retention or an archive could still help.',
     },
     {
@@ -188,12 +188,12 @@ logcli query --since=24h '{app="shop-api"} |= "9f2c41d0" | json | level="error"'
       id: 'kubectl-gap',
       question: '`kubectl logs deployment/shop-api` shows no line for a request you know failed. What is a likely reason?',
       options: [
-        'kubectl cannot read JSON',
-        'It reads one pod, and the request was served by another pod or by a pod that has since been replaced',
-        'The request id is too long',
-        'Logs only appear in Graylog',
+        'The request id is too long, so the line was cut',
+        'kubectl cannot read JSON lines, so it skips them',
+        'It reads one pod, and another pod served the request',
+        'kubectl shows only error lines, and this one was info',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'kubectl reads one pod and only what that pod still holds. A central log store covers every pod, including ones that are gone.',
     },
   ]}

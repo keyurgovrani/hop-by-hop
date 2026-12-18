@@ -145,11 +145,11 @@ If the end reads `with an explicit deny in a service control policy` or another 
       question: 'An error ends with `with an explicit deny in a service control policy`. You add an `Allow` to your role. What happens?',
       options: [
         'The call now works',
-        'The call still fails, because an explicit deny wins over any allow',
-        'The call works for one hour',
         'The role is deleted',
+        'The call works for one hour',
+        'The call still fails, because an explicit deny wins over any allow',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'IAM checks for a matching `Deny` first. If one exists, no number of `Allow` statements can override it.',
     },
     {
@@ -157,23 +157,23 @@ If the end reads `with an explicit deny in a service control policy` or another 
       question: 'The `User:` part of an AccessDenied shows `assumed-role/dev-laptop-role` but your pod should run as `shop-api-role`. What is the first thing to fix?',
       options: [
         'Add more permissions to `dev-laptop-role`',
+        'Restart the cloud provider',
         'Find out why the pod is using the wrong credentials',
         'Make the secret public',
-        'Restart the cloud provider',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'The error tells you who AWS thinks you are. When that is wrong, changing permissions treats the symptom and leaves the real bug in place.',
     },
     {
       id: 'trust-vs-permissions',
       question: 'CI gets `not authorized to perform: sts:AssumeRole`. Which policy needs the change?',
       options: [
-        'The permissions policy of the role',
         'The trust policy of the role',
+        'The permissions policy of the role',
         'The bucket policy',
         'No policy, because the role is broken',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'The trust policy answers who may assume the role. The permissions policy only matters after the assume succeeds.',
     },
     {

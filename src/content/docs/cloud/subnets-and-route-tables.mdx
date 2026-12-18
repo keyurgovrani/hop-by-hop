@@ -151,8 +151,8 @@ The `0.0.0.0/0` route targets a NAT gateway, so this subnet is private. An empty
     {
       id: 'longest-prefix',
       question: 'A route table has `10.0.0.0/16` to `local`, `10.0.5.0/24` to a peering connection, and `0.0.0.0/0` to a NAT gateway. Where does a packet for `10.0.5.9` go?',
-      options: ['local', 'The peering connection', 'The NAT gateway', 'It is dropped'],
-      answer: 1,
+      options: ['The peering connection', 'The NAT gateway', 'local', 'It is dropped'],
+      answer: 0,
       explanation: 'Both `/16` and `/24` contain the address. The `/24` is more specific, so it wins.',
     },
     {
@@ -160,18 +160,18 @@ The `0.0.0.0/0` route targets a NAT gateway, so this subnet is private. An empty
       question: 'What makes a subnet public?',
       options: [
         'Its name contains the word public',
-        'Its route table sends `0.0.0.0/0` to an internet gateway',
-        'It uses addresses outside the private ranges',
         'It has more than 256 addresses',
+        'It uses addresses outside the private ranges',
+        'Its route table sends `0.0.0.0/0` to an internet gateway',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'Public and private are not settings on the subnet. They follow from the route table attached to it.',
     },
     {
       id: 'public-ip-not-enough',
       question: 'A server in a public subnet has no public address. Can someone on the internet open a connection to it?',
-      options: ['Yes, the subnet is public', 'No, it also needs a public address', 'Only on port 443', 'Only from the same region'],
-      answer: 1,
+      options: ['Yes, the subnet is public', 'Only from the same region', 'Only on port 443', 'No, it also needs a public address'],
+      answer: 3,
       explanation: 'The route to the internet gateway is one half. The internet can only send packets to a public address, so the server needs one too.',
     },
   ]}

@@ -158,32 +158,32 @@ shop-api-7d9c6b8f5d-x2k9w   0/1     Pending   0          40s
     {
       id: 'ratio',
       question: '3 pods average 90% CPU against a 45% target. How many pods does the HPA ask for, if `maxReplicas` is 10?',
-      options: ['3', '4', '6', '10'],
-      answer: 2,
+      options: ['3', '4', '10', '6'],
+      answer: 3,
       explanation: '3 times 90 divided by 45 is 6.',
     },
     {
       id: 'node-trigger',
       question: 'What makes a node autoscaler add a node?',
       options: [
+        'A rise in requests per second at the Ingress',
         'Average node CPU use above 80%',
         'Pods that stay Pending because no node has room for their requests',
-        'A rise in requests per second at the Ingress',
         'A new Deployment being created',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'Node autoscalers look at pods the scheduler cannot place. They count requests, not real use.',
     },
     {
       id: 'idle-full',
       question: 'Nodes report 15% CPU use, yet new pods stay Pending. Why?',
       options: [
-        'The scheduler places pods by requests, and the requests already claim the nodes',
         'The scheduler waits for CPU use to drop to 0%',
+        'The scheduler places pods by requests, and the requests already claim the nodes',
         'metrics-server is too slow',
         'Pending pods are always waiting for an image',
       ],
-      answer: 0,
+      answer: 1,
       explanation: 'A node is full when the requests of its pods add up to its size, whatever the real use is.',
     },
   ]}

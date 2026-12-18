@@ -59,7 +59,7 @@
   short: A named entry in a kubeconfig that pairs one cluster, one user and a default namespace.
   lesson: /kubernetes/kubectl/
 - id: port-forward
-  term: Port forward
+  term: Port forward (kubectl)
   short: A kubectl command that opens a local port and tunnels it through the API server to one pod, named directly or picked through a Service.
   lesson: /kubernetes/kubectl/
 - id: pod
@@ -95,7 +95,7 @@
   short: The part of a Deployment that describes the pods to create. Changing it starts a new rollout.
   lesson: /kubernetes/deployments/
 - id: rollout-revision
-  term: Revision
+  term: Deployment revision
   short: A numbered version of a Deployment's pod template, kept so you can roll back to it.
   lesson: /kubernetes/deployments/
 - id: kubernetes-service
@@ -139,7 +139,7 @@
   short: A resolver setting. A name with fewer dots than this number is tried with the search list first. Kubernetes sets it to 5.
   lesson: /kubernetes/cluster-dns/
 - id: ingress-resource
-  term: Ingress
+  term: Ingress (Kubernetes)
   short: A Kubernetes object with host and path rules that send HTTP and HTTPS traffic from outside the cluster to Services.
   lesson: /kubernetes/ingress/
 - id: ingress-controller

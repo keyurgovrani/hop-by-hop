@@ -158,24 +158,24 @@ The Service address matches the `nameserver` line. Port 53 is DNS. The pods carr
       id: 'ssr-vs-browser',
       question: 'A page fetches `http://shop-api/api/cart`. It works when the server renders the page and fails when the browser runs the same code. Why?',
       options: [
-        'The browser blocks port 80',
         'The internal name only resolves inside the cluster, and the browser runs outside it',
+        'The browser blocks port 80',
         'CORS blocks it',
         'The Service is down for browsers',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'Server code runs in a pod and uses cluster DNS. The browser uses public DNS, which has no record for `shop-api`.',
     },
     {
       id: 'dns-answer',
       question: 'What address does `shop-api.shop.svc.cluster.local` resolve to for a normal Service?',
       options: [
-        'The IP of one pod, picked at random',
         'The ClusterIP of the Service',
         'The node IP',
+        'The IP of one pod, picked at random',
         'The load balancer IP',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'A normal Service name resolves to its ClusterIP. The Service then picks a pod for each connection.',
     },
   ]}

@@ -160,9 +160,9 @@ In a pull deploy, every connection starts inside your network and goes out. The 
       question: 'Why not add every GitHub Actions address range to the API server\'s allowlist?',
       options: [
         'The list is too long for the cloud to store',
-        'Every GitHub customer\'s jobs run from those ranges, so anyone could reach your API server',
+        'Every GitHub customer\'s jobs share those ranges',
         'The ranges are private addresses',
-        'kubectl cannot use allowlisted addresses',
+        'GitHub blocks jobs from calling cloud API servers',
       ],
       answer: 1,
       explanation: 'An allowlist only helps when the addresses belong to you. Shared ranges let in strangers too.',
@@ -171,12 +171,12 @@ In a pull deploy, every connection starts inside your network and goes out. The 
       id: 'pull-deploy',
       question: 'In a pull deploy with Argo CD, what does CI need to reach?',
       options: [
+        'The registry, the git repository and the API server',
         'The cluster\'s API server',
+        'Argo CD\'s dashboard inside the cluster',
         'Only the image registry and the git repository',
-        'Every pod in the cluster',
-        'The NAT gateway',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'CI builds, pushes the image and commits the new tag. The controller inside the cluster does the rest.',
     },
   ]}

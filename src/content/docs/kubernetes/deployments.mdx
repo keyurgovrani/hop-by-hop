@@ -158,18 +158,18 @@ deployment.apps/shop-api rolled back
       question: 'Which change to a Deployment starts a new rollout?',
       options: [
         'Raising `replicas` from 3 to 5',
-        'Changing the container image tag in `template`',
         'Adding a label to the Deployment itself',
+        'Changing the container image tag in `template`',
         'Running `kubectl get deployment`',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'Only a change to the pod template creates a new ReplicaSet and revision. Scaling just changes how many pods exist.',
     },
     {
       id: 'surge-math',
       question: 'A Deployment has 4 replicas and the default 25% surge and 25% unavailable. What is the most pods it can run during a rollout?',
-      options: ['4', '5', '6', '8'],
-      answer: 1,
+      options: ['4', '8', '5', '6'],
+      answer: 2,
       explanation: '25% of 4 is 1, so 1 extra pod may exist. At most 5 run, and at least 3 must be available.',
     },
     {
@@ -189,11 +189,11 @@ deployment.apps/shop-api rolled back
       question: 'Why can a rolling update of `shop-web` cause 404s for JavaScript files?',
       options: [
         'Kubernetes deletes files during a rollout',
-        'Old and new pods serve at the same time, and each only has its own build',
-        'The Service caches old files',
         'Rollouts change the domain name',
+        'The Service caches old files',
+        'Old and new pods serve at the same time, and each only has its own build',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'A page from a new pod may ask for an asset that only new pods have, and the request can land on an old pod.',
     },
   ]}

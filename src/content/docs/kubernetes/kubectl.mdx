@@ -181,12 +181,12 @@ The left side is your laptop. The right side is the port on the pod. kubectl loo
       id: 'same-command-other-cluster',
       question: 'You run `kubectl get pods` twice and get two different lists, with no change to the cluster. What changed?',
       options: [
-        'The output format',
         'The current context, which points at another cluster or namespace',
+        'The output format',
         'The kubelet restarted',
         'The pods moved to other nodes',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'The context picks the cluster, the user and the default namespace. Switch it and the same command reads somewhere else.',
     },
     {
@@ -205,12 +205,12 @@ The left side is your laptop. The right side is the port on the pod. kubectl loo
       id: 'port-forward-load',
       question: 'You port-forward to `svc/shop-api`, which has three pods. Where do your local requests go?',
       options: [
-        'Spread across all three pods',
         'To one pod that kubectl picked',
         'To the ingress controller',
+        'Spread across all three pods',
         'To every pod at once',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'A port forward tunnels to a single pod. It is a debugging tool, not a load balancer.',
     },
   ]}

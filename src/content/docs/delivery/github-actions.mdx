@@ -147,12 +147,12 @@ Thousands of ranges, shared with every GitHub customer. No partner should allow 
       id: 'hosted-allowlist',
       question: 'A partner allowlists your office address. Your deploy job runs on `ubuntu-latest` and gets rejected. What is the fix that keeps the allowlist?',
       options: [
-        'Add the job a longer timeout',
         'Run the job on a self-hosted runner whose traffic leaves from an allowlisted address',
         'Store the office address as a secret',
+        'Add the job a longer timeout',
         'Give the `GITHUB_TOKEN` write permission',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'A hosted runner calls from a shared, changing pool. A self-hosted runner in your network calls from an address you control.',
     },
     {
@@ -171,12 +171,12 @@ Thousands of ranges, shared with every GitHub customer. No partner should allow 
       id: 'self-hosted-cost',
       question: 'You move a job to a self-hosted runner and it fails at `docker build`. What did you take on when you moved it?',
       options: [
-        'Installing and updating every tool the job uses',
+        'Rewriting the workflow in another format',
         'Opening an inbound port for GitHub',
         'Paying for GitHub-hosted minutes',
-        'Rewriting the workflow in another format',
+        'Installing and updating every tool the job uses',
       ],
-      answer: 0,
+      answer: 3,
       explanation: 'A hosted runner ships with tools installed. On your own machine, Docker is there only if you installed it.',
     },
   ]}

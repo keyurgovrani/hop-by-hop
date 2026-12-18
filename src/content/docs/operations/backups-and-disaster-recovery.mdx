@@ -149,8 +149,8 @@ An empty reply means versioning was never turned on.
     {
       id: 'rpo-math',
       question: 'Backups run every 6 hours. The database is lost 5 hours after the last one. Without other copies, how much data is lost?',
-      options: ['None', 'About 1 hour', 'About 5 hours', 'About 6 hours'],
-      answer: 2,
+      options: ['About 5 hours', 'About 1 hour', 'None', 'About 6 hours'],
+      answer: 0,
       explanation: 'Everything written since the last backup is gone. That gap, 5 hours here, is what RPO limits. The worst case is 6 hours.',
     },
     {
@@ -158,11 +158,11 @@ An empty reply means versioning was never turned on.
       question: 'Someone runs `DELETE FROM orders` without a WHERE clause. The database has a live replica in another zone. What happens to the replica?',
       options: [
         'It keeps all orders',
-        'It deletes them too, within seconds',
-        'It stops replicating',
         'It switches to read-only',
+        'It stops replicating',
+        'It deletes them too, within seconds',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'Replication copies every write, including mistakes. Recovering needs point-in-time recovery from backups.',
     },
     {
@@ -170,11 +170,11 @@ An empty reply means versioning was never turned on.
       question: 'Why run a restore test if the backup job reports success every night?',
       options: [
         'To make backups smaller',
-        'Success means the job ran, not that the data can be restored in time',
         'Restore tests replace backups',
         'Cloud providers require it',
+        'Success means the job ran, not that the data can be restored in time',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'Only a restore proves the backup is complete and shows how long recovery takes compared with the RTO.',
     },
     {
@@ -182,11 +182,11 @@ An empty reply means versioning was never turned on.
       question: 'One data centre in a region loses power. Which setup keeps the service running?',
       options: [
         'One server with nightly backups',
+        'Shorter backup intervals',
         'Servers and a database standby spread across two availability zones',
         'A bigger server',
-        'Shorter backup intervals',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'Availability zones are separate data centres. Running in two zones survives the loss of one.',
     },
   ]}

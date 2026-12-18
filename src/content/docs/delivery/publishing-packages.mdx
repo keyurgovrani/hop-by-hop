@@ -188,23 +188,23 @@ jobs:
       question: 'A teammate commits `.npmrc` with `_authToken=npm_...` so CI can publish. Who can now publish your package?',
       options: [
         'Only the CI job',
-        'Anyone who can read the repository, now or in its history',
         'Nobody, because npm ignores committed tokens',
+        'Anyone who can read the repository, now or in its history',
         'Only members of the npm organisation',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'The project file travels with every clone and fork and stays in history. Revoke the token and refer to an environment variable instead.',
     },
     {
       id: 'config-order',
       question: 'The project `.npmrc` sets one registry and `npm_config_registry` sets another. Which one does npm use?',
       options: [
-        'The project file',
         'The environment variable',
-        'Whichever was set last',
         'The user file',
+        'Whichever was set last',
+        'The project file',
       ],
-      answer: 1,
+      answer: 0,
       explanation: 'Command-line flags come first, then `npm_config_` environment variables, then the project, user, global and built-in files.',
     },
     {

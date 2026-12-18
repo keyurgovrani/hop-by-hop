@@ -131,11 +131,11 @@ A line that ends in `timed out` instead means the packet went into the tunnel, o
       question: 'The VPC and the data center both use `10.0.0.0/16`. What goes wrong when you join them?',
       options: [
         'The VPN tunnel cannot encrypt the traffic',
-        'Routers cannot tell which side an address like `10.0.4.7` belongs to',
         'The cloud provider charges twice for the link',
+        'Routers cannot tell which side an address like `10.0.4.7` belongs to',
         'DNS stops working on both sides',
       ],
-      answer: 1,
+      answer: 2,
       explanation: 'A route picks a path by the destination range. When both sides own the same range, there is no right answer for any address in it.',
     },
     {
@@ -154,24 +154,24 @@ A line that ends in `timed out` instead means the packet went into the tunnel, o
       id: 'dedicated-why',
       question: 'Why would a company pay for a dedicated connection when a VPN already works?',
       options: [
+        'A VPN only works from laptops',
+        'A dedicated connection removes the need for routes',
         'A VPN cannot carry database traffic',
         'A dedicated connection skips the public internet, so latency stays steady and bandwidth is higher',
-        'A dedicated connection removes the need for routes',
-        'A VPN only works from laptops',
       ],
-      answer: 1,
+      answer: 3,
       explanation: 'A VPN rides the public internet and shares its speed and its bad days. A private fiber line avoids that, at a higher price and with weeks of setup.',
     },
     {
       id: 'virtual-desktop',
       question: 'A customer gives you a virtual desktop to debug their install. What crosses from their network to you?',
       options: [
-        'A copy of their database',
         'Their private IP range, routed to your laptop',
         'The screen image and your keystrokes',
         'Their DNS records',
+        'A copy of their database',
       ],
-      answer: 2,
+      answer: 1,
       explanation: 'The desktop runs inside their network. You only see its screen, so their files and addresses stay where they are.',
     },
   ]}

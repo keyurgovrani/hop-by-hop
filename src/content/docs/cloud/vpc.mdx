@@ -121,15 +121,15 @@ The same list on the other clouds is `gcloud compute networks list` and `az netw
     {
       id: 'overlap',
       question: 'Team A uses `10.0.0.0/16` for its VPC. Team B is about to pick a range and will need to connect to Team A later. Which is the safe choice?',
-      options: ['10.0.0.0/16', '10.0.128.0/17', '10.1.0.0/16', '0.0.0.0/0'],
-      answer: 2,
+      options: ['10.1.0.0/16', '10.0.0.0/16', '0.0.0.0/0', '10.0.128.0/17'],
+      answer: 0,
       explanation: '`10.1.0.0/16` shares no addresses with `10.0.0.0/16`. The `/17` sits inside Team A range, so it overlaps.',
     },
     {
       id: 'isolated',
       question: 'Two VPCs in the same account and region have no peering or other link. Can a server in one reach a server in the other by private address?',
-      options: ['Yes, the same account is enough', 'Yes, the same region is enough', 'No, VPCs are isolated until you connect them', 'Only over IPv6'],
-      answer: 2,
+      options: ['Only over IPv6', 'Yes, the same region is enough', 'Yes, the same account is enough', 'No, VPCs are isolated until you connect them'],
+      answer: 3,
       explanation: 'Each VPC is its own private network. You connect two of them on purpose, with peering, a transit hub or a private endpoint.',
     },
     {
