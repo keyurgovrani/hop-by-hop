@@ -243,7 +243,10 @@ const groups =
       // Storage is blocked. The page stays complete without marks.
     }
     const rows = Array.from(overview.querySelectorAll<HTMLElement>('[data-station-id]'));
-    _forEach(rows, (row) => row.toggleAttribute('data-visited', visited.includes(row.dataset.stationId ?? '')));
+    // Braces matter: lodash stops at a callback that returns false, and toggleAttribute returns false for an unvisited row.
+    _forEach(rows, (row) => {
+      row.toggleAttribute('data-visited', visited.includes(row.dataset.stationId ?? ''));
+    });
 
     const nextId = continueStation({ stationIds: _map(rows, (row) => row.dataset.stationId ?? ''), visited });
     const nextLink = _find(rows, (row) => row.dataset.stationId === nextId)?.querySelector('a');

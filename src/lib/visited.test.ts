@@ -23,6 +23,12 @@ describe('visited stations', () => {
     expect(markVisited({ storage, id: 'network/tls' })).toEqual(['network/dns', 'network/tls']);
   });
 
+  it('does not record a line overview page as a station', () => {
+    const storage = memoryStorage('["network/dns"]');
+    expect(markVisited({ storage, id: 'network' })).toEqual(['network/dns']);
+    expect(readVisited(storage)).toEqual(['network/dns']);
+  });
+
   it('still returns the list when storage refuses the write', () => {
     const storage = {
       getItem: () => null,

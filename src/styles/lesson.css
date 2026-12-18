@@ -143,6 +143,14 @@
   display: block;
 }
 
+/* Set by Term.astro when the bubble would run past the right edge of the page. Phones pin the bubble instead. */
+@media (min-width: 40.0625rem) {
+  .hbh-term[data-flip]::after {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+  }
+}
+
 @media (max-width: 40rem) {
   .hbh-term {
     position: static;

@@ -11,3 +11,19 @@ const { term, short } = entry.data;
 <span class="hbh-term" tabindex="0" role="note" aria-label={`${term}: ${short}`} data-tip={short}
   ><slot>{term}</slot></span
 >
+
+<script>
+  import { shouldFlipTip } from '@lib/tooltipFlip';
+
+  // Read the bubble's width once it shows, then point it leftwards if it would run off the page.
+  const flipIfCut = (event: Event) => {
+    const term = (event.target as Element | null)?.closest<HTMLElement>('.hbh-term');
+    if (!term) return;
+    term.removeAttribute('data-flip');
+    const tipWidth = parseFloat(getComputedStyle(term, '::after').width);
+    const { left } = term.getBoundingClientRect();
+    term.toggleAttribute('data-flip', shouldFlipTip({ left, tipWidth, viewportWidth: document.documentElement.clientWidth }));
+  };
+  document.addEventListener('mouseover', flipIfCut);
+  document.addEventListener('focusin', flipIfCut);
+</script>

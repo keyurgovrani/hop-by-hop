@@ -15,7 +15,9 @@ export function readVisited(storage: ReadableStorage): string[] {
   }
 }
 
+// Lesson ids have a line and a slug. A line overview such as "network" is a page, not a station.
 export function markVisited({ storage, id }: { storage: WritableStorage; id: string }): string[] {
+  if (!id.includes('/')) return readVisited(storage);
   const visited = _uniq([...readVisited(storage), id]);
   try {
     storage.setItem(VISITED_KEY, JSON.stringify(visited));

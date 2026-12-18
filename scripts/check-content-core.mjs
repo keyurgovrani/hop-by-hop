@@ -286,7 +286,9 @@ export async function runCheck({ root, paths = [], links = false }) {
         ..._map(glossary.files, ({ file }) => path.join(root, file)),
       ]
     : _flatMap(await Promise.all(_map(present, (target) => expandPath(target))));
-  const lessonTargets = _filter(targets, (target) => /\.mdx?$/.test(target));
+  // The 404 page is site chrome, not a lesson.
+  const notFoundPage = path.join(root, 'src/content/docs/404.md');
+  const lessonTargets = _filter(targets, (target) => /\.mdx?$/.test(target) && target !== notFoundPage);
   const glossaryTargets = _filter(targets, (target) => target.endsWith('.yaml'));
   const otherTargets = _filter(targets, (target) => !/\.(mdx?|yaml)$/.test(target));
 
