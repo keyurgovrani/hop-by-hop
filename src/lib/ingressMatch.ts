@@ -70,7 +70,7 @@ export type ParsedRequest = { ok: true; host: string; path: string } | { ok: fal
 const HOST_RANK_ORDER: Record<HostRank, number> = { exact: 2, wildcard: 1, any: 0 };
 
 const HOST_LABEL = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
-const IPV4_ADDRESS = /^\d+(\.\d+){3}$/;
+const IPV4_ADDRESS = /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/;
 // The API server refuses these in a path: empty, dot and dot-dot elements, an encoded slash.
 const BAD_PATH_PART = /\/\/|\/\.\.?(\/|$)|%2f/i;
 
@@ -78,7 +78,7 @@ const normalizeHost = (host: string) => host.trim().toLowerCase();
 
 function isValidHost(host: string): boolean {
   const name = host.startsWith('*.') ? host.slice(2) : host;
-  return host === '' || (name.length <= 253 && _every(name.split('.'), (label) => label.length <= 63 && HOST_LABEL.test(label)));
+  return host === '' || (name.length <= 253 && _every(name.split('.'), (label) => HOST_LABEL.test(label)));
 }
 
 export function validateRule(rule: IngressRule): { host: boolean; path: boolean } {

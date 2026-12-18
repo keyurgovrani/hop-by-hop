@@ -60,7 +60,7 @@ function describeMatch({ match, request, rules }: { match: IngressMatch; request
   const details: Record<RuleReason, string> = {
     'only-match': `Rule ${numberOf(winner)} is the only rule that matches.`,
     'longest-path': `${pair} both match. The longest path wins, and ${winner.path} is longer than ${runnerUp?.path}.`,
-    'exact-over-prefix': `${pair} have the same path. Exact beats Prefix.`,
+    'exact-over-prefix': `${pair} match the same path, ignoring a trailing slash. Exact beats Prefix.`,
     tie: `${pair} match in exactly the same way. This widget takes the first. A real controller may choose differently, so change one of them.`,
   };
   return { headline: `Goes to ${target}.`, detail: details[match.reason] };

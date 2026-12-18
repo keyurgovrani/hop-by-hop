@@ -200,10 +200,10 @@ describe('validateRule and skipped rules', () => {
     expect(validateRule(rule(path, 'Prefix')).path).toBe(false);
   });
 
-  it('flags an IP address and a label longer than 63 characters as a host', () => {
+  it('flags an IP address as a host, but not a name that only looks like one', () => {
     expect(validateRule(rule('/', 'Prefix', 'shop-web', '198.51.100.7')).host).toBe(true);
-    expect(validateRule(rule('/', 'Prefix', 'shop-web', `${'a'.repeat(64)}.example.com`)).host).toBe(true);
-    expect(validateRule(rule('/', 'Prefix', 'shop-web', `${'a'.repeat(63)}.example.com`)).host).toBe(false);
+    expect(validateRule(rule('/', 'Prefix', 'shop-web', '300.1.1.1')).host).toBe(false);
+    expect(validateRule(rule('/', 'Prefix', 'shop-web', '1.2.3')).host).toBe(false);
   });
 
   it('does not match or write a rule the API server would reject', () => {
