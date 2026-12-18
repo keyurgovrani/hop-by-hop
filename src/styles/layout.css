@@ -295,6 +295,11 @@ starlight-theme-select select {
   padding-inline: 0.875rem;
 }
 
+/* Long unbroken code in a cell must wrap, or the table grows wider than the column. */
+.sl-markdown-content :is(th, td) code:not(:where(.not-content *)) {
+  overflow-wrap: anywhere;
+}
+
 .sl-markdown-content thead th:not(:where(.not-content *)) {
   background: var(--hbh-panel);
   font-weight: 700;

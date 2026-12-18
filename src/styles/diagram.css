@@ -76,6 +76,8 @@
 
 .hbh-arrowhead {
   fill: var(--hbh-ink);
+  /* Where supported, the head takes its line's colour. */
+  fill: context-stroke;
 }
 
 /* A dashed border is a network boundary: VPC, subnet, namespace or cluster. */
