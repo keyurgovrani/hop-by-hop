@@ -87,7 +87,7 @@ export default function Sequence({ title, caption, actors, messages }: SequenceP
           </Button>
         </div>
         <p className="mt-3 min-h-18 border-l-4 border-primary bg-card px-4 py-3 leading-snug">
-          <strong>{current.label}.</strong> {current.note}
+          <strong>{/[.?!]$/.test(current.label) ? current.label : `${current.label}.`}</strong> {current.note}
         </p>
       </div>
       <figcaption>{caption}</figcaption>
