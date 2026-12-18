@@ -1,0 +1,256 @@
+---
+import _map from 'lodash/map';
+import _without from 'lodash/without';
+import LineBullet from '@components/LineBullet.astro';
+import { LINES_BY_ID, type LineId } from '@data/lines';
+import { getStations } from '@lib/loadStations';
+import { getDocDescriptions } from '@lib/loadDescriptions';
+import { stationCount } from '@lib/mapLabels';
+
+interface Props {
+  line: LineId;
+}
+
+const { line } = Astro.props;
+const { style } = LINES_BY_ID[line];
+const stations = await getStations(line);
+const descriptions = await getDocDescriptions();
+
+// Numbers follow the "Stop N of M" count in each lesson's header.
+const stops = _map(stations, (station, index) => ({
+  station,
+  number: index + 1,
+  description: descriptions[station.id],
+  interchange: _without(station.connections, 'express'),
+}));
+
+// The express line is the tour followed by its case files. Every other line is one run of stations.
+const [tour, ...cases] = stops;
+const groups =
+  line === 'express' && tour
+    ? [
+        { id: 'tour', heading: 'Start with the tour', intro: undefined, stops: [tour] },
+        {
+          id: 'cases',
+          heading: `${cases.length} case ${cases.length === 1 ? 'file' : 'files'}`,
+          intro: 'Each case file is a problem you meet at work. It starts with the symptom and a wrong first guess, then follows the hops to the real cause and the fix.',
+          stops: cases,
+        },
+      ]
+    : [{ id: 'stations', heading: stationCount(stops.length), intro: undefined, stops }];
+---
+
+<div class="hbh-line-overview not-content" data-line-overview style={`--track:var(--hbh-line-${line})`} data-style={style === 'double' ? 'double' : undefined}>
+  {
+    tour ? (
+      <p class="hbh-overview-actions">
+        <a class="hbh-button hbh-start" href={tour.station.href}>Start with {tour.station.title}</a>
+        <a class="hbh-button hbh-continue" href={tour.station.href} data-continue hidden></a>
+      </p>
+    ) : (
+      <p>No stations yet.</p>
+    )
+  }
+  {
+    _map(groups, (group) => (
+      <section aria-labelledby={`${line}-${group.id}`}>
+        <h2 id={`${line}-${group.id}`}>{group.heading}</h2>
+        {group.intro && <p class="hbh-overview-intro">{group.intro}</p>}
+        <div class="hbh-rail">
+          <ol class="hbh-stations">
+            {_map(group.stops, ({ station, number, description, interchange }) => (
+              <li class="hbh-station" style={`--connections:${station.connections.length}`} data-station-id={station.id} data-interchange={station.connections.length > 0 || undefined}>
+                <span class="hbh-dot" aria-hidden="true">
+                  <svg class="hbh-tick" viewBox="0 0 12 12"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"></path></svg>
+                  {_map(station.connections, (connected) => <LineBullet line={connected} size="sm" />)}
+                </span>
+                <div class="hbh-stop">
+                  <p class="hbh-stop-head">
+                    <span class="hbh-stop-number"><span class="sr-only">Station </span>{number}</span>
+                    <a href={station.href}>{station.title}</a>
+                    <span class="hbh-visited">Visited</span>
+                  </p>
+                  {description && <p class="hbh-stop-description">{description}</p>}
+                  {station.connections.length > 0 && (
+                    <p class="hbh-stop-marks">
+                      {interchange.length > 0 && <span>Interchange with</span>}
+                      {_map(interchange, (connected) => (
+                        <span class="hbh-chip"><LineBullet line={connected} size="sm" />{LINES_BY_ID[connected].name}</span>
+                      ))}
+                      {station.express && (
+                        <span class="hbh-chip"><LineBullet line="express" size="sm" />Express route, stop {station.express}</span>
+                      )}
+                    </p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+    ))
+  }
+</div>
+
+<style>
+  .hbh-overview-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: 1.5rem 0 2rem;
+  }
+
+  .hbh-line-overview [hidden] {
+    display: none;
+  }
+
+  .hbh-continue {
+    border-color: var(--hbh-line-text);
+    background: var(--hbh-line-text);
+  }
+
+  /* Once "continue" shows, "start" steps back to an outline. */
+  .hbh-line-overview[data-has-progress] .hbh-start {
+    background: transparent;
+    color: var(--hbh-ink);
+  }
+
+  .hbh-line-overview h2 {
+    margin: 2rem 0 0.5rem;
+    color: var(--hbh-ink);
+    font-size: var(--hbh-step-3);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .hbh-overview-intro {
+    max-width: 60ch;
+    margin: 0 0 0.5rem;
+    color: var(--hbh-muted);
+  }
+
+  /* Stops reuse the track, dot and interchange pill from layout.css. Rows are taller here, so the
+     dot sits level with the title line instead of the middle of the row. */
+  .hbh-line-overview .hbh-rail {
+    --dot-centre: 1.5rem;
+  }
+
+  .hbh-line-overview .hbh-stations {
+    margin-block: 0.5rem 1rem;
+  }
+
+  .hbh-line-overview .hbh-station {
+    align-items: flex-start;
+    padding-block: 0.75rem;
+  }
+
+  .hbh-line-overview .hbh-dot {
+    top: calc(var(--dot-centre) - var(--dot) / 2);
+    transform: none;
+  }
+
+  .hbh-line-overview .hbh-station:first-child::before {
+    top: var(--dot-centre);
+  }
+
+  .hbh-line-overview .hbh-station:last-child::before {
+    bottom: auto;
+    height: var(--dot-centre);
+  }
+
+  .hbh-line-overview .hbh-station:only-child::before {
+    display: none;
+  }
+
+  .hbh-stop {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .hbh-stop p {
+    margin: 0;
+  }
+
+  .hbh-stop-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0 0.625rem;
+    line-height: 1.5rem;
+  }
+
+  .hbh-stop-number {
+    flex: none;
+    min-width: 1.25rem;
+    color: var(--hbh-muted);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  .hbh-line-overview .hbh-stop-head a {
+    padding: 0;
+    font-size: var(--hbh-step-2);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  .hbh-visited {
+    display: none;
+    flex: none;
+    color: var(--hbh-line-text);
+    font-size: var(--hbh-step-0);
+    font-weight: 600;
+  }
+
+  .hbh-station[data-visited] .hbh-visited {
+    display: inline;
+  }
+
+  .hbh-stop-description {
+    max-width: 60ch;
+    margin-top: 0.25rem;
+    color: var(--hbh-muted);
+  }
+
+  .hbh-stop-marks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.5rem;
+    margin-top: 0.5rem;
+    color: var(--hbh-muted);
+    font-size: var(--hbh-step-0);
+  }
+</style>
+
+<script>
+  import _find from 'lodash/find';
+  import _forEach from 'lodash/forEach';
+  import _map from 'lodash/map';
+  import { continueStation } from '@lib/lineProgress';
+  import { readVisited } from '@lib/visited';
+
+  // Read only. The lesson pages write the visited list, this page never does.
+  const overview = document.querySelector<HTMLElement>('[data-line-overview]');
+  if (overview) {
+    let visited: string[] = [];
+    try {
+      visited = readVisited(window.localStorage);
+    } catch {
+      // Storage is blocked. The page stays complete without marks.
+    }
+    const rows = Array.from(overview.querySelectorAll<HTMLElement>('[data-station-id]'));
+    _forEach(rows, (row) => row.toggleAttribute('data-visited', visited.includes(row.dataset.stationId ?? '')));
+
+    const nextId = continueStation({ stationIds: _map(rows, (row) => row.dataset.stationId ?? ''), visited });
+    const nextLink = _find(rows, (row) => row.dataset.stationId === nextId)?.querySelector('a');
+    const button = overview.querySelector<HTMLAnchorElement>('[data-continue]');
+    if (nextLink && button) {
+      button.href = nextLink.href;
+      button.textContent = `Continue with ${nextLink.textContent}`;
+      button.hidden = false;
+      overview.toggleAttribute('data-has-progress', true);
+    }
+  }
+</script>
