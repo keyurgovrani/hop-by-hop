@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import _map from 'lodash/map';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { layoutSequence } from '@lib/sequenceLayout';
+import { ACTOR_LINE_HEIGHT, LABEL_LINE_HEIGHT, layoutSequence } from '@lib/sequenceLayout';
 import { clampStep, stepForKey } from '@lib/sequenceState';
 import type { SequenceProps } from './types';
 
@@ -43,8 +43,12 @@ export default function Sequence({ title, caption, actors, messages }: SequenceP
             <g key={actor.id}>
               <line className="hbh-lifeline" x1={actor.x} x2={actor.x} y1={layout.headerHeight} y2={layout.height} />
               <rect className="hbh-box" x={actor.x - layout.actorWidth / 2} y={2} width={layout.actorWidth} height={layout.headerHeight - 4} rx={4} />
-              <text className="hbh-node-label" x={actor.x} y={layout.headerHeight / 2 + 5} textAnchor="middle">
-                {actor.label}
+              <text className="hbh-node-label" x={actor.x} y={layout.headerHeight / 2 + 5 - ((actor.lines.length - 1) * ACTOR_LINE_HEIGHT) / 2} textAnchor="middle">
+                {_map(actor.lines, (line, lineIndex) => (
+                  <tspan key={lineIndex} x={actor.x} dy={lineIndex === 0 ? 0 : ACTOR_LINE_HEIGHT}>
+                    {line}
+                  </tspan>
+                ))}
               </text>
             </g>
           ))}
@@ -52,7 +56,11 @@ export default function Sequence({ title, caption, actors, messages }: SequenceP
             <g key={index} className="hbh-message" data-state={index < step ? 'past' : index === step ? 'current' : 'future'}>
               <path className="hbh-edge" d={message.path} markerEnd={`url(#${arrowId})`} />
               <text className="hbh-edge-label" x={message.labelX} y={message.labelY} textAnchor={message.labelAnchor}>
-                {messages[index].label}
+                {_map(message.labelLines, (line, lineIndex) => (
+                  <tspan key={lineIndex} x={message.labelX} dy={lineIndex === 0 ? 0 : LABEL_LINE_HEIGHT}>
+                    {line}
+                  </tspan>
+                ))}
               </text>
             </g>
           ))}

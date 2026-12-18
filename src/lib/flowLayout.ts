@@ -9,6 +9,7 @@ import _min from 'lodash/min';
 import _sum from 'lodash/sum';
 import _times from 'lodash/times';
 import _values from 'lodash/values';
+import { textWidth } from './textWidth';
 
 export interface FlowNodeInput {
   id: string;
@@ -54,6 +55,8 @@ export interface PlacedFlowEdge {
 export interface PlacedFlowBoundary {
   id: string;
   label: string;
+  /** Ids of the nodes this boundary is meant to hold. */
+  members: string[];
   x: number;
   y: number;
   width: number;
@@ -73,9 +76,12 @@ interface Point {
   y: number;
 }
 
-const LABEL_CHAR_WIDTH = 7.6;
-const DETAIL_CHAR_WIDTH = 6.4;
-const EDGE_LABEL_CHAR_WIDTH = 6.8;
+// Font sizes in diagram.css. Widths come from textWidth, not a per-character guess.
+const LABEL_SIZE = 14;
+const DETAIL_SIZE = 12;
+const EDGE_LABEL_SIZE = 13;
+const BOUNDARY_LABEL_SIZE = 12;
+const BOUNDARY_LABEL_INSET = 10;
 const MAX_LABEL_CHARS = 18;
 const MAX_DETAIL_CHARS = 26;
 const NODE_PAD_X = 14;
@@ -191,11 +197,11 @@ export function layoutFlow({
   const isRow = direction === 'row';
   const labelLines = nodes.map((node) => wrapText({ text: node.label, maxChars: MAX_LABEL_CHARS }));
   const detailLines = nodes.map((node) => (node.detail ? wrapText({ text: node.detail, maxChars: MAX_DETAIL_CHARS }) : []));
-  const longest = (lines: string[][], charWidth: number) =>
-    _max(_flatMap(lines, (group) => group.map((line) => line.length * charWidth))) ?? 0;
+  const longest = (lines: string[][], size: number) =>
+    _max(_flatMap(lines, (group) => group.map((line) => textWidth({ text: line, size })))) ?? 0;
   const nodeWidth = Math.max(
     MIN_NODE_WIDTH,
-    Math.ceil(Math.max(longest(labelLines, LABEL_CHAR_WIDTH), longest(detailLines, DETAIL_CHAR_WIDTH))) + 2 * NODE_PAD_X,
+    Math.ceil(Math.max(longest(labelLines, LABEL_SIZE), longest(detailLines, DETAIL_SIZE))) + 2 * NODE_PAD_X,
   );
   const maxDetailRows = _max(detailLines.map((lines) => lines.length)) ?? 0;
   const nodeHeight =
@@ -220,7 +226,7 @@ export function layoutFlow({
       _max(
         edges
           .filter((edge) => edge.label && ranks[edge.from] === rank && ranks[edge.to] === rank + 1)
-          .map((edge) => (edge.label as string).length * EDGE_LABEL_CHAR_WIDTH),
+          .map((edge) => textWidth({ text: edge.label as string, size: EDGE_LABEL_SIZE })),
       ) ?? 0;
     return Math.max(MAIN_GAP + roomMain, isRow ? labelWidth + EDGE_LABEL_ROOM : 0);
   });
@@ -320,13 +326,15 @@ export function layoutFlow({
     const pad = padOf(boundary);
     const left = (_min(members.map((member) => member.x)) ?? 0) - pad;
     const top = (_min(members.map((member) => member.y)) ?? 0) - pad - BOUNDARY_LABEL_ROW;
-    const right = (_max(members.map((member) => member.x + member.width)) ?? 0) + pad;
+    // The label sits inside the top edge, so a narrow boundary grows to hold it.
+    const labelRoom = textWidth({ text: boundary.label, size: BOUNDARY_LABEL_SIZE }) + 2 * BOUNDARY_LABEL_INSET;
+    const right = Math.max((_max(members.map((member) => member.x + member.width)) ?? 0) + pad, left + labelRoom);
     const bottom = (_max(members.map((member) => member.y + member.height)) ?? 0) + pad;
-    return { id: boundary.id, label: boundary.label, x: left, y: top, width: right - left, height: bottom - top };
+    return { id: boundary.id, label: boundary.label, members: [...boundary.nodes], x: left, y: top, width: right - left, height: bottom - top };
   });
 
   const labelBox = (label: NonNullable<(typeof placedEdges)[number]['label']>) => {
-    const width = label.text.length * EDGE_LABEL_CHAR_WIDTH;
+    const width = textWidth({ text: label.text, size: EDGE_LABEL_SIZE });
     const left = label.anchor === 'middle' ? label.x - width / 2 : label.x;
     return { left, right: left + width, top: label.y - 14, bottom: label.y + 4 };
   };

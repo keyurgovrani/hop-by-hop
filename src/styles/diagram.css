@@ -9,12 +9,12 @@
   overflow-x: auto;
 }
 
-/* Scales down to 72% of its drawn width, then scrolls. */
+/* Scales down to 80% of its drawn width, then scrolls. Smaller and 12px detail text drops under 9px. */
 .hbh-svg {
   display: block;
   width: 100%;
   max-width: var(--natural, 100%);
-  min-width: calc(var(--natural, 600px) * 0.72);
+  min-width: calc(var(--natural, 600px) * 0.8);
   height: auto;
 }
 
