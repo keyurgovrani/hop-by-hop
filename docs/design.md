@@ -19,6 +19,8 @@ Site name: Hop by Hop. Home headline: "Follow one request from your browser to a
 ## Stack
 
 - Astro with Starlight, MDX content, React islands for interactive pieces.
+- Tailwind CSS v4 and shadcn/ui for every control inside a React island: buttons, tabs, inputs, selects, sliders, switches, toggle groups, tooltips, tables, badges. The shadcn components live in `src/components/ui/` and take their colours, radius and fonts from the map theme, so they do not look like stock shadcn.
+- `lucide-react` for icons.
 - `motion` for animation inside React islands. `@xyflow/react` only where a widget needs a draggable node graph.
 - Vitest for the pure logic in `src/lib/`.
 - pnpm. Node 22 or newer.
@@ -37,6 +39,7 @@ Each line is a folder under `src/content/docs/`. The line id is the folder name.
 | `kubernetes` | Kubernetes | K | `#5B4BDB` | `#9B8CFF` |
 | `cloud` | Cloud | A | `#C96A00` | `#FFA940` |
 | `security` | Security | S | `#D62F3A` | `#FF6B72` |
+| `identity` | Identity | I | `#8A6A00` | `#E3B341` |
 | `delivery` | Delivery | D | `#23873A` | `#5CCB6B` |
 | `operations` | Operations | O | `#B5338A` | `#E56BBB` |
 | `express` | Express route | X | ink, drawn as a double line | ink |
@@ -121,7 +124,7 @@ Code blocks use Starlight's built-in Expressive Code. Use a terminal frame for c
 
 ## Glossary
 
-One YAML file per line at `src/content/glossary/<line>.yaml`. Each entry:
+YAML files at `src/content/glossary/`. Each writer owns one file, named in `docs/curriculum.md`. A term belongs to the lesson that teaches it. To mention a term another writer owns, link to its lesson with a normal link. Each entry:
 
 ```yaml
 - id: cidr
@@ -195,7 +198,10 @@ All-caps eyebrow labels, meta text joined with middle dots, arrows appended to l
 - Prefer declarative code. Use lodash per-method imports, such as `import _groupBy from 'lodash/groupBy'`, where a lodash function fits.
 - A utility that takes two or more arguments takes one object with named keys.
 - Comments are short and say why, in plain words. No comment restates the code.
-- Tailwind is not used. Styles are plain CSS with the theme variables.
+- React islands are styled with Tailwind classes and built from the shadcn components in `src/components/ui/`. A widget does not hand-write a control that shadcn provides.
+- The Astro shell and the Astro lesson components use plain CSS with the theme variables.
+- Tailwind colours map to the same theme variables. No raw hex value appears in a component.
+- Any Tailwind `group` or `peer` is named, such as `group/station` with `group-hover/station:`. Never a bare `group`.
 
 ## File ownership
 
