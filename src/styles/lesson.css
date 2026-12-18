@@ -107,7 +107,8 @@
   margin-top: 0.75rem;
 }
 
-/* Term: CSS tooltip from data-tip. No title attribute, no cursor change. */
+/* Term: CSS tooltip from data-tip. No title attribute, no cursor change. The bubble is
+   display:none until shown: a hidden bubble still counts as page width and made tablet widths scroll sideways. */
 .hbh-term {
   position: relative;
   text-decoration: underline dotted;
@@ -133,16 +134,13 @@
   line-height: 1.4;
   text-align: start;
   text-decoration: none;
-  visibility: hidden;
-  opacity: 0;
+  display: none;
   pointer-events: none;
-  transition: opacity 0.12s;
 }
 
 .hbh-term:hover::after,
 .hbh-term:focus::after {
-  visibility: visible;
-  opacity: 1;
+  display: block;
 }
 
 @media (max-width: 40rem) {
