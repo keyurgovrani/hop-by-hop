@@ -121,6 +121,7 @@ Code blocks use Starlight's built-in Expressive Code. Use a terminal frame for c
 - Strokes and fills use the CSS variables from the theme, so diagrams follow the day and night maps.
 - A box is a place where something runs. An arrow is traffic and points the way the request travels. A dashed border is a network boundary such as a VPC, a subnet, a namespace or a cluster.
 - Every diagram has a caption and an accessible title.
+- The layout keeps edge labels clear of each other, of boxes and of dashed borders, and routes an arrow around boxes it does not connect. It cannot shrink a long row: a `row` Flow wider than about 1320px scrolls sideways at 1440px, so give a chain of six or more boxes with long details `direction="column"`.
 
 ## Glossary
 
