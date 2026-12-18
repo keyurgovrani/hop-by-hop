@@ -38,6 +38,12 @@
   font: inherit;
 }
 
+.hbh-cs-filter p {
+  margin: 0.5rem 0 0;
+  color: var(--hbh-muted);
+  font-size: var(--hbh-step-0);
+}
+
 .hbh-cs-filter input[type='search']:focus-visible {
   border-color: var(--hbh-ink);
 }
@@ -154,6 +160,10 @@
   gap: 0.5rem;
   margin: 0;
   font-size: var(--hbh-step-0);
+}
+
+.hbh-cs-lesson-label {
+  color: var(--hbh-muted);
 }
 
 .hbh-cs-lesson a {

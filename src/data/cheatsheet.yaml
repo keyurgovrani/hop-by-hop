@@ -632,7 +632,7 @@
   lesson: /cloud/infrastructure-as-code/
 
 - group: cloud
-  question: Who changed this bucket's policy? (AWS)
+  question: Who changed this bucket's policy on AWS?
   command: |-
     aws cloudtrail lookup-events \
       --region us-east-1 \
@@ -643,7 +643,7 @@
   lesson: /cloud/audit-logs/
 
 - group: cloud
-  question: Who changed it? (Google Cloud)
+  question: Who changed it on Google Cloud?
   command: |-
     gcloud logging read "logName : projects/<project-id>/logs/cloudaudit.googleapis.com" --project=<project-id>
   look: >-
@@ -651,7 +651,7 @@
   lesson: /cloud/audit-logs/
 
 - group: cloud
-  question: Who changed it? (Azure)
+  question: Who changed it on Azure?
   command: |-
     az monitor activity-log list --offset 14d
   look: >-
@@ -659,7 +659,7 @@
   lesson: /cloud/audit-logs/
 
 - group: cloud
-  question: Which load balancer targets are healthy? (AWS)
+  question: Which load balancer targets are healthy on AWS?
   command: |-
     aws elbv2 describe-target-health --target-group-arn <target-group-arn> \
       --query 'TargetHealthDescriptions[].[Target.Id, TargetHealth.State, TargetHealth.Reason]' --output text

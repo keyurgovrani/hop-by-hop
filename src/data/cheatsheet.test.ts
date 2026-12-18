@@ -26,6 +26,8 @@ describe('cheat sheet entries', () => {
 
   it('copies every command from its lesson, line for line', () => {
     const mismatched = _filter(ENTRIES, ({ command, lesson }) => {
+      // A missing lesson is reported by the test above.
+      if (!existsSync(lessonFile(lesson))) return false;
       const lessonText = readFileSync(lessonFile(lesson), 'utf8');
       return !lessonHasCommand({ command, lessonText });
     });

@@ -3,7 +3,7 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import _map from 'lodash/map';
 import LineBullet from '@components/LineBullet.astro';
 import { ENTRIES, entriesByGroup, lineIdOfLesson } from '@data/cheatsheet';
-import { isLineId } from '@data/lines';
+import { isLineId, LINES_BY_ID } from '@data/lines';
 import { splitInlineCode } from '@lib/cheatsheet';
 import { getDocTitles } from '@lib/loadStations';
 import '@components/cheatsheet.css';
@@ -56,12 +56,14 @@ const lessonTitle = (lesson: string) => titles[lesson.replace(/^\/|\/$/g, '')] ?
                     </button>
                   </div>
                   <p class="hbh-cs-look">
-                    <span class="hbh-cs-look-label">Look for</span>{' '}
+                    <span class="hbh-cs-look-label">What to look for.</span>{' '}
                     {_map(splitInlineCode(entry.look), (piece) => (piece.code ? <code>{piece.text}</code> : piece.text))}
                   </p>
                   <p class="hbh-cs-lesson">
                     {isLineId(lineId) && <LineBullet line={lineId} size="sm" />}
+                    <span class="hbh-cs-lesson-label">Lesson</span>
                     <a href={entry.lesson}>{lessonTitle(entry.lesson)}</a>
+                    {isLineId(lineId) && <span class="sr-only">on the {LINES_BY_ID[lineId].name} line</span>}
                   </p>
                 </li>
               );

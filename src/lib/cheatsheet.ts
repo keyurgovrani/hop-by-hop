@@ -1,4 +1,7 @@
+import _compact from 'lodash/compact';
 import _dropWhile from 'lodash/dropWhile';
+import _every from 'lodash/every';
+import _filter from 'lodash/filter';
 import _includes from 'lodash/includes';
 import _map from 'lodash/map';
 import _some from 'lodash/some';
@@ -13,10 +16,7 @@ export function toolOf(command: string): string {
 // Every typed word must appear in the entry's question, command or tool name.
 export function matchesQuery({ haystack, query }: { haystack: string; query: string }): boolean {
   const lowered = _toLower(haystack);
-  return _toLower(query)
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((word) => _includes(lowered, word));
+  return _every(_compact(_toLower(query).split(/\s+/)), (word) => _includes(lowered, word));
 }
 
 // True when the command's lines appear back to back in the lesson. Leading
@@ -26,14 +26,13 @@ export function lessonHasCommand({ command, lessonText }: { command: string; les
   const lessonLines = trimLines(lessonText);
   const commandLines = trimLines(command);
   return _some(lessonLines, (_line, start) =>
-    commandLines.every((commandLine, offset) => lessonLines[start + offset] === commandLine),
+    _every(commandLines, (commandLine, offset) => lessonLines[start + offset] === commandLine),
   );
 }
 
 // Splits `text with `code`` into plain and code pieces, so the page can render <code>.
 export function splitInlineCode(text: string): { text: string; code: boolean }[] {
-  return _map(text.split('`'), (piece, index) => ({ text: piece, code: index % 2 === 1 })).filter(
-    (piece) => piece.text !== '',
-  );
+  const pieces = _map(text.split('`'), (piece, index) => ({ text: piece, code: index % 2 === 1 }));
+  return _filter(pieces, (piece) => piece.text !== '');
 }
 
