@@ -33,7 +33,7 @@ Writer N3 owns stations 17 and 18 and `src/content/glossary/network-c.yaml`.
 | 15 | `vpn-and-tunnels` | VPNs and tunnels | Full and split tunnels, site-to-site and client VPNs, WireGuard and OpenVPN, local tunnels such as ngrok and Cloudflare Tunnel | | | |
 | 16 | `ssh` | SSH and port forwarding | Key pairs, `known_hosts`, the SSH config file, local port forwarding, jump hosts, git over SSH versus HTTPS | | security | |
 | 17 | `nginx` | nginx as a reverse proxy | What nginx is and where it sits, `server` and `location` blocks, `proxy_pass`, upstreams and load balancing, TLS termination, the forwarded headers it sets, `allow` and `deny`, reading the access and error logs, `nginx -t` and reload, how the ingress-nginx controller relates to plain nginx | | kubernetes | |
-| 18 | `local-tunnels` | Local tunnels: Cloudflare Tunnel and ngrok | Why a tunnel needs no inbound rule, quick tunnels and named tunnels, `cloudflared` config with ingress rules and a public hostname, ngrok agent and reserved domains, putting access control in front, keeping a tunnel running, what a corporate proxy with TLS inspection does to a tunnel, when a tunnel is the wrong tool | | security | |
+| 18 | `local-tunnels` | Local tunnels | Why a tunnel needs no inbound rule, quick tunnels and named tunnels, `cloudflared` config with ingress rules and a public hostname, ngrok agent and reserved domains, putting access control in front, keeping a tunnel running, what a corporate proxy with TLS inspection does to a tunnel, when a tunnel is the wrong tool | | security | |
 
 ## Containers
 

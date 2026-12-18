@@ -40,7 +40,7 @@ export const LINES = [
     colour: { day: '#0A6FD6', night: '#4DA3FF' },
     style: 'single',
     description: 'Addresses, names, routes and ports, and how a packet finds the right machine.',
-    geometry: { waypoints: [{ x: 80, y: 440 }, { x: 635, y: 440 }] },
+    geometry: { waypoints: [{ x: 60, y: 440 }, { x: 672, y: 440 }] },
   },
   {
     id: 'containers',
