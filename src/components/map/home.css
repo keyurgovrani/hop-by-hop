@@ -7,3 +7,44 @@
 .hbh-home .hbh-line-list {
   max-width: none;
 }
+
+/* Skip links stay off screen until focused. One targets the map, the other the phone strips. */
+.hbh-skip-link {
+  position: absolute;
+  left: -999rem;
+}
+
+.hbh-skip-link:focus {
+  position: static;
+  display: inline-block;
+  margin-bottom: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--hbh-ink);
+  border-radius: 4px;
+  background: var(--hbh-page);
+  color: var(--hbh-ink);
+}
+
+/* Phones render the home page without the sidebar, which is where Starlight keeps the theme switch. */
+.hbh-home-theme {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (min-width: 50rem) {
+  .hbh-home-theme {
+    display: none;
+  }
+}
+
+@media (min-width: 62.5625rem) {
+  .hbh-skip-link[data-target='list'] {
+    display: none;
+  }
+}
+
+@media (max-width: 62.5rem) {
+  .hbh-skip-link[data-target='stations'] {
+    display: none;
+  }
+}

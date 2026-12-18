@@ -37,7 +37,7 @@ const trunkY = _find(LINES, { style: 'double' })?.geometry.waypoints[0]?.y ?? 0;
   </ul>
 
   <div class="hbh-map-scroll">
-    <div class="hbh-map-canvas" style={`--map-width:${layout.width}px;--map-height:${layout.height}px`}>
+    <div class="hbh-map-canvas" data-width={layout.width} style={`--map-width:${layout.width}px;--map-height:${layout.height}px`}>
       <svg class="hbh-map-lines" width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`} aria-hidden="true">
         {
           _map(layout.tracks, (track) => track.double ? (
@@ -69,7 +69,7 @@ const trunkY = _find(LINES, { style: 'double' })?.geometry.waypoints[0]?.y ?? 0;
           </a>
         ))
       }
-      <ol class="hbh-map-stations">
+      <ol class="hbh-map-stations" id="hbh-map-stations" tabindex="-1">
         {_map(layout.stations, (placed) => <MapStation placed={placed} description={descriptions[placed.station.id]} lineNames={lineNames} />)}
       </ol>
     </div>
@@ -95,6 +95,16 @@ const trunkY = _find(LINES, { style: 'double' })?.geometry.waypoints[0]?.y ?? 0;
     _forEach(map.querySelectorAll<HTMLElement>('[data-station-id]'), (station) => {
       station.toggleAttribute('data-visited', visited.includes(station.dataset.stationId ?? ''));
     });
+
+    // Below the canvas width the map shrinks to fit, so a tablet sees the whole map and not half of it.
+    const scroll = map.querySelector<HTMLElement>('.hbh-map-scroll');
+    const canvas = map.querySelector<HTMLElement>('.hbh-map-canvas');
+    if (scroll && canvas) {
+      const mapWidth = Number(canvas.dataset.width);
+      const fit = () => canvas.style.setProperty('--map-scale', String(Math.min(1, scroll.clientWidth / mapWidth)));
+      new ResizeObserver(fit).observe(scroll);
+      fit();
+    }
 
     // One dot rides the express trunk from the browser to the partner API, once. Reduced motion skips it.
     const packet = map.querySelector<SVGCircleElement>('.hbh-map-packet');

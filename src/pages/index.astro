@@ -1,18 +1,18 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
-import _find from 'lodash/find';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
 import _map from 'lodash/map';
 import LineBullet from '@components/LineBullet.astro';
 import TransitMap from '@components/map/Map.astro';
 import RequestJourney from '@components/widgets/RequestJourney';
 import { LINES } from '@data/lines';
 import { stationCount } from '@lib/mapLabels';
-import { getAllStations, getExpressRoute } from '@lib/loadStations';
+import { getAllStations } from '@lib/loadStations';
 import '@components/map/home.css';
 
 const stations = await getAllStations();
-const [firstExpressStop] = await getExpressRoute();
-const firstStop = firstExpressStop ?? _find(_map(LINES, (line) => stations[line.id][0]));
+// A new reader starts at the guided tour, the first station on the express line.
+const [tour] = stations.express;
 ---
 
 <StarlightPage frontmatter={{
@@ -21,8 +21,11 @@ const firstStop = firstExpressStop ?? _find(_map(LINES, (line) => stations[line.
     template: 'splash',
   }} hasSidebar={false}>
   <div class="hbh-home">
+    <a class="hbh-skip-link" data-target="stations" href="#hbh-map-stations">Skip to the map</a>
+    <a class="hbh-skip-link" data-target="list" href="#hbh-map-list">Skip to the map</a>
+    <div class="hbh-home-theme"><ThemeSelect /></div>
     <p class="hbh-lede">Each hop the request makes is a lesson, and each lesson is a stop on the map.</p>
-    {firstStop && <p><a class="hbh-button" href={firstStop.href}>Start at the first stop</a></p>}
+    {tour && <p><a class="hbh-button" href={tour.href}>Start with the guided tour</a></p>}
     <TransitMap />
     <RequestJourney client:visible />
     <ul class="hbh-line-list">

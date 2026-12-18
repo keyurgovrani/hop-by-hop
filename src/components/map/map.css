@@ -51,6 +51,7 @@
   width: var(--map-width);
   height: var(--map-height);
   margin-inline: auto;
+  zoom: var(--map-scale, 1);
 }
 
 .hbh-map-lines {
