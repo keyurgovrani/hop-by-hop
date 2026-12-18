@@ -24,7 +24,7 @@ A rollout strategy is the plan for replacing the running version of an app with 
 
 Three strategies cover almost every case. Each one is a different answer to the question of where the next request goes.
 
-A <Term id="rolling-update">rolling update</Term> replaces the pods a few at a time. Kubernetes starts some new pods, waits until their <Term id="readiness-probe">readiness probe</Term> passes, then stops some old ones, and repeats. This is the default for a [Deployment](/kubernetes/deployments/). Two settings control the pace. `maxSurge` is how many extra pods may run above the target count, and `maxUnavailable` is how many may be missing. Both default to 25%. A rolling update needs no extra servers, but for a few minutes both versions answer real users, and you cannot choose who gets which.
+A <Term id="rolling-update">rolling update</Term> replaces the pods a few at a time. Kubernetes starts some new pods, waits until their <Term id="readiness-probe">readiness probe</Term> passes, then stops some old ones, and repeats. This is the default for a [Deployment](/kubernetes/deployments/). Two settings control the pace. `maxSurge` is how many extra pods may run above the target count, and `maxUnavailable` is how many may be missing. Both default to 25%. A rolling update needs only the few extra pods that `maxSurge` allows, not a second copy of the app. For a few minutes both versions answer real users, and you cannot choose who gets which.
 
 A <Term id="blue-green-deployment">blue-green deployment</Term> runs two full copies. Blue is the version users have now. You start green, the new version, next to it, and test it while no user reaches it. Then you switch all traffic to green in one step, for example by changing which pods a Service selects. If green misbehaves, you switch back in one step. The price is running twice the pods during the release, and the switch moves every user at once.
 
@@ -47,7 +47,7 @@ A <Term id="canary-release">canary release</Term> sends a small share of real tr
   boundaries={[{ id: 'ns', label: 'Namespace shop', nodes: ['router', 'stable', 'canary'] }]}
 />
 
-Try each strategy below. Play a rolling, blue-green and canary rollout, and watch how many pods of each version run and where the traffic goes at every step.
+Try each strategy below. Pick Rolling update, Blue-green or Canary, then press Play, or press Step to move one step at a time, and Reset to start over. The rolling update takes 10 steps, blue-green 5 and canary 7. Each starts with 4 v1 pods. The rolling update here uses `maxSurge` 1 and `maxUnavailable` 0, so it runs at most 5 pods and never fewer than 4 ready. At every step you see how many pods of each version run, where the traffic goes and what a rollback would do.
 
 <RolloutStrategies client:visible />
 

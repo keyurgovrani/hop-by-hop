@@ -13,7 +13,7 @@ import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 import ServiceTypes from '@components/widgets/ServiceTypes.tsx';
 
-A <Term id="kubernetes-service">Service</Term> gives a group of pods one stable name and address and spreads calls across them. Pods come and go with new IPs, and the Service stays put. When the server code of `shop-web` calls `shop-api`, or a request comes in from an Ingress, it goes to a Service first and then to one pod.
+A <Term id="kubernetes-service">Service</Term> gives a group of pods one stable name and address and spreads calls across them. Pods come and go with new IPs, and the Service stays put. When the server code of `shop-web` calls `shop-api`, the call goes to the Service first and then to one pod. An NGINX-based ingress controller uses the Service only to find the ready pods, then connects to one of them directly.
 
 <FrontendTerms to="the dev server proxy">
   In Vite, `server.proxy` sends `/api` to `localhost:8080`, so your frontend code never knows where the backend really lives. A Service is that kind of fixed front door. Callers use its address, and it finds a pod.
@@ -48,10 +48,10 @@ Two port fields trip people up. `port` is the port callers use on the Service ad
   caption="The caller uses one stable address. Each connection goes to one of the ready pods."
   nodes={[
     { id: 'web', label: 'shop-web pod', detail: '10.244.2.9' },
-    { id: 'svc', label: 'Service shop-api', detail: '10.96.142.7:80', highlight: true },
-    { id: 'api1', label: 'shop-api pod 1', detail: '10.244.1.17:8080' },
-    { id: 'api2', label: 'shop-api pod 2', detail: '10.244.2.12:8080' },
-    { id: 'api3', label: 'shop-api pod 3', detail: '10.244.3.8:8080' },
+    { id: 'svc', label: 'Service shop-api', detail: '10.96.0.20:80', highlight: true },
+    { id: 'api1', label: 'shop-api pod 1', detail: '10.244.1.5:8080' },
+    { id: 'api2', label: 'shop-api pod 2', detail: '10.244.3.8:8080' },
+    { id: 'api3', label: 'shop-api pod 3', detail: '10.244.4.2:8080' },
   ]}
   edges={[
     { from: 'web', to: 'svc', label: 'port 80' },
@@ -62,7 +62,7 @@ Two port fields trip people up. `port` is the port callers use on the Service ad
   boundaries={[{ id: 'shop', label: 'Namespace shop', nodes: ['web', 'svc', 'api1', 'api2', 'api3'] }]}
 />
 
-The Service address is virtual. No machine owns `10.96.142.7`. A component on each node, usually kube-proxy, sets up rules that send packets for that address and port to one pod. The [Pod networking](/kubernetes/pod-networking/) lesson shows those rules. The choice of pod is made per connection, so one long-lived connection stays on one pod.
+The Service address is virtual. No machine owns `10.96.0.20`. A component on each node, usually kube-proxy, sets up rules that send packets for that address and port to one pod. The [Pod networking](/kubernetes/pod-networking/) lesson shows those rules. The choice of pod is made per connection, so one long-lived connection stays on one pod.
 
 ### The three main types
 
@@ -74,7 +74,7 @@ The `type` field decides who can reach the Service. Each type adds to the one be
 | <Term id="node-port">`NodePort`</Term> | A ClusterIP, plus one port opened on every node, from 30000 to 32767 by default | Anything that can reach a node's IP on that port |
 | <Term id="load-balancer-service">`LoadBalancer`</Term> | A ClusterIP and a node port, plus a load balancer from the cloud provider | Anything that can reach the load balancer, often the whole internet |
 
-Most backends use `ClusterIP`. Traffic from outside usually comes through one shared entry point, an Ingress or a Gateway, which then calls `ClusterIP` Services. A `LoadBalancer` per Service costs money and gives every Service its own public address. What the cloud creates for a `LoadBalancer` Service varies by provider, as the [Cloud load balancers](/cloud/cloud-load-balancers/) lesson shows.
+Most backends use `ClusterIP`. Traffic from outside usually comes through one shared entry point, an Ingress or a Gateway, which finds the pods through `ClusterIP` Services. A `LoadBalancer` per Service costs money and gives every Service its own public address. What the cloud creates for a `LoadBalancer` Service varies by provider, as the [Cloud load balancers](/cloud/cloud-load-balancers/) lesson shows.
 
 Switch between the three types below and see who can reach the pod from where.
 
@@ -90,11 +90,11 @@ kubectl get svc -n shop
 
 ```text
 NAME       TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE
-shop-api   ClusterIP   10.96.142.7    <none>        80/TCP    2d
+shop-api   ClusterIP   10.96.0.20     <none>        80/TCP    2d
 shop-web   ClusterIP   10.96.38.201   <none>        80/TCP    2d
 ```
 
-`CLUSTER-IP` is the virtual address. `EXTERNAL-IP` is `<none>` because nothing outside can reach a `ClusterIP` Service. `PORT(S)` shows `port`, not `targetPort`. A `NodePort` or `LoadBalancer` Service would show `80:31380/TCP`, where the second number is the node port.
+`CLUSTER-IP` is the virtual address. `EXTERNAL-IP` is `<none>` because nothing outside can reach a `ClusterIP` Service. `PORT(S)` shows `port`, not `targetPort`. A `NodePort` or `LoadBalancer` Service would show `80:30080/TCP`, where the second number is the node port.
 
 Check which pods are behind `shop-api`.
 
@@ -104,7 +104,7 @@ kubectl get endpointslices -n shop -l kubernetes.io/service-name=shop-api
 
 ```text
 NAME             ADDRESSTYPE   PORTS   ENDPOINTS                            AGE
-shop-api-x7k2p   IPv4          8080    10.244.1.17,10.244.2.12,10.244.3.8   2d
+shop-api-x7k2p   IPv4          8080    10.244.1.5,10.244.3.8,10.244.4.2     2d
 ```
 
 Three pod IPs on port 8080. These are the `targetPort` values, the pod side. This column lists pods that are not ready too. If it shows `<unset>`, no pod matches the selector and the Service has nowhere to send traffic.
@@ -167,7 +167,7 @@ kubectl run curl-test -n shop --rm -i -q --restart=Never --image=curlimages/curl
         'Only over HTTPS',
       ],
       answer: 1,
-      explanation: 'Browsers reach the cluster through a public entry point such as a load balancer, an Ingress or a Gateway, which then calls the ClusterIP Service.',
+      explanation: 'Browsers reach the cluster through a public entry point such as a load balancer, an Ingress or a Gateway, which then sends the request on to the pods behind the ClusterIP Service.',
     },
     {
       id: 'no-path-routing',

@@ -54,7 +54,7 @@ Check three things in order: the Service's endpoints, the readiness probes, then
 
    Three pods are listed. This column shows every pod the Service selects, ready or not, so the next step checks which ones are ready. Note the port, `3000`. That is the Service's <Term id="target-port">targetPort</Term>, the port on the pod that traffic is sent to.
 
-2. Check how those pods earned their place on the list. A pod joins the endpoints once it counts as ready, and a <Term id="readiness-probe">readiness probe</Term> is the check that decides that.
+2. Check how those pods earned their place on the list. A pod gets traffic only once it counts as ready, and a <Term id="readiness-probe">readiness probe</Term> is the check that decides that.
 
    ```sh frame="terminal" title="Readiness of the new pods"
    kubectl describe pods -n shop -l app=shop-api | grep -E '^\s+(Ready|Readiness):'
@@ -80,6 +80,7 @@ Check three things in order: the Service's endpoints, the readiness probes, then
    shop-api-6f9c8d7b5-2xkqp    1/1     Running   0          14m
    shop-api-6f9c8d7b5-8hn4w    1/1     Running   0          14m
    shop-api-6f9c8d7b5-tz7mv    1/1     Running   0          14m
+   Found 3 pods, using pod/shop-api-6f9c8d7b5-2xkqp
    {"level":"info","msg":"server listening","port":8080}
    ```
 
@@ -160,7 +161,7 @@ Read the three checks as a funnel. Empty endpoints explain a 503 and end the sea
   questions={[
     {
       id: 'empty-endpoints',
-      question: 'The EndpointSlice for a Service lists no addresses. Which status does the ingress controller most likely return?',
+      question: 'The EndpointSlice for a Service lists no ready pods. Which status does the ingress controller most likely return?',
       options: ['502', '503', '504', '404'],
       answer: 1,
       explanation: 'With no ready pods there is nothing to connect to, which is the 503 case. A 502 means the controller did try a pod.',

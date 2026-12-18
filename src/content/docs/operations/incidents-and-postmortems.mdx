@@ -108,12 +108,16 @@ kubectl get events -n shop --sort-by=.lastTimestamp
 
 ```text
 LAST SEEN   TYPE      REASON              OBJECT                         MESSAGE
-14m         Normal    ScalingReplicaSet   deployment/shop-api            Scaled up replica set shop-api-7c9d6f5b8 from 0 to 1
-12m         Warning   Unhealthy           pod/shop-api-7c9d6f5b8-q2w9x   Readiness probe failed: HTTP probe failed with statuscode: 500
+22m         Normal    ScalingReplicaSet   deployment/shop-api            Scaled up replica set shop-api-7c9d6f5b8 from 0 to 1
+21m         Normal    ScalingReplicaSet   deployment/shop-api            Scaled down replica set shop-api-5f8b7d9c6 from 3 to 2
+20m         Normal    ScalingReplicaSet   deployment/shop-api            Scaled up replica set shop-api-7c9d6f5b8 from 1 to 2
+20m         Normal    ScalingReplicaSet   deployment/shop-api            Scaled down replica set shop-api-5f8b7d9c6 from 2 to 1
+19m         Normal    ScalingReplicaSet   deployment/shop-api            Scaled up replica set shop-api-7c9d6f5b8 from 2 to 3
+19m         Normal    ScalingReplicaSet   deployment/shop-api            Scaled down replica set shop-api-5f8b7d9c6 from 1 to 0
 3m          Normal    ScalingReplicaSet   deployment/shop-api            Scaled up replica set shop-api-5f8b7d9c6 from 0 to 1
 ```
 
-The events show the new release started 14 minutes ago and its pods failed their readiness probe. Kubernetes keeps events for a short time only, about an hour by default, so copy them into the incident channel early.
+The events show the new release started 22 minutes ago and replaced all three old pods. No pod failed its readiness probe, so the rollout finished and every new pod took traffic. The errors came later, when requests hit the missing config, and they show up in logs and metrics, not in events. Kubernetes keeps events for a short time only, about an hour by default, so copy them into the incident channel early.
 
 A postmortem fits on one page.
 

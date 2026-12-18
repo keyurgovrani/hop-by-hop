@@ -86,7 +86,7 @@ ESTAB   0       0            10.0.2.15:48312   198.51.100.30:443
 
 Look at where the well-known port sits. In the second line, `443` is the local port, so someone connected to this server. That is ingress. In the third line, `443` is the peer port and the local port is a high random number, so this server opened the call. That is egress.
 
-Next, find the public address your egress traffic leaves from. Run it on your laptop, then inside a pod, and compare.
+Next, find the public address your egress traffic leaves from. Run it on your laptop, then inside a pod, and compare. Any "what is my IP" service works the same way.
 
 ```sh frame="terminal" title="Your egress address, from a laptop and from a pod"
 curl -s https://checkip.amazonaws.com

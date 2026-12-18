@@ -11,7 +11,7 @@ import RequestJourney from '@components/widgets/RequestJourney.tsx';
 A reader opens the shop and the page runs one line of JavaScript.
 
 ```js title="shop-web, order history page"
-const response = await fetch('https://shop.example.com/api/orders');
+const response = await fetch('https://shop.example.com/orders');
 ```
 
 The request leaves the browser and passes nine stops before an answer comes back. At the seventh stop, `shop-api` runs in a pod, the smallest unit Kubernetes runs, on a cluster, a group of machines that Kubernetes manages. It calls a payment partner's API to check each order. The partner accepts calls only from IP addresses on its list. This tour follows the request through every hop and links each one to the lesson that explains it.
@@ -25,25 +25,25 @@ The request leaves the browser and passes nine stops before an answer comes back
   caption="The request runs top to bottom. The inner dashed border is the Kubernetes cluster. The outer one is the VPC, the private network the cluster runs in."
   direction="column"
   nodes={[
-    { id: 'browser', label: 'Browser', detail: 'fetch(/api/orders)' },
+    { id: 'browser', label: 'Browser', detail: 'fetch(/orders)' },
     { id: 'dns', label: 'DNS resolver', detail: 'shop.example.com is 203.0.113.50' },
-    { id: 'edge', label: 'CDN edge and WAF', detail: '203.0.113.50, TLS ends here' },
+    { id: 'edge', label: 'CDN and WAF', detail: '203.0.113.50, TLS ends here' },
     { id: 'lb', label: 'Load balancer', detail: 'public entry to the VPC' },
     { id: 'ingress', label: 'Ingress controller', detail: 'host and path rules' },
-    { id: 'service', label: 'Service shop-api', detail: '10.96.14.20:80' },
-    { id: 'pod', label: 'Pod shop-api', detail: '10.244.1.17:8080', highlight: true },
-    { id: 'nat', label: 'NAT gateway', detail: 'egress IP 203.0.113.25' },
-    { id: 'partner', label: 'payments-partner', detail: 'allows 203.0.113.25 only' },
+    { id: 'service', label: 'Service shop-api', detail: '10.96.12.40:80' },
+    { id: 'pod', label: 'Pod shop-api', detail: '10.0.4.21:8080', highlight: true },
+    { id: 'nat', label: 'NAT gateway', detail: 'one per zone, this one 198.51.100.10' },
+    { id: 'partner', label: 'Partner allowlist', detail: 'allows every NAT gateway address' },
   ]}
   edges={[
     { from: 'browser', to: 'dns', label: 'look up the name' },
     { from: 'browser', to: 'edge', label: 'HTTPS' },
     { from: 'edge', to: 'lb', label: 'cache miss' },
     { from: 'lb', to: 'ingress' },
-    { from: 'ingress', to: 'service', label: '/api' },
+    { from: 'ingress', to: 'service', label: '/orders' },
     { from: 'service', to: 'pod' },
     { from: 'pod', to: 'nat', label: 'call to the partner' },
-    { from: 'nat', to: 'partner', label: 'source 203.0.113.25' },
+    { from: 'nat', to: 'partner', label: 'source 198.51.100.10' },
   ]}
   boundaries={[
     { id: 'vpc', label: 'VPC, 10.0.0.0/16', nodes: ['lb', 'ingress', 'service', 'pod', 'nat'] },
@@ -59,9 +59,9 @@ The browser only has a name, `shop.example.com`, and a packet needs an IP addres
 
 The URL starts with `https`, so before any HTTP is sent the browser and the server run a handshake for TLS, Transport Layer Security. The server shows a certificate for `shop.example.com`, signed by a certificate authority the browser already trusts, and the two sides agree on keys that encrypt the rest of the conversation. Read [TLS and certificates](/network/tls-and-certificates/).
 
-## Stop 3. CDN
+## Stop 3. CDN and WAF
 
-The server that answered the handshake is an edge server of a CDN, a content delivery network that runs machines near its users. The edge runs the WAF, the web application firewall, on every request, and serves cached copies of static files itself. An API call such as `/api/orders` is not cached, so once the WAF lets it through, the edge forwards it to the origin, the servers you run. Read [CDNs and the edge](/network/cdn/).
+The server that answered the handshake is an edge server of a CDN, a content delivery network that runs machines near its users. The edge runs the WAF, the web application firewall, on every request, and serves cached copies of static files itself. An API call such as `/orders` is not cached, so once the WAF lets it through, the edge forwards it to the origin, the servers you run. Read [CDNs and the edge](/network/cdn/).
 
 ## Stop 4. Load balancer
 
@@ -69,23 +69,23 @@ The edge sends the request to the load balancer, the public front door of your V
 
 ## Stop 5. Ingress
 
-Inside the cluster, an ingress controller, a reverse proxy that runs as pods, reads the host name and the path. Its rules say that `shop.example.com/api` goes to the Service `shop-api`, and every other path goes to `shop-web`. Read [Ingress](/kubernetes/ingress/).
+Inside the cluster, an ingress controller, a reverse proxy that runs as pods, reads the host name and the path. Its rules say that `shop.example.com/orders` goes to the Service `shop-api`, and every other path goes to `shop-web`. Read [Ingress](/kubernetes/ingress/).
 
 ## Stop 6. Service
 
-A Service is a stable name and address in front of a changing set of pods. Kubernetes keeps a list of the pods that are ready to take traffic. A call to the Service address goes to one of them, picked once per connection, not per request. Many ingress controllers read the same list and connect to a pod directly. Read [Services](/kubernetes/services/).
+A Service is a stable name and address, here `10.96.12.40` on port 80, in front of a changing set of pods. Kubernetes keeps a list of every pod behind the Service, called an EndpointSlice, and marks each one ready or not. A call to the Service address goes to one of the ready pods, picked once per connection, not per request. Many ingress controllers read the same list and connect to a pod directly. Read [Services](/kubernetes/services/).
 
-## Stop 7. The pod
+## Stop 7. Pod
 
-The request reaches the pod at `10.244.1.17`, a private address the cluster's network plugin gave it, and `shop-api` finally runs your code. To check payment status, the code makes its own call out of the cluster to `payments.example.org`. Read [Pod networking](/kubernetes/pod-networking/).
+The request reaches the pod at `10.0.4.21` on port 8080, a private address the cluster's network plugin gave it, and `shop-api` finally runs your code. To check payment status, the code makes its own call out of the cluster to `payments.example.org`. Read [Pod networking](/kubernetes/pod-networking/).
 
 ## Stop 8. NAT gateway
 
-The pod's address is private, so the internet cannot send replies to it. The call leaves the VPC through a NAT gateway, a cloud service that performs network address translation, which swaps the private source address for its own public one, `203.0.113.25`, and swaps it back on the reply. Read [NAT gateways and egress IPs](/cloud/nat-gateways-and-egress-ips/).
+The pod's address is private, so the internet cannot send replies to it. The call leaves the VPC through a NAT gateway, a cloud service that performs network address translation. A VPC usually has one NAT gateway per availability zone, and the call uses the one in the pod's zone. It swaps the private source address for its own public one, here `198.51.100.10`, and swaps it back on the reply. Read [NAT gateways and egress IPs](/cloud/nat-gateways-and-egress-ips/).
 
-## Stop 9. IP allowlisting
+## Stop 9. Partner allowlist
 
-The partner checks the source address of every call against its allowlist. It sees `203.0.113.25`, which stays the same because the NAT gateway holds a static address, so the call goes through. The partner's answer comes back through the NAT gateway to the pod. The response from `shop-api` then goes back the way the request came, through the ingress controller, the load balancer and the edge, to your `fetch()`. Read [IP allowlisting](/security/ip-allowlisting/).
+The partner checks the source address of every call against its allowlist. It sees `198.51.100.10`, which stays the same because the NAT gateway holds a static address, so the call goes through. A pod in another zone leaves through that zone's NAT gateway and its own address, so the allowlist needs the address of every NAT gateway. The partner's answer comes back through the NAT gateway to the pod. The response from `shop-api` then goes back the way the request came, through the ingress controller, the load balancer and the edge, to your `fetch()`. Read [IP allowlisting](/security/ip-allowlisting/).
 
 ## If you are starting from zero
 

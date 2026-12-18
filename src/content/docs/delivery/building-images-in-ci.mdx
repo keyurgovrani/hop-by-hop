@@ -137,7 +137,7 @@ a41c7b5e2d90: Pushed
 
 | What you see | What it usually means | What to check first |
 |---|---|---|
-| `denied: permission_denied: write_package` on push | The token cannot write packages | The job's `permissions` block needs `packages: write` |
+| `docker push` to `ghcr.io` is denied from a workflow | The token cannot write packages | The job's `permissions` block needs `packages: write`, and the package's settings must give this repository write access |
 | Every CI build reruns `npm ci` | The cache is not saved between runs, or a file copied before `npm ci` changes every commit | The `cache-from` and `cache-to` settings, then the order of `COPY` lines |
 | A deploy finished but pods still run the old code | The manifest kept the same tag, such as `latest`, so nothing changed | The image tag in the deployed manifest |
 | Two environments run different code under the same tag | Someone pushed a new image to an existing tag | Compare the digests the two environments pulled |

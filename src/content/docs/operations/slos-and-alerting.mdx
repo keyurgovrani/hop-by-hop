@@ -118,7 +118,7 @@ groups:
           summary: shop-api is burning its 30-day error budget 14 times too fast
 ```
 
-Both windows must be over the line. The 1-hour window proves the problem is real. The 5-minute window proves it is still happening.
+Both windows must be over the line. The 1-hour window proves the problem is real. The 5-minute window proves it is still happening. When the rule fires, Prometheus sends the alert to <Term id="alertmanager">Alertmanager</Term>, which groups and silences alerts and sends the page to the on-call person.
 
 ## When it breaks
 

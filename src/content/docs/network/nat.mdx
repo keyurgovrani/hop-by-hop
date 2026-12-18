@@ -47,26 +47,26 @@ Each public address has about 64,000 ports. A busy NAT gateway that opens many c
   title="Pods leave a private network through a NAT gateway"
   caption="Both pods have private addresses. The partner sees every call coming from the NAT gateway's public address, so that is the address on its allowlist."
   nodes={[
-    { id: 'pod1', label: 'shop-api pod', detail: '10.0.1.15' },
-    { id: 'pod2', label: 'checkout pod', detail: '10.0.1.16' },
-    { id: 'nat', label: 'NAT gateway', detail: 'public 203.0.113.80', highlight: true },
-    { id: 'partner', label: 'payments-partner', detail: 'allows 203.0.113.80/32' },
+    { id: 'pod1', label: 'shop-api-1 pod', detail: '10.0.1.11' },
+    { id: 'pod2', label: 'shop-api-2 pod', detail: '10.0.1.12' },
+    { id: 'nat', label: 'NAT gateway', detail: 'public 203.0.113.10', highlight: true },
+    { id: 'partner', label: 'payments-partner', detail: 'allows 203.0.113.10/32' },
   ]}
   edges={[
-    { from: 'pod1', to: 'nat', label: 'from 10.0.1.15' },
-    { from: 'pod2', to: 'nat', label: 'from 10.0.1.16' },
-    { from: 'nat', to: 'partner', label: 'from 203.0.113.80' },
+    { from: 'pod1', to: 'nat', label: 'from 10.0.1.11' },
+    { from: 'pod2', to: 'nat', label: 'from 10.0.1.12' },
+    { from: 'nat', to: 'partner', label: 'from 203.0.113.10' },
   ]}
   boundaries={[{ id: 'private', label: 'Private subnet, 10.0.1.0/24', nodes: ['pod1', 'pod2'] }]}
 />
 
 ### What the other side sees
 
-The partner sees the NAT gateway's public address and a port it picked. It never sees `10.0.1.15`. So the address that goes on a partner's <Term id="allowlist">allowlist</Term>, the list of addresses it accepts calls from, is the NAT gateway's address, your <Term id="egress-ip">egress IP</Term>. If that address changes when the gateway is replaced, every call starts failing. The [NAT gateways and egress IPs](/cloud/nat-gateways-and-egress-ips/) lesson shows how to keep it static.
+The partner sees the NAT gateway's public address and a port it picked. It never sees `10.0.1.11`. So the address that goes on a partner's <Term id="allowlist">allowlist</Term>, the list of addresses it accepts calls from, is the NAT gateway's address, your <Term id="egress-ip">egress IP</Term>. If that address changes when the gateway is replaced, every call starts failing. The [NAT gateways and egress IPs](/cloud/nat-gateways-and-egress-ips/) lesson shows how to keep it static.
 
 Your home address works the same way, sometimes twice over. Many internet providers run <Term id="cgnat">carrier-grade NAT</Term>, which puts many customers behind one public address. The router then often gets an address from `100.64.0.0/10`, a range set aside for carrier-grade NAT, and a site you visit sees an address that your neighbours share.
 
-Try it. Toggle the static egress IP off and on, and watch the partner's allowlist reject and then accept the call.
+Try it. Switch the gateway public address from Static to Changing and back, and watch the partner's allowlist reject and then accept the call.
 
 <NatEgress client:visible />
 
@@ -86,7 +86,7 @@ Cloud providers sell managed source NAT under these names.
 
 ## See it yourself
 
-Compare the address your machine uses with the address the world sees. The first command shows the private source address. The second asks a public service which address the call came from.
+Compare the address your machine uses with the address the world sees. The first command shows the private source address. The second asks a public service which address the call came from. Any "what is my IP" service works the same way.
 
 ```sh frame="terminal" title="Private address and public address"
 ip route get 198.51.100.20
@@ -94,12 +94,12 @@ curl -s https://checkip.amazonaws.com
 ```
 
 ```text
-198.51.100.20 via 10.0.1.1 dev eth0 src 10.0.1.15 uid 1000
+198.51.100.20 via 10.0.1.1 dev eth0 src 10.0.1.11 uid 1000
     cache
-203.0.113.80
+203.0.113.10
 ```
 
-`src 10.0.1.15` is the private address on the packet as it leaves. `203.0.113.80` is what the far side saw after NAT. On macOS, `route -n get 198.51.100.20` shows the route, and `ipconfig getifaddr en0` prints the private address. From inside a Kubernetes pod, run the same check with `kubectl exec deploy/shop-api -- curl -s https://checkip.amazonaws.com`.
+`src 10.0.1.11` is the private address on the packet as it leaves. `203.0.113.10` is what the far side saw after NAT. On macOS, `route -n get 198.51.100.20` shows the route, and `ipconfig getifaddr en0` prints the private address. From inside a Kubernetes pod, run the same check with `kubectl exec deploy/shop-api -- curl -s https://checkip.amazonaws.com`.
 
 On a Linux host that runs Docker, the NAT rules Docker writes are visible. Newer Docker versions may word them differently.
 
@@ -133,8 +133,8 @@ sudo iptables -t nat -S | grep -E 'MASQUERADE|DNAT'
   questions={[
     {
       id: 'partner-sees',
-      question: 'A pod at `10.0.1.15` calls a partner through a NAT gateway with public address `203.0.113.80`. Which address does the partner see?',
-      options: ['`10.0.1.15`', '`203.0.113.80`', 'Both, one in a header', 'The partner\'s own address'],
+      question: 'A pod at `10.0.1.11` calls a partner through a NAT gateway with public address `203.0.113.10`. Which address does the partner see?',
+      options: ['`10.0.1.11`', '`203.0.113.10`', 'Both, one in a header', 'The partner\'s own address'],
       answer: 1,
       explanation: 'Source NAT replaces the private source address with the gateway\'s public one. NAT does not add headers, so the private address never reaches the partner.',
     },

@@ -126,11 +126,11 @@ kubectl get pods -n shop -o jsonpath='{.items[*].status.podIP}'
 
 ```text
 NAME                        READY   STATUS    RESTARTS   AGE   IP            NODE     NOMINATED NODE   READINESS GATES
-shop-api-7c9d8b6f5d-9wz4m   1/1     Running   0          2d    10.244.1.17   node-1   <none>           <none>
-shop-api-7c9d8b6f5d-tq7rn   1/1     Running   0          2d    10.244.2.12   node-2   <none>           <none>
-shop-api-7c9d8b6f5d-x8v4c   1/1     Running   0          2d    10.244.3.8    node-3   <none>           <none>
+shop-api-7c9d8b6f5d-9wz4m   1/1     Running   0          2d    10.244.1.5    node-1   <none>           <none>
+shop-api-7c9d8b6f5d-tq7rn   1/1     Running   0          2d    10.244.3.8    node-2   <none>           <none>
+shop-api-7c9d8b6f5d-x8v4c   1/1     Running   0          2d    10.244.4.2    node-3   <none>           <none>
 shop-web-5f6d7c8b9a-k2lmn   1/1     Running   0          2d    10.244.2.9    node-2   <none>           <none>
-10.244.1.17 10.244.2.12 10.244.3.8 10.244.2.9
+10.244.1.5 10.244.3.8 10.244.4.2 10.244.2.9
 ```
 
 Read the last lines a pod wrote. Naming the Deployment saves you from copying a pod name.

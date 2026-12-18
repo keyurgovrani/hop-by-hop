@@ -58,9 +58,9 @@ Three hops can send a 403 on this path: the <Term id="waf">WAF</Term>, the web a
    |---|---|
    | shop-api | JSON body such as `{"error":"invalid_signature"}` and an `x-request-id` header |
    | Allowlist on the ingress controller | HTML body that ends with an `nginx` line, and `server: nginx` |
-   | WAF on the load balancer | Usually a short HTML body and `server: awselb/2.0` on an AWS Application Load Balancer, unless someone set a custom block response |
+   | WAF on the load balancer | Commonly a short HTML body and `server: awselb/2.0` on an AWS Application Load Balancer. AWS documents only the 403 status for a block, and a custom block response changes the body |
 
-   The `server` header names the load balancer, so the load balancer answered and the app never saw the request. A load balancer sends its own 403 when its WAF blocks a request, or when one of its listener rules is set to return a fixed 403. The standard HTML page points at the WAF, and the WAF log confirms it.
+   The response has no JSON body and no `x-request-id`, so `shop-api` did not write it. The body has no `nginx` line, so the ingress controller did not write it either. The `server: awselb/2.0` header points at the load balancer, which adds that header by default. A team can turn the header off, so do not rely on it alone. A load balancer sends its own 403 when its WAF blocks a request, or when one of its listener rules is set to return a fixed 403. The WAF log in the next step says whether the WAF blocked it.
 
 2. Search the WAF logs for requests from the partner to that path. The partner's webhooks come from `198.51.100.60`.
 

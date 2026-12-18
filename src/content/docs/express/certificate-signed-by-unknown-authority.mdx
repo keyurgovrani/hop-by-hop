@@ -29,7 +29,7 @@ npm error errno SELF_SIGNED_CERT_IN_CHAIN
 npm error request to https://registry.example.org/react failed, reason: self-signed certificate in certificate chain
 ```
 
-Docker and other tools written in Go print the first message. Node.js and npm print the second. If the proxy does not send its own root certificate, npm prints `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` instead, which points at the same cause.
+Docker and other tools written in Go print the first message. Node.js and npm print the second. If the proxy sends an intermediate certificate but not its root, npm prints `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` instead. If it sends only its own certificate, npm prints `UNABLE_TO_VERIFY_LEAF_SIGNATURE`. Both point at the same cause.
 
 ## The first guess, and why it is wrong
 
@@ -81,6 +81,8 @@ Ask a different question. Who signed the certificate this laptop received?
    ```text
    Updating certificates in /etc/ssl/certs...
    1 added, 0 removed; done.
+   Running hooks in /etc/ca-certificates/update.d...
+   done.
    ```
 
    The file must end in `.crt`, or `update-ca-certificates` skips it. Node and npm need their own setting.

@@ -61,9 +61,9 @@ A normal Service name resolves to its ClusterIP. The pod then connects to that a
   ]}
   messages={[
     { from: 'web', to: 'dns', label: 'A? shop-api.shop.svc.cluster.local', note: 'The code asked for shop-api. It has fewer than five dots, so the resolver adds the first search suffix and sends the lookup to 10.96.0.10.' },
-    { from: 'dns', to: 'web', label: '10.96.142.7', note: 'CoreDNS knows every Service from the API server and answers with the ClusterIP. No public DNS server is involved.' },
-    { from: 'web', to: 'svc', label: 'Connect 10.96.142.7:80', note: 'The pod opens a TCP connection to the Service address, the same as for any IP.' },
-    { from: 'svc', to: 'api', label: 'Forward to 10.244.1.17:8080', note: 'The node rewrites the destination to one ready pod. The HTTP request for /api/cart goes over this connection.' },
+    { from: 'dns', to: 'web', label: '10.96.0.20', note: 'CoreDNS knows every Service from the API server and answers with the ClusterIP. No public DNS server is involved.' },
+    { from: 'web', to: 'svc', label: 'Connect 10.96.0.20:80', note: 'The pod opens a TCP connection to the Service address, the same as for any IP.' },
+    { from: 'svc', to: 'api', label: 'Forward to 10.244.1.5:8080', note: 'The node rewrites the destination to one ready pod. The HTTP request for /api/cart goes over this connection.' },
   ]}
 />
 
@@ -103,7 +103,7 @@ Server:		10.96.0.10
 Address:	10.96.0.10#53
 
 Name:	shop-api.shop.svc.cluster.local
-Address: 10.96.142.7
+Address: 10.96.0.20
 ```
 
 `NXDOMAIN` means "no such name". kubectl adds the `command terminated` line because `nslookup` exited with an error. From the `default` namespace, `shop-api` expanded to `shop-api.default.svc.cluster.local`, which does not exist. Adding `.shop` found the Service, and the answer shows the full name and the ClusterIP.

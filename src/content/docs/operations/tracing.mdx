@@ -93,14 +93,14 @@ Recording every request costs storage. Most setups keep a <Term id="sampling">sa
 ```text title="TraceQL queries in Grafana"
 { resource.service.name = "shop-api" && span:duration > 2s }
 { resource.service.name = "shop-api" && status = error }
-{ span.http.status_code >= 500 }
+{ span.http.response.status_code >= 500 }
 ```
 
-The first finds slow spans from `shop-api`. The second finds failed spans. The third finds spans that returned any 5xx status.
+The first finds slow spans from `shop-api`. The second finds failed spans. The third finds spans that returned any 5xx status. `http.response.status_code` is the name in the current OpenTelemetry semantic conventions, the shared list of attribute names. Older instrumentation sends `http.status_code` instead, so query that name for services that have not upgraded.
 
 ## See it yourself
 
-Run Jaeger on your laptop. Port 16686 is the web UI, and 4317 and 4318 receive OTLP data.
+Run Jaeger on your laptop. Port 16686 is the web UI. Port 4318 receives OTLP sent over HTTP, which is what the Node.js setup below uses, and 4317 receives OTLP sent over gRPC, a different transport some SDKs use.
 
 ```sh frame="terminal" title="Start Jaeger locally"
 docker run --rm --name jaeger \
@@ -114,6 +114,7 @@ Now trace a Node.js service without changing its code. The OpenTelemetry auto-in
 npm install @opentelemetry/api @opentelemetry/auto-instrumentations-node
 export OTEL_SERVICE_NAME=shop-api
 export OTEL_TRACES_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 node --require @opentelemetry/auto-instrumentations-node/register server.js
 ```

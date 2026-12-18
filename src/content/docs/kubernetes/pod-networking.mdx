@@ -14,7 +14,7 @@ import Flow from '@components/Flow.astro';
 import Sequence from '@components/Sequence.tsx';
 import Quiz from '@components/Quiz.tsx';
 
-This is the last hop of the request. The Ingress has picked a [Service](/kubernetes/services/), and now a packet addressed to that Service has to reach one real `shop-api` pod, maybe on another machine. Two pieces make that work: a network plugin that gives every pod an address, and kube-proxy, which turns a Service address into a pod address.
+This is the last hop of the request. The Ingress has picked a [Service](/kubernetes/services/), and now a packet has to reach one real `shop-api` pod behind it, maybe on another machine. Two pieces make that work: a network plugin that gives every pod an address, and kube-proxy, which turns a Service address into a pod address when a pod such as `shop-web` calls the Service.
 
 <FrontendTerms to="the dev server proxy">
   In development, your app calls `/api/products` and the dev server proxy forwards it to `localhost:8080`. The browser never learns the real address. A Service works the same way. Callers use one stable address, and something forwards each call to a pod.
@@ -43,19 +43,19 @@ A Service of type ClusterIP gets a virtual address such as `10.96.0.20`. No mach
 kube-proxy can write those rules with iptables, or with nftables, the newer replacement. A third mode, IPVS, which uses the Linux kernel's built-in load balancer, is deprecated. Some plugins, such as Cilium, can replace kube-proxy and do the same job themselves.
 
 <Flow
-  title="A request from the ingress controller to a shop-api pod"
-  caption="The ingress controller sends to the Service address. Rules on node 1 rewrite it to a pod address on node 2, and the CNI plugin carries it there."
+  title="A request from shop-web to a shop-api pod"
+  caption="shop-web sends to the Service address. Rules on node 1 rewrite it to a pod address on node 2, and the CNI plugin carries it there. An NGINX-based ingress controller skips these rules. It reads the pod addresses from the Service's endpoints and connects to a pod directly."
   nodes={[
-    { id: 'ingress', label: 'Ingress controller pod', detail: '10.0.1.8' },
+    { id: 'web', label: 'shop-web pod', detail: '10.0.1.23' },
     { id: 'rules', label: 'kube-proxy rules', detail: 'Service 10.96.0.20:80' },
     { id: 'pod', label: 'shop-api pod', detail: '10.0.2.15:8080', highlight: true },
   ]}
   edges={[
-    { from: 'ingress', to: 'rules', label: 'to 10.96.0.20:80' },
+    { from: 'web', to: 'rules', label: 'to 10.96.0.20:80' },
     { from: 'rules', to: 'pod', label: 'to 10.0.2.15:8080' },
   ]}
   boundaries={[
-    { id: 'node1', label: 'Node 1, pods 10.0.1.0/24', nodes: ['ingress', 'rules'] },
+    { id: 'node1', label: 'Node 1, pods 10.0.1.0/24', nodes: ['web', 'rules'] },
     { id: 'node2', label: 'Node 2, pods 10.0.2.0/24', nodes: ['pod'] },
   ]}
 />

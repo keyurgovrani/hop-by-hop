@@ -19,7 +19,7 @@ An <Term id="ingress-resource">Ingress</Term> is a set of rules that sends HTTP 
 <FrontendTerms to="rewrites in vercel.json">
   A rewrite rule in `vercel.json` or `netlify.toml` maps a URL path to a destination, such as `/api/:path*` to a backend. An Ingress is a list of rules like that, with a host name added, and each rule's destination is a Service.
 
-  **Where it stops being true.** A rewrite rule runs on the platform that reads it. An Ingress is only data. A separate program, the ingress controller, reads the rules and does the routing. With no controller installed, an Ingress does nothing at all. And an Ingress cannot rewrite paths on its own. The request reaches the Service with its path unchanged.
+  **Where it stops being true.** A rewrite rule runs on the platform that reads it. An Ingress is only data. A separate program, the ingress controller, reads the rules and does the routing. With no controller installed, an Ingress does nothing at all. And an Ingress cannot rewrite paths on its own. The request reaches the app with its path unchanged.
 </FrontendTerms>
 
 ## How it works
@@ -28,13 +28,13 @@ An <Term id="ingress-controller">ingress controller</Term> is a reverse proxy, a
 
 <Flow
   title="A request to shop.example.com reaches shop-api through the ingress controller"
-  caption="One public entry point. The controller reads the host and path and picks the Service."
+  caption="One public entry point. The controller reads the host and path and picks the Service. An NGINX-based controller then sends the request straight to one of its pods."
   nodes={[
     { id: 'browser', label: 'Browser', detail: 'shop.example.com' },
     { id: 'lb', label: 'Cloud load balancer', detail: '203.0.113.40:443' },
     { id: 'controller', label: 'Ingress controller', detail: 'TLS ends here', highlight: true },
-    { id: 'api', label: 'Service shop-api', detail: 'port 80' },
-    { id: 'web', label: 'Service shop-web', detail: 'port 80' },
+    { id: 'api', label: 'shop-api pods', detail: 'Service shop-api, port 8080' },
+    { id: 'web', label: 'shop-web pods', detail: 'Service shop-web, port 3000' },
   ]}
   edges={[
     { from: 'browser', to: 'lb', label: 'HTTPS' },
@@ -91,13 +91,13 @@ Each rule has an optional `host` and a list of paths. A request matches a rule w
 
 When several paths match, the longest one wins, and `Exact` beats `Prefix` at the same length. So `/api/cart` goes to `shop-api` even though `/` also matches. The backend receives the full path, `/api/cart`. If `shop-api` expects `/cart`, you need a rewrite, which each controller offers differently.
 
-Add rules below and type a URL to see which rule and which Service receive it. Try `https://shop.example.com/apiary` against a `Prefix` rule for `/api`.
+Edit the rules below and type a URL to see which rule and which Service receive it. Rule 2 is already a `Prefix` rule for `/api`, so try `https://shop.example.com/apiary` against it.
 
 <IngressRouter client:visible />
 
 ### TLS
 
-The `tls` section turns on HTTPS for the hosts it lists. `secretName` names a [Secret](/kubernetes/config-and-secrets/) in the same namespace that holds the certificate as `tls.crt` and the private key as `tls.key`. Ingress only supports TLS on port 443. The controller ends TLS, which means it decrypts the request, and it sends plain HTTP to the Service. A tool such as cert-manager often creates and renews that Secret. The [TLS and certificates](/network/tls-and-certificates/) lesson covers what the certificate proves.
+The `tls` section turns on HTTPS for the hosts it lists. `secretName` names a [Secret](/kubernetes/config-and-secrets/) in the same namespace that holds the certificate as `tls.crt` and the private key as `tls.key`. Ingress only supports TLS on port 443. The controller ends TLS, which means it decrypts the request, and it sends plain HTTP on to the pod. A tool such as cert-manager often creates and renews that Secret. The [TLS and certificates](/network/tls-and-certificates/) lesson covers what the certificate proves.
 
 ### Annotations and the state of Ingress
 
@@ -134,7 +134,7 @@ Rules:
   Host              Path  Backends
   ----              ----  --------
   shop.example.com
-                    /api   shop-api:80 (10.244.1.17:8080,10.244.2.12:8080,10.244.3.8:8080)
+                    /api   shop-api:80 (10.244.1.5:8080,10.244.3.8:8080,10.244.4.2:8080)
                     /      shop-web:80 (10.244.2.9:3000)
 ```
 

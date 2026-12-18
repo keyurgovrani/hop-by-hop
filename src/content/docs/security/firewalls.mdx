@@ -34,7 +34,7 @@ The firewall checks rules in order and stops at the first match. So the order ma
 
 <Term id="default-deny">Default deny</Term> means that when no rule matches, the packet is dropped. You then list only the traffic you expect. This is safer than listing what to block, because you cannot list every attack, but you do know the few ports your service uses. Most cloud firewalls deny inbound traffic by default.
 
-Try it in the simulator. Put a broad allow rule above a narrow drop rule and send a packet that matches both. Then swap the two rules and send the same packet again.
+Try it in the simulator. It opens on the Stateful preset, where rule 1 denies port 443 from `198.51.100.0/24` and rule 2 allows port 443 from anywhere. Set the source address to `198.51.100.9` and click Send packet. The packet matches both rules, and rule 1 denies it. Then move rule 1 down below rule 2 and send the same packet again. The allow rule, now rule 1, lets it through.
 
 <FirewallSimulator client:visible />
 

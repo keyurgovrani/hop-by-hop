@@ -59,18 +59,22 @@ An <Term id="allowlist">allowlist</Term> on the partner's side checks the **sour
    ```sh frame="terminal" title="List the NAT gateways"
    aws ec2 describe-nat-gateways \
      --filter Name=vpc-id,Values=vpc-0abc1234 \
-     --query 'NatGateways[].{Id:NatGatewayId,Public:NatGatewayAddresses[0].PublicIp}'
+     --query 'NatGateways[].{Id:NatGatewayId,Public:NatGatewayAddresses[].PublicIp}'
    ```
 
    ```json
    [
        {
            "Id": "nat-0abc1234def567890",
-           "Public": "203.0.113.25"
+           "Public": [
+               "203.0.113.25"
+           ]
        },
        {
            "Id": "nat-0def5678abc123456",
-           "Public": "203.0.113.26"
+           "Public": [
+               "203.0.113.26"
+           ]
        }
    ]
    ```

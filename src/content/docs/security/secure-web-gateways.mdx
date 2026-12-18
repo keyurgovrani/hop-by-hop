@@ -104,7 +104,7 @@ npm config set cafile "$HOME/certs/example-corp-ca.pem"
 
 `NODE_EXTRA_CA_CERTS` adds to Node's built-in list and is read once when Node starts. npm's `cafile` replaces npm's list instead, so npm then trusts only that file. If some hosts skip inspection, leave `cafile` unset, because npm runs on Node and also reads `NODE_EXTRA_CA_CERTS`. Node only uses the `HTTP_PROXY` and `HTTPS_PROXY` variables when `NODE_USE_ENV_PROXY=1` is set, which needs Node 24 or later, or Node 22.21 or later.
 
-Last, compare exit addresses. `curl` does not read the browser's proxy settings, so it may go straight out.
+Last, compare exit addresses. `curl` does not read the browser's proxy settings, so it may go straight out. Any "what is my IP" service works the same way.
 
 ```sh frame="terminal" title="Exit address from the terminal"
 curl -s https://checkip.amazonaws.com

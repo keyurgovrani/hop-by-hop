@@ -35,7 +35,7 @@ The real difference is where the call starts. Your laptop and the pod are two di
 
    ```sh frame="terminal" title="From the pod"
    kubectl exec -n shop deploy/shop-api -- \
-     curl -sv --connect-timeout 5 -o /dev/null https://rates.example.org/v1/quotes
+     curl -sSv --connect-timeout 5 -o /dev/null https://rates.example.org/v1/quotes
    ```
 
    ```text

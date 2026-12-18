@@ -67,7 +67,7 @@ Your laptop at home leaves through your router's public address, which your inte
 
 ### Shared ranges weaken the list
 
-An allowlist is only as narrow as its entries. Some services publish a <Term id="shared-ip-range">shared address range</Term>, such as the range that a hosted CI service, or continuous integration service, runs its build jobs from. Thousands of other customers send traffic from the same range. If you allowlist it, any of them can reach your server, and the list keeps out almost nobody. Prefer a range only you use, such as a self-hosted runner behind your own NAT gateway. Check every entry in the explorer. Type the range and ask how many addresses it holds and whether an address you do not own falls inside.
+An allowlist is only as narrow as its entries. Some services publish a <Term id="shared-ip-range">shared address range</Term>, such as the range that a hosted CI service, or continuous integration service, runs its build jobs from. Thousands of other customers send traffic from the same range. If you allowlist it, any of them can reach your server, and the list keeps out almost nobody. Prefer a range only you use, such as a self-hosted runner behind your own NAT gateway. Check every entry in the explorer below. It opens on the One range tab with the range `10.0.0.0/16` and the test address `10.0.4.20`, and shows 65,536 addresses with the test address inside. Type an entry as the range to see how many addresses it holds, then test an address you do not own. The Allowlist tab starts with three sample entries, `203.0.113.0/24`, `198.51.100.64/26` and `192.0.2.10/32`, and shows `10.0.4.20` outside all of them.
 
 <CidrExplorer client:visible />
 
@@ -77,7 +77,7 @@ An allowlist checks where a packet came from. It says nothing about who sent it.
 
 ## See it yourself
 
-Find the address your traffic really leaves from. Run this from the machine or pod that makes the call, not from your laptop. The service echoes back the source address it sees.
+Find the address your traffic really leaves from. Run this from the machine or pod that makes the call, not from your laptop. The service echoes back the source address it sees. Any "what is my IP" service works the same way.
 
 ```sh frame="terminal" title="Show your public source address"
 curl -s https://checkip.amazonaws.com

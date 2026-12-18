@@ -142,7 +142,7 @@ spec:
 
 `podSelector: {}` selects every pod in `shop`. No `ingress` or `egress` list follows, so nothing is allowed. Together with the allow rules above, only the arrows on the map get through.
 
-Try it. Pick the default deny preset, then click `shop-web` as the source and `shop-db` as the target to see which rule decides.
+Try it. The playground starts with Default deny ingress turned on, `shop-web` under Call from and `shop-api` under Call to. The call is blocked at the ingress of `shop-api`, and `default-deny-ingress` is the policy that decides. Turn on Allow web to api and the same call goes through. Then pick `shop-db` under Call to, and `default-deny-ingress` blocks the call again.
 
 <NetworkPolicyPlayground client:visible />
 

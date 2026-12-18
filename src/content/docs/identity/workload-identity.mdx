@@ -131,7 +131,7 @@ echo "$TOKEN" | cut -d. -f2 | node -e 'process.stdin.on("data", (data) => consol
 }
 ```
 
-`sub` is the value the trust policy matches, and it includes the environment because the job declared one. `exp` minus `iat` is the token's whole life, here 300 seconds. After the role is assumed, confirm who the job is in AWS.
+`sub` is the value the trust policy matches, and it includes the environment because the job declared one. `exp` minus `iat` is how long the token lasts after it is issued, 300 seconds here and in GitHub's own example token. GitHub does not promise that number, so read both claims from your own token. After the role is assumed, confirm who the job is in AWS.
 
 ```sh frame="terminal" title="Check the assumed role"
 aws sts get-caller-identity

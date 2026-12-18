@@ -31,10 +31,10 @@ For the common zonal kind, you place the NAT gateway in a [public subnet](/cloud
 
 <Flow
   title="A pod calls a partner through a NAT gateway"
-  caption="The pod has only a private address. The partner sees the NAT gateway's public address, 203.0.113.25."
+  caption="The pod has only a private address. The partner sees the NAT gateway's public address, 203.0.113.10."
   nodes={[
-    { id: 'pod', label: 'shop-api pod', detail: '10.0.12.34' },
-    { id: 'nat', label: 'NAT gateway', detail: '10.0.1.25 inside, 203.0.113.25 outside', highlight: true },
+    { id: 'pod', label: 'shop-api pod', detail: '10.0.1.11' },
+    { id: 'nat', label: 'NAT gateway', detail: '10.0.0.5 inside, 203.0.113.10 outside', highlight: true },
     { id: 'igw', label: 'Internet gateway' },
     { id: 'partner', label: 'payments-partner', detail: '198.51.100.40' },
   ]}
@@ -57,16 +57,16 @@ The gateway keeps a table of every connection it has opened. That table is how r
   title="Address rewriting on one call through a NAT gateway"
   caption="The NAT gateway swaps the source on the way out and swaps it back on the way in."
   actors={[
-    { id: 'pod', label: 'Pod 10.0.12.34' },
+    { id: 'pod', label: 'Pod 10.0.1.11' },
     { id: 'nat', label: 'NAT gateway' },
     { id: 'partner', label: 'payments-partner' },
   ]}
   messages={[
-    { from: 'pod', to: 'nat', label: '10.0.12.34 to partner', note: 'The pod sends from 10.0.12.34 port 41000 to 198.51.100.40 port 443. The route table hands the packet to the NAT gateway because that address is outside the VPC.' },
-    { from: 'nat', to: 'partner', label: '203.0.113.25 to partner', note: 'The gateway replaces the source with its public address 203.0.113.25 and a free port, 1024, and writes the pair down in its connection table.' },
-    { from: 'partner', to: 'nat', label: 'Reply to 203.0.113.25', note: 'The partner answers the only address it saw. It never learns 10.0.12.34.' },
-    { from: 'nat', to: 'pod', label: 'Reply to 10.0.12.34', note: 'The gateway looks up port 1024 in its table and hands the reply to the pod on port 41000.' },
-    { from: 'partner', to: 'nat', label: 'New call from outside', note: 'The partner tries to open port 22 on 203.0.113.25. Nothing in the table matches a connection the partner starts, so the gateway drops it. That is what keeps the pod unreachable from the internet.' },
+    { from: 'pod', to: 'nat', label: '10.0.1.11 to partner', note: 'The pod sends from 10.0.1.11 port 41234 to 198.51.100.40 port 443. The route table hands the packet to the NAT gateway because that address is outside the VPC.' },
+    { from: 'nat', to: 'partner', label: '203.0.113.10 to partner', note: 'The gateway replaces the source with its public address 203.0.113.10 and a free port, 32768, and writes the pair down in its connection table.' },
+    { from: 'partner', to: 'nat', label: 'Reply to 203.0.113.10', note: 'The partner answers the only address it saw. It never learns 10.0.1.11.' },
+    { from: 'nat', to: 'pod', label: 'Reply to 10.0.1.11', note: 'The gateway looks up port 32768 in its table and hands the reply to the pod on port 41234.' },
+    { from: 'partner', to: 'nat', label: 'New call from outside', note: 'The partner tries to open port 22 on 203.0.113.10. Nothing in the table matches a connection the partner starts, so the gateway drops it. That is what keeps the pod unreachable from the internet.' },
   ]}
 />
 
@@ -80,7 +80,7 @@ A NAT gateway's address stays fixed as long as you keep the same reserved public
 - Machines in a public subnet with their own public address skip the NAT gateway. Each one shows its own address, and that address changes when the machine is replaced.
 - One address can hold only so many connections at once. AWS documents up to 55,000 simultaneous connections per address to each unique destination. Adding addresses raises the limit, and each new address has to go on the partner's allowlist first.
 
-Try it below. Turn the static egress IP off and watch the partner's allowlist reject a call that worked a moment ago.
+Try it below. Switch the gateway public address from Static to Changing and watch the partner's allowlist reject a call that worked a moment ago.
 
 <NatEgress client:visible />
 
@@ -93,14 +93,14 @@ The providers name the pieces differently.
 
 ## See it yourself
 
-Start from inside the workload. This asks a public echo service which address your call arrived from.
+Start from inside the workload. This asks a public echo service which address your call arrived from. Any "what is my IP" service works the same way.
 
 ```sh frame="terminal" title="Find the egress IP from a pod"
 kubectl exec deploy/shop-api -- curl -s https://checkip.amazonaws.com
 ```
 
 ```text
-203.0.113.25
+203.0.113.10
 ```
 
 That is the address the partner sees. Next, list the NAT gateways in the VPC and compare.
@@ -118,7 +118,7 @@ aws ec2 describe-nat-gateways \
         "Subnet": "subnet-0pub1111aaaa2222b",
         "State": "available",
         "Public": [
-            "203.0.113.25"
+            "203.0.113.10"
         ]
     },
     {
@@ -152,8 +152,8 @@ Two gateways means two egress addresses, and a gateway with extra addresses list
   questions={[
     {
       id: 'partner-sees',
-      question: 'A pod at `10.0.12.34` calls a partner through a NAT gateway whose public address is `203.0.113.25`. Which source address does the partner log?',
-      options: ['10.0.12.34', '203.0.113.25', 'The address of the internet gateway', 'The address of the node that runs the pod'],
+      question: 'A pod at `10.0.1.11` calls a partner through a NAT gateway whose public address is `203.0.113.10`. Which source address does the partner log?',
+      options: ['10.0.1.11', '203.0.113.10', 'The address of the internet gateway', 'The address of the node that runs the pod'],
       answer: 1,
       explanation: 'The NAT gateway rewrites the source to its own public address. Private addresses never reach the internet.',
     },

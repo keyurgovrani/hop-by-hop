@@ -24,7 +24,7 @@ A slow page is rarely slow because of one big thing. More often it is many small
 
 ### Round trips
 
-The <Term id="round-trip-time">round-trip time</Term>, or RTT, is how long a message takes to reach the server and the reply to come back. It depends mostly on distance. A server in the same city might be 5 ms away. One on another continent might be 150 ms away, and no code change makes light travel faster.
+The <Term id="round-trip-time">round-trip time</Term>, or RTT, is how long a message takes to reach the server and the reply to come back. <Term id="latency">Latency</Term> is the general word for this delay. RTT is the latency there and back. It depends mostly on distance. A server in the same city might be 5 ms away. One on another continent might be 150 ms away, and no code change makes light travel faster.
 
 A fresh HTTPS request costs several round trips before the first byte of the answer arrives. One opens a TCP connection, the reliable channel underneath HTTP. One runs the TLS handshake, which sets up encryption. One carries the request.
 
@@ -50,7 +50,7 @@ At 150 ms of RTT, those three round trips cost 450 ms before the server has done
 
 ### The six-connection limit
 
-An HTTP/1.1 connection carries one request at a time. The next request on it waits until the previous response has fully arrived. To work around this, browsers open up to about six connections to each host. Chrome's DevTools documentation names the limit: a request waits in Queueing when six TCP connections to the origin are already open, and the limit applies only to HTTP/1.0 and HTTP/1.1. This wait is <Term id="request-queueing">request queueing</Term>.
+An HTTP/1.1 connection carries one request at a time. The next request on it waits until the previous response has fully arrived, so one slow response holds up every request behind it. This is called <Term id="head-of-line-blocking">head-of-line blocking</Term>. To work around this, browsers open up to about six connections to each host. Chrome's DevTools documentation names the limit: a request waits in Queueing when six TCP connections to the origin are already open, and the limit applies only to HTTP/1.0 and HTTP/1.1. This wait is <Term id="request-queueing">request queueing</Term>.
 
 <Term id="http-2">HTTP/2</Term> removes the limit, as the [HTTP lesson](/network/http/) explains. It sends many requests at once over one connection, which is called <Term id="multiplexing">multiplexing</Term>.
 
