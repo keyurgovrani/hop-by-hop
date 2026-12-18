@@ -1,0 +1,222 @@
+---
+title: Workload identity
+description: How a pipeline or a pod proves who it is with a short-lived OIDC token, so no long-lived cloud key has to be stored anywhere.
+sidebar:
+  order: 11
+interchange: [cloud, delivery]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="workload-identity">Workload identity</Term> is an identity for a program, such as a deploy job that uploads to a bucket or a pod that reads a queue. The common mistake is to give that program a cloud access key and store it as a CI secret. This lesson shows how a pipeline proves who it is without any stored key.
+
+<FrontendTerms to="a Sign in with GitHub button">
+  Your app trusts GitHub's word about who the user is, through a signed token. Workload identity is the same idea for a CI job. The cloud trusts GitHub's signed word that "this is a job from `example-org/shop-web` deploying to production".
+
+  **Where it stops being true.** No person and no consent screen take part. An admin sets up the trust in advance, and conditions on the token's claims decide which jobs may use it.
+</FrontendTerms>
+
+## How it works
+
+### The problem with stored keys
+
+The old way is a <Term id="long-lived-credential">long-lived credential</Term>. You create an access key for a cloud user, paste it into a CI secret and every job uses it. The key works from anywhere, for anyone who copies it, until someone remembers to rotate it. It shows up in build logs, in forks of workflow files and in the laptops of people who once debugged the pipeline.
+
+### Federation instead
+
+<Term id="workload-identity-federation">Workload identity federation</Term> removes the stored key. The CI system is already an OpenID Connect issuer, OIDC for short, for its jobs. GitHub Actions, for example, signs tokens at `https://token.actions.githubusercontent.com`. The cloud is told to trust that issuer, and to accept only tokens whose claims match a rule. The job swaps its token for a <Term id="short-lived-credential">short-lived credential</Term> in the cloud.
+
+<Sequence
+  client:visible
+  title="A CI job gets cloud credentials without a stored key"
+  caption="The job's OIDC token proves which repository, branch or environment it runs for. The cloud checks it and returns credentials that expire on their own."
+  actors={[
+    { id: 'job', label: 'Deploy job' },
+    { id: 'issuer', label: 'CI OIDC issuer' },
+    { id: 'cloud', label: 'Cloud token service' },
+    { id: 'bucket', label: 'Storage bucket' },
+  ]}
+  messages={[
+    { from: 'job', to: 'issuer', label: 'Request OIDC token', note: 'The job asks for a token with the audience the cloud expects, such as sts.amazonaws.com. This needs the id-token: write permission.' },
+    { from: 'issuer', to: 'job', label: 'Signed JWT, minutes', note: 'The token says iss is GitHub, sub is repo:example-org/shop-web:environment:production, plus the repository, ref and workflow.' },
+    { from: 'job', to: 'cloud', label: 'Exchange token for role', note: 'In AWS this is AssumeRoleWithWebIdentity with the role ARN and the token.' },
+    { from: 'cloud', to: 'cloud', label: 'Check signature and claims', note: 'The cloud fetches the issuer keys through its discovery document, checks the signature, then compares aud and sub with the role trust policy.' },
+    { from: 'cloud', to: 'job', label: 'Temporary credentials', note: 'They expire on their own, often within an hour. Nothing long-lived was stored or sent.' },
+    { from: 'job', to: 'bucket', label: 'Upload build', note: 'The job deploys with credentials that will be useless by the time anyone could copy them.' },
+  ]}
+/>
+
+The rule in the cloud is the security boundary. In AWS it is the <Term id="trust-policy">trust policy</Term> on an <Term id="iam-role">IAM role</Term>.
+
+```json title="trust-policy.json"
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+          "token.actions.githubusercontent.com:sub": "repo:example-org/shop-web:environment:production"
+        }
+      }
+    }
+  ]
+}
+```
+
+The `sub` condition is what matters. GitHub uses one issuer for every organisation on the platform, so a role that checks only the issuer and audience trusts every repository in the world. Pin `sub` to your repository and, better, to one environment or branch.
+
+The workflow then asks for the token and assumes the role. The `permissions` block grants the job the right to request an OIDC token.
+
+```yaml title=".github/workflows/deploy.yml"
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
+        with:
+          role-to-assume: arn:aws:iam::123456789012:role/shop-web-deploy
+          aws-region: us-east-1
+      - run: aws s3 sync dist/ s3://shop-web-assets/
+```
+
+No secret appears anywhere in this file.
+
+### Inside the cloud
+
+Code running inside a cloud gets the same benefit. The platform hands it short-lived credentials through a service account or a role, so nothing is stored in the image. In Kubernetes, each pod runs as a <Term id="serviceaccount">ServiceAccount</Term>, and managed clusters map it to a cloud identity.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Trust an outside OIDC issuer, such as CI | IAM OIDC identity provider and a role | Workload Identity Federation pool and provider | Federated identity credential |
+| Identity a program runs as | IAM role | Service account | Managed identity |
+| Pods in a managed cluster | EKS Pod Identity, or IAM roles for service accounts | Workload Identity Federation for GKE | Microsoft Entra Workload ID on AKS |
+
+## See it yourself
+
+In a GitHub Actions job with `id-token: write`, request a token and print its claims. The token is short-lived, but print only the claims, never the token.
+
+```sh frame="terminal" title="Inside a workflow step"
+TOKEN=$(curl -sH "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+  "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+echo "$TOKEN" | cut -d. -f2 | node -e 'process.stdin.on("data", (data) => console.log(JSON.parse(Buffer.from(String(data).trim(), "base64url"))))'
+```
+
+```text
+{
+  sub: 'repo:example-org/shop-web:environment:production',
+  aud: 'sts.amazonaws.com',
+  iss: 'https://token.actions.githubusercontent.com',
+  repository: 'example-org/shop-web',
+  ref: 'refs/heads/main',
+  environment: 'production',
+  workflow: 'Deploy',
+  exp: 1797663600,
+  iat: 1797663300
+}
+```
+
+`sub` is the value the trust policy matches, and it includes the environment because the job declared one. `exp` minus `iat` is the token's whole life, here 300 seconds. After the role is assumed, confirm who the job is in AWS.
+
+```sh frame="terminal" title="Check the assumed role"
+aws sts get-caller-identity
+```
+
+```json
+{
+  "UserId": "AROAEXAMPLEEXAMPLE:GitHubActions",
+  "Account": "123456789012",
+  "Arn": "arn:aws:sts::123456789012:assumed-role/shop-web-deploy/GitHubActions"
+}
+```
+
+`assumed-role` means temporary credentials, not an access key.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The token's `sub` or `aud` does not match the trust policy | Print the claims as above and compare with the conditions |
+| It worked on `main` but fails on a pull request | A pull request token has a different `sub`, such as `repo:example-org/shop-web:pull_request` | Whether pull requests should deploy at all |
+| `Unable to get ACTIONS_ID_TOKEN_REQUEST_URL` | The job lacks `id-token: write` | The `permissions` block at workflow or job level |
+| It broke after adding `environment: production` to the job | The `sub` changed from a branch form to an environment form | Update the trust policy's `sub` condition |
+
+## Words to know
+
+<Terms ids={['workload-identity', 'workload-identity-federation', 'short-lived-credential', 'long-lived-credential', 'trust-policy', 'iam-role', 'serviceaccount', 'oidc-id-token']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'no-sub-condition',
+      question: 'A trust policy checks the GitHub issuer and `aud` but not `sub`. Who can assume the role?',
+      options: [
+        'Only your organisation\'s workflows',
+        'Any GitHub Actions workflow in any repository that asks for that audience',
+        'Nobody',
+        'Only workflows on `main`',
+      ],
+      answer: 1,
+      explanation: 'The issuer is shared by every repository on GitHub. Only the `sub` condition narrows it to yours.',
+    },
+    {
+      id: 'what-is-stored',
+      question: 'With OIDC federation set up, which long-lived cloud credential is stored in CI?',
+      options: [
+        'An access key',
+        'A service account key file',
+        'None. The job gets a short-lived token each run',
+        'The role\'s password',
+      ],
+      answer: 2,
+      explanation: 'The job proves itself with a token the CI issuer signs for that run, and the cloud returns temporary credentials.',
+    },
+    {
+      id: 'id-token-permission',
+      question: 'A workflow fails to get its OIDC token. What is the first thing to check?',
+      options: [
+        'The AWS region',
+        'The `id-token: write` permission',
+        'The runner\'s IP address',
+        'The repository\'s visibility',
+      ],
+      answer: 1,
+      explanation: 'Without that permission the job is not allowed to request an OIDC token at all.',
+    },
+    {
+      id: 'leaked-temp',
+      question: 'Temporary credentials from a federated job leak into a log. Why is that less serious than a leaked access key?',
+      options: [
+        'Temporary credentials cannot call AWS',
+        'They expire on their own, usually within an hour',
+        'Logs are always private',
+        'They only work from GitHub',
+      ],
+      answer: 1,
+      explanation: 'A short-lived credential stops working by itself. An access key works until someone revokes it.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [OpenID Connect in GitHub Actions](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/about-security-hardening-with-openid-connect) explains the token and why it replaces stored cloud secrets.
+- [Configuring OpenID Connect in Amazon Web Services, GitHub](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-amazon-web-services) shows the provider, trust policy and workflow.
+- [Workload identity federation with deployment pipelines, Google Cloud](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines) covers the same setup in Google Cloud and the attribute condition you must add.
+- [Workload identity federation, Microsoft Entra](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation) explains federated credentials in Azure.

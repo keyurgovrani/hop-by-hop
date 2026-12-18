@@ -88,7 +88,7 @@ A <Term id="limit-range">LimitRange</Term> fixes the first one. It sets default 
 |---|---|---|
 | Pods in other namespaces cannot call mine | Any pod can call any Service by its full name | [Network policies](/kubernetes/network-policies/) |
 | My pods run on their own machines | Pods from every namespace share the same nodes | Node pools with taints and node selectors |
-| Only my team can see my Secrets | Anyone allowed to read Secrets in the namespace can | [RBAC](/kubernetes/rbac/), set per namespace |
+| Only my team can see my Secrets | Anyone allowed to read Secrets in the namespace can | [RBAC](/kubernetes/rbac/), role-based access control, set per namespace |
 | A noisy neighbour cannot slow me down | A quota caps totals, but pods still share each node's CPU and disk | Requests, limits and separate node pools |
 
 Deleting a namespace deletes everything in it, every Deployment, Service and Secret, with no undo.
@@ -155,7 +155,7 @@ requests.memory  3Gi    8Gi
 | A Deployment shows `0/3` ready and has no pods at all | The quota rejected the pods. The ReplicaSet's events say `exceeded quota` | `kubectl describe rs -n shop -l app=shop-api`, then `kubectl describe quota -n shop` |
 | Pods are rejected with a message that they `must specify` CPU or memory | The namespace has a quota on CPU or memory, and the pod sets no requests or limits | Add requests and limits, or ask for a LimitRange with defaults |
 | A pod in another namespace reaches your Service and you did not expect it | Namespaces do not block traffic | Add a network policy |
-| A namespace is stuck in `Terminating` | Some object inside it has a finalizer, a cleanup hook that has not finished | `kubectl get all -n <namespace>` and look for what remains |
+| A namespace is stuck in `Terminating` | Some object inside it has a finalizer, a cleanup hook that has not finished | `kubectl get namespace <namespace> -o yaml`, where the conditions under `status` name what remains |
 
 ## Words to know
 

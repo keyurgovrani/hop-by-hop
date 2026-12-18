@@ -16,7 +16,7 @@ An <Term id="ai-agent">AI agent</Term> is a program that lets a language model c
 <FrontendTerms to="XSS">
   In cross-site scripting, data reaches the browser's HTML parser and turns into code. In prompt injection, data reaches the model and turns into instructions. Both bugs come from mixing data and commands in one channel.
 
-  **Where it stops being true.** XSS has a clean fix: put the value in a text slot such as `textContent`. A model has no such slot. Your instructions and the page it reads are both text to it, and OWASP says it is unclear whether any method prevents injection fully. So the defence limits what the agent can do, not what it reads.
+  **Where it stops being true.** XSS has a clean fix: put the value in a text slot such as `textContent`. A model has no such slot. Your instructions and the page it reads are both text to it, and OWASP, the Open Worldwide Application Security Project, says it is unclear whether any method prevents injection fully. So the defence limits what the agent can do, not what it reads.
 </FrontendTerms>
 
 ## How it works
@@ -80,7 +80,7 @@ const tools = {
 Each change shrinks the blast radius.
 
 - **Give tools the least access that works.** This is <Term id="least-privilege">least privilege</Term>. Use the signed-in user's own token with narrow scopes, never an admin token, so the agent can never do more than the user could.
-- **Allowlist what tools can reach.** A tool that fetches any URL is also an [SSRF](/security/ssrf/) hole, because it runs on your server.
+- **Allowlist what tools can reach.** A tool that fetches any URL is also a [server-side request forgery](/security/ssrf/) hole, because it runs on your server.
 - **Run model-written code in a <Term id="sandbox">sandbox</Term>.** A sandbox is an isolated place with no network, no secrets, no access to your files, and limits on time and memory. Throw it away after each run.
 - **Ask a person before actions with side effects.** Sending, paying, deleting and changing permissions all need a confirmation that shows exactly what will happen.
 - **Check the model's output with code.** Parse arguments against a schema before a tool runs. Treat everything the model returns as untrusted input.
@@ -120,7 +120,7 @@ A passing test does not prove the agent is safe. It catches the case where a pro
 |---|---|---|
 | The agent quotes or follows text that came from a page or file | Indirect prompt injection | Which tool fetched that content, and what other tools the same run could call |
 | Logs show tool calls the user never asked for | The model was steered by content it read | The tool's permissions. Add a confirmation step or remove the tool |
-| A chat answer loads an image from an unknown host | Model output is rendered as markup | Render as text, or restrict image hosts with `img-src` in your CSP |
+| A chat answer loads an image from an unknown host | Model output is rendered as markup | Render as text, or restrict image hosts with `img-src` in your Content Security Policy |
 | Model-written code reached an internal service | The code runner has network access | The sandbox network setting and the egress rules of where it runs |
 
 ## Words to know

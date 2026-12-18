@@ -1,0 +1,184 @@
+---
+title: OAuth 2.0
+description: How an app gets a limited access token for your account on another service without ever seeing your password.
+sidebar:
+  order: 3
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="oauth">OAuth 2.0</Term> is how one app gets limited access to your account on another service. You click "Connect your GitHub account", approve a list of permissions, and the app gets a token without ever seeing your password. "Sign in with" buttons, CLIs that print a code to type into a browser and servers that call each other with tokens all use parts of it.
+
+<FrontendTerms to="the redirect back to /callback?code=... after a login">
+  You have built or used a route like `/auth/callback` that reads `code` and `state` from the query string. That route is the middle of the OAuth authorization code flow. The code in the URL is not a token yet.
+
+  **Where it stops being true.** In a single-page app the redirect feels like page navigation. In OAuth it is a message between two servers, carried by the browser. That is why the code is single-use and short-lived, and why PKCE exists.
+</FrontendTerms>
+
+## How it works
+
+OAuth names four roles.
+
+| Role | Who it is in practice |
+|---|---|
+| Resource owner | You, the person whose data it is |
+| Client | The app that wants access, such as `shop-web` |
+| <Term id="authorization-server">Authorization server</Term> | The service that signs you in, asks for consent and issues tokens |
+| Resource server | The API that holds your data and accepts the tokens |
+
+The client asks for <Term id="oauth-scope">scopes</Term>, which are named permissions written as one string with spaces between them, such as `orders:read profile`. You approve them on a consent screen. The access token then carries only what you approved.
+
+### The authorization code flow with PKCE
+
+The <Term id="authorization-code-flow">authorization code flow</Term> is the flow for any app with a user. <Term id="pkce">PKCE</Term>, Proof Key for Code Exchange, protects it. Before it starts, the app makes a random string called the `code_verifier` and keeps it. It sends only the SHA-256 hash of it, the `code_challenge`, at the start. At the end it sends the verifier itself. An attacker who steals the code from the redirect does not have the verifier, so the code is useless to them.
+
+<Sequence
+  client:visible
+  title="Authorization code flow with PKCE"
+  caption="The browser carries the code between the servers. The token is issued only to the app that can show the original verifier."
+  actors={[
+    { id: 'browser', label: 'Browser' },
+    { id: 'app', label: 'shop-web' },
+    { id: 'auth', label: 'Authorization server' },
+    { id: 'api', label: 'shop-api' },
+  ]}
+  messages={[
+    { from: 'app', to: 'browser', label: 'Redirect to /authorize', note: 'The URL carries response_type=code, client_id, redirect_uri, scope, a random state, the code_challenge and code_challenge_method=S256.' },
+    { from: 'browser', to: 'auth', label: 'GET /authorize', note: 'The authorization server signs you in if needed and shows the consent screen with the scopes the app asked for.' },
+    { from: 'auth', to: 'browser', label: 'Redirect to /callback?code&state', note: 'After you approve, it sends the browser back to the registered redirect_uri with a short-lived, single-use code.' },
+    { from: 'browser', to: 'app', label: 'GET /callback', note: 'The app checks that state matches the value it sent, which stops a forged callback.' },
+    { from: 'app', to: 'auth', label: 'POST /token with verifier', note: 'grant_type=authorization_code. The server hashes the verifier and compares it with the challenge from step one.' },
+    { from: 'auth', to: 'app', label: 'Access and refresh token', note: 'Only the app that started the flow could send the matching verifier, so only it gets tokens.' },
+    { from: 'app', to: 'api', label: 'Authorization: Bearer token', note: 'The API checks the token and allows only the approved scopes.' },
+  ]}
+/>
+
+The OAuth security best practice, RFC 9700, says public clients such as single-page and mobile apps must use PKCE and recommends it for every other client too. Two older flows are out. The implicit flow returned the token in the URL and should not be used. The password flow, where the app collects your password, must not be used.
+
+### Two flows without a browser redirect
+
+The <Term id="device-code-flow">device code flow</Term> is for a CLI, a TV or anything without a good browser. The device asks the authorization server for a `device_code`, a short `user_code` and a `verification_uri`. It shows you the code and the URL. You open the URL on your phone or laptop, sign in and type the code. Meanwhile the device polls the token endpoint. The answer is `authorization_pending` until you approve, and `slow_down` if it polls too fast.
+
+The <Term id="client-credentials-flow">client credentials flow</Term> has no user at all. `shop-api` calls `payments-partner` as itself. It sends its own client id and secret with `grant_type=client_credentials` and gets an access token for its own scopes. This flow still needs a stored client secret. The lesson on [workload identity](/identity/workload-identity/) shows how to drop it.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Register an OAuth client | Amazon Cognito app client | OAuth client ID | Microsoft Entra app registration |
+
+OAuth grants access. It does not tell the app who you are. [OpenID Connect](/identity/oidc/) adds that on top.
+
+## See it yourself
+
+Make a PKCE pair with `openssl`. Thirty-two random bytes become a 43-character verifier, the shortest the standard allows.
+
+```sh frame="terminal" title="Make a code_verifier and code_challenge"
+VERIFIER=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
+CHALLENGE=$(printf %s "$VERIFIER" | openssl dgst -sha256 -binary | openssl base64 | tr '+/' '-_' | tr -d '=')
+echo "$VERIFIER"; echo "$CHALLENGE"
+```
+
+```text
+A_XUIFrsYUNv1e9HZTn5GgcMm8nA34yw1JCsVSYFxUY
+01pY0fJO0Xw7Jof2vbl3xFkqD21PzxiSOwv_Ble4uEU
+```
+
+The challenge goes in the `/authorize` URL. The verifier stays in the app until the token request.
+
+Now try the client credentials flow against a test authorization server.
+
+```sh frame="terminal" title="Client credentials request"
+curl -s https://id.example.com/oauth2/token \
+  -u "shop-api:$CLIENT_SECRET" \
+  -d grant_type=client_credentials \
+  -d scope=payments:create
+```
+
+```json
+{
+  "access_token": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImtleS0yMDI2LTAxIn0.EXAMPLE.EXAMPLE",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "scope": "payments:create"
+}
+```
+
+Read `scope` in the answer. It is what the token can do, and it may be less than you asked for. `expires_in` is the lifetime in seconds.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `redirect_uri_mismatch` or a similar error on the consent page | The callback URL differs from the one registered for the client, often by a port, a trailing slash or `http` | The exact redirect URI in the client's registration |
+| `invalid_grant` on the token request | The code was already used, expired, or the verifier does not match | Whether the callback ran twice, and that the same verifier was kept |
+| The callback says "state mismatch" | The app lost the state it stored, or the callback came from a different login attempt | Where the app stores `state`, such as a cookie that `SameSite` blocked |
+| 403 with `insufficient_scope` from the API | The token is valid but lacks a scope this call needs | The `scope` in the token response |
+| A CLI login keeps printing "waiting" | The device flow is polling and nobody approved the code | Open the URL it printed and enter the code |
+
+## Words to know
+
+<Terms ids={['oauth', 'authorization-server', 'oauth-scope', 'authorization-code-flow', 'pkce', 'device-code-flow', 'client-credentials-flow', 'access-token', 'refresh-token']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'stolen-code',
+      question: 'An attacker copies the `code` from the callback URL. Why can they not get a token with PKCE in place?',
+      options: [
+        'The code is encrypted',
+        'The token request also needs the `code_verifier`, which never left the app',
+        'Codes only work over HTTPS',
+        'The consent screen asks again',
+      ],
+      answer: 1,
+      explanation: 'The authorization server hashes the verifier and compares it with the challenge sent at the start. Only the app holds the verifier.',
+    },
+    {
+      id: 'cron-job',
+      question: 'A nightly job on your server calls a partner API with no person involved. Which flow fits?',
+      options: [
+        'Authorization code with PKCE',
+        'Device code',
+        'Client credentials',
+        'Implicit',
+      ],
+      answer: 2,
+      explanation: 'With no user to consent, the client authenticates as itself and gets a token for its own scopes.',
+    },
+    {
+      id: 'cli-login',
+      question: 'A CLI prints "Open https://id.example.com/device and enter WDJB-MJHT". What is it doing while you type?',
+      options: [
+        'Polling the token endpoint until you approve',
+        'Listening on a local port for the redirect',
+        'Reading your browser cookies',
+        'Sending your password to the server',
+      ],
+      answer: 0,
+      explanation: 'In the device code flow the device keeps asking the token endpoint. The answer is `authorization_pending` until you approve.',
+    },
+    {
+      id: 'oauth-identity',
+      question: 'An app gets an access token from OAuth and uses it to decide who the user is. What is wrong?',
+      options: [
+        'Nothing, access tokens always name the user',
+        'Access tokens are meant for an API, not as proof of identity to the app. OpenID Connect adds an ID token for that',
+        'Access tokens cannot be decoded',
+        'The token should be sent in the URL',
+      ],
+      answer: 1,
+      explanation: 'OAuth is about access. The format and audience of an access token are for the API, so sign-in needs OpenID Connect.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [RFC 6749, The OAuth 2.0 authorization framework](https://www.rfc-editor.org/rfc/rfc6749) defines the roles, the code flow and client credentials.
+- [RFC 7636, Proof Key for Code Exchange](https://www.rfc-editor.org/rfc/rfc7636) explains the verifier and the S256 challenge.
+- [RFC 8628, OAuth 2.0 device authorization grant](https://www.rfc-editor.org/rfc/rfc8628) defines the device flow and its polling errors.
+- [RFC 9700, Best current practice for OAuth 2.0 security](https://www.rfc-editor.org/rfc/rfc9700) lists which flows to use and which to drop.

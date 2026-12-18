@@ -1,0 +1,207 @@
+---
+title: Logging
+description: Structured logs, log levels, sending logs to one place, searching them in Graylog, Kibana or Loki, and how long to keep them.
+sidebar:
+  order: 2
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="log">log</Term> is a line a program writes when something happens. On a server, logs are often the only record of what one request did. You need them when a support ticket says "my order failed at 14:02" and you have to find that one request among millions.
+
+<FrontendTerms to="console.log and the Console filter box">
+  `console.log`, `console.warn` and `console.error` are log levels. The Console filter box is a log search. A log platform does the same for servers, with one search box over every machine.
+
+  **Where it stops being true.** The Console holds one tab's messages and clears on reload. A log platform keeps messages from hundreds of processes for days or weeks, and it deletes them on a schedule. A message you did not write, or one that has been deleted, cannot be found.
+</FrontendTerms>
+
+## How it works
+
+### Structured logs
+
+A plain text log line is easy to read and hard to search. A <Term id="structured-log">structured log</Term> writes each event as fields, usually one JSON object per line.
+
+```json title="One structured log line"
+{"time":"2026-03-04T14:02:11.412Z","level":"error","service":"shop-api","request_id":"9f2c41d0-3b7e-4c55-a1f2-6d8e0b1c2a77","route":"POST /orders","msg":"payment declined","partner_status":402}
+```
+
+Every field becomes something you can filter on. You can ask for all `level` error lines from `shop-api` on `POST /orders`, instead of guessing at words in free text.
+
+### Log levels
+
+A <Term id="log-level">log level</Term> says how serious a line is. The common order, from least to most serious, is DEBUG, INFO, WARN and ERROR. Production usually keeps INFO and above, because DEBUG lines are many and costly to store.
+
+### Aggregation
+
+Your service runs as many copies on many machines, and a copy can vanish along with its log files. So an agent on each machine reads the logs and sends them to one central store. This is <Term id="log-aggregation">log aggregation</Term>. In Kubernetes the agent usually reads each container's standard output, so your app only needs to print to stdout.
+
+<Flow
+  title="Logs travel from many pods to one searchable store"
+  caption="Each pod prints to standard output. An agent ships the lines to a log platform, which indexes them so one search covers every pod."
+  nodes={[
+    { id: 'pods', label: 'shop-api pods', detail: 'print JSON to stdout' },
+    { id: 'agent', label: 'Log agent', detail: 'one per node' },
+    { id: 'platform', label: 'Log platform', detail: 'Graylog, Elasticsearch or Loki', highlight: true },
+    { id: 'you', label: 'You', detail: 'search in the web UI' },
+  ]}
+  edges={[
+    { from: 'pods', to: 'agent', label: 'container logs' },
+    { from: 'agent', to: 'platform', label: 'ship' },
+    { from: 'platform', to: 'you', label: 'search' },
+  ]}
+  boundaries={[{ id: 'cluster', label: 'Cluster', nodes: ['pods', 'agent'] }]}
+/>
+
+### Three common platforms
+
+| Platform | How it stores logs | Query language |
+|---|---|---|
+| <Term id="graylog">Graylog</Term> | Indexes every field in a search engine, OpenSearch underneath | Lucene-style, such as `level:error` |
+| The <Term id="elastic-stack">Elastic stack</Term> | <Term id="elasticsearch">Elasticsearch</Term> indexes every field. <Term id="kibana">Kibana</Term> is the web UI | KQL, the Kibana Query Language |
+| <Term id="loki">Grafana Loki</Term> | Indexes only a few labels, such as app and namespace, and scans the text at query time | <Term id="logql">LogQL</Term> |
+
+Full indexing makes any field fast to search and costs more disk. Loki's label-only index is cheaper to run. A search inside the text is slower, so you narrow by label and time first.
+
+### Finding one request in Graylog
+
+Say a user reports a failed order and support gives you the request id from the error page. Here is the walk.
+
+1. Open **Search** and set the time range first. Start a little before the report, such as the last 4 hours. Every search runs only inside that window.
+2. Type the field and the value. Put the id in double quotes, because a hyphen has a special meaning in Graylog's syntax.
+
+   ```text title="Graylog search bar"
+   request_id:"9f2c41d0-3b7e-4c55-a1f2-6d8e0b1c2a77"
+   ```
+
+3. You now see every line for that request from every service that logged the id. Click a line to see all its fields.
+4. Narrow it. Graylog joins bare words with OR, so write AND out when you mean both.
+
+   ```text title="Graylog search bar"
+   request_id:"9f2c41d0-3b7e-4c55-a1f2-6d8e0b1c2a77" AND level:error
+   ```
+
+5. Widen it to find others with the same problem. Drop the id and search by route and message.
+
+   ```text title="Graylog search bar"
+   route:"POST /orders" AND "payment declined" AND NOT source:"shop-api-canary"
+   ```
+
+A quoted phrase must match the exact words in the exact order, and it is case-sensitive. `_exists_:request_id` finds lines that carry the field at all, which shows you which services forget to log it.
+
+The same two searches in the other tools look like this.
+
+```text title="Kibana, KQL"
+request_id: "9f2c41d0-3b7e-4c55-a1f2-6d8e0b1c2a77" AND level: "error"
+```
+
+```text title="Grafana Loki, LogQL"
+{app="shop-api"} |= "9f2c41d0-3b7e-4c55-a1f2-6d8e0b1c2a77" | json | level="error"
+```
+
+In LogQL the braces pick streams by label, `|=` keeps lines that contain the text, and `| json` turns the line's fields into labels you can filter on.
+
+### Retention
+
+<Term id="log-retention">Log retention</Term> is how long the platform keeps lines before it deletes them. Graylog, for example, deletes the oldest index once an index set holds its configured number. Storage costs money, so retention is often short, such as 7 days.
+
+A short window hurts an investigation in three ways. Bugs get reported late, so a ticket that arrives on day 9 points at logs that are already gone. A partner may ask about failed calls from last month. A security review often needs to know what happened weeks before anyone noticed. Pick retention by asking how late you might need the answer, and keep long-term copies in cheaper archive storage if you need them.
+
+## See it yourself
+
+Before a platform exists, you can read one pod's logs directly.
+
+```sh frame="terminal" title="Read and filter one deployment's logs"
+kubectl logs deployment/shop-api --since=1h | grep 9f2c41d0
+```
+
+```text
+{"time":"2026-03-04T14:02:11.398Z","level":"info","service":"shop-api","request_id":"9f2c41d0-3b7e-4c55-a1f2-6d8e0b1c2a77","msg":"order received"}
+{"time":"2026-03-04T14:02:11.412Z","level":"error","service":"shop-api","request_id":"9f2c41d0-3b7e-4c55-a1f2-6d8e0b1c2a77","msg":"payment declined","partner_status":402}
+```
+
+This reads only one pod of the deployment, and only logs that pod still holds. That gap is why aggregation exists. Against Loki, the `logcli` tool runs the same search over every pod.
+
+```sh frame="terminal" title="Search Loki from the terminal"
+logcli query --since=24h '{app="shop-api"} |= "9f2c41d0" | json | level="error"'
+```
+
+`--since=24h` sets the time window. Without it `logcli` looks back one hour and returns up to 30 lines.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A search for a request id returns nothing | The time range is too narrow, or the id field has another name | Widen the time range, then open any line from that service and read its field names |
+| Search finds lines from one service but not the next | That service does not log the id, or it logs it under another field | Search `_exists_:request_id` and compare services |
+| Logs older than a week are missing | Retention deleted them | The retention setting of the index set or log store |
+| A search for `payment declined` matches unrelated lines | Without quotes the words are joined by OR | Put the phrase in double quotes |
+| Passwords or tokens appear in search results | The app logs whole request headers or bodies | Remove secrets at the source, then ask the platform owner to purge the lines |
+
+## Words to know
+
+<Terms ids={['log', 'structured-log', 'log-level', 'log-aggregation', 'log-retention', 'graylog', 'elastic-stack', 'elasticsearch', 'kibana', 'loki', 'logql']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'or-default',
+      question: 'In Graylog you search `9f2c41d0 timeout` and get thousands of results. Why?',
+      options: [
+        'Graylog ignores the second word',
+        'Bare words are joined with OR, so lines with either word match',
+        'The id is case-sensitive',
+        'Retention is too long',
+      ],
+      answer: 1,
+      explanation: 'Graylog joins terms with OR by default. Write `AND` between them, or search the id field directly.',
+    },
+    {
+      id: 'late-ticket',
+      question: 'Logs are kept for 7 days. A customer reports a failed payment from 10 days ago. What can you find?',
+      options: [
+        'Everything, because logs are compressed',
+        'Only the ERROR lines',
+        'Nothing in the log store, because those lines were deleted',
+        'Only lines from Kibana',
+      ],
+      answer: 2,
+      explanation: 'Retention deletes lines older than the window. Only metrics, traces with longer retention or an archive could still help.',
+    },
+    {
+      id: 'loki-label',
+      question: 'Why does a Loki query start with a label selector such as `{app="shop-api"}`?',
+      options: [
+        'Loki indexes labels, so the selector picks which streams to scan',
+        'LogQL needs JSON',
+        'Labels encrypt the logs',
+        'It sets the retention period',
+      ],
+      answer: 0,
+      explanation: 'Loki only indexes labels. The selector narrows the streams, and the text filter then scans those lines.',
+    },
+    {
+      id: 'kubectl-gap',
+      question: '`kubectl logs deployment/shop-api` shows no line for a request you know failed. What is a likely reason?',
+      options: [
+        'kubectl cannot read JSON',
+        'It reads one pod, and the request was served by another pod or by a pod that has since been replaced',
+        'The request id is too long',
+        'Logs only appear in Graylog',
+      ],
+      answer: 1,
+      explanation: 'kubectl reads one pod and only what that pod still holds. A central log store covers every pod, including ones that are gone.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Search syntax reference, Graylog](https://go2docs.graylog.org/current/making_sense_of_your_log_data/search_syntax_reference.htm) lists fields, operators, phrases, ranges and the characters to escape.
+- [Log queries, Grafana Loki](https://grafana.com/docs/loki/latest/query/log_queries/) explains stream selectors, line filters and parsers.
+- [Kibana Query Language, Elastic](https://www.elastic.co/docs/explore-analyze/query-filter/languages/kql) covers KQL with examples.
+- [Logging cheat sheet, OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) says what to log and what to keep out of logs.

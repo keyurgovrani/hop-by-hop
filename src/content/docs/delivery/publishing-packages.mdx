@@ -1,0 +1,224 @@
+---
+title: Publishing packages
+description: How a package reaches a registry, which tokens read and publish, where npm looks for its config, and how to publish with no stored token at all.
+sidebar:
+  order: 11
+interchange: [identity]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+Some of what you build is not deployed but published: a component library, a design-token package, a CLI. Publishing uploads a version to a <Term id="package-registry">package registry</Term>, a server that stores packages and hands them to anyone allowed to install them. You meet this when CI fails with `E401` while installing a private package, or when someone finds a registry token in a repository's history.
+
+<FrontendTerms to="npm install">
+  You have installed thousands of packages from the npm registry without a token, because they are public. Publishing is the same trip in the other direction, and it always needs proof that you may write to that package name.
+
+  **Where it stops being true.** Installing a public package cannot hurt anyone. A publish credential can push a new version to every project that depends on the package, so it is one of the most valuable secrets a team holds.
+</FrontendTerms>
+
+## How it works
+
+### Registries and tokens
+
+The public npm registry is `registry.npmjs.org`. Companies also run private registries, such as GitHub Packages or a self-hosted one, often for one scope like `@example-org`. Each cloud has its own registry service too.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Managed npm registry | AWS CodeArtifact | Artifact Registry | Azure Artifacts |
+
+A registry knows two kinds of access. A read token can install private packages, which is what CI needs for `npm ci`. A <Term id="publish-token">publish token</Term> can also upload new versions. npm calls its tokens granular access tokens, and each one is set to read-only or read and write, for chosen packages, with an expiry date. Give CI a read-only token unless the job publishes.
+
+### Where npm finds its config
+
+npm reads settings from several places and uses the first one that sets a value. The order is fixed.
+
+| Priority | Source | Example |
+|---|---|---|
+| 1 | Command-line flags | `npm publish --registry https://registry.npmjs.org/` |
+| 2 | Environment variables that start with `npm_config_` | `npm_config_registry` |
+| 3 | The project's `.npmrc`, next to `package.json` | `/home/dev/shop-ui/.npmrc` |
+| 4 | The user's `.npmrc` | `~/.npmrc` |
+| 5 | The global `npmrc` | `$PREFIX/etc/npmrc` |
+| 6 | npm's own built-in `npmrc` | Inside the npm install folder |
+
+The project file is the dangerous one. It is committed with the code, so a token written into it goes wherever the repository goes: every clone, every fork, every CI log that prints it, and the git history long after someone deletes the line. Never put a real token in a project <Term id="npmrc">`.npmrc`</Term>. npm replaces `${NAME}` in an `.npmrc` with the environment variable of that name, so the project file can refer to a token without containing it.
+
+```ini title=".npmrc, safe to commit"
+@example-org:registry=https://npm.pkg.github.com/
+//npm.pkg.github.com/:_authToken=${NPM_TOKEN}
+```
+
+```ini title=".npmrc, leaks the token with the repo"
+//registry.npmjs.org/:_authToken=npm_EXAMPLEFAKETOKEN0000000000000000000
+```
+
+A token in `~/.npmrc` is safer, because it stays on one machine. It can still leak from a laptop backup or a dotfiles repository.
+
+### Trusted publishing
+
+The best publish token is none at all. <Term id="trusted-publishing">Trusted publishing</Term> lets a CI job prove who it is with <Term id="openid-connect">OpenID Connect</Term>, a standard way for one system to vouch for an identity. On npmjs.com you tell the package which repository and which workflow file may publish it. When that workflow runs, GitHub issues it a signed identity token. npm checks the token against your settings and returns a <Term id="short-lived-credential">short-lived credential</Term> that works for this one publish. Nothing long-lived is stored anywhere, so there is nothing to steal.
+
+<Sequence
+  client:visible
+  title="Publishing to npm with trusted publishing"
+  caption="The workflow trades a signed identity token from GitHub for a one-time publish credential from npm."
+  actors={[
+    { id: 'job', label: 'Publish job' },
+    { id: 'github', label: 'GitHub OIDC provider' },
+    { id: 'npm', label: 'npm registry' },
+  ]}
+  messages={[
+    { from: 'job', to: 'github', label: 'Ask for an ID token', note: 'The job can ask only because its workflow grants `id-token: write`.' },
+    { from: 'github', to: 'job', label: 'Signed token', note: 'The token names the repository, the workflow file and the commit. GitHub signs it, so nobody can edit those claims.' },
+    { from: 'job', to: 'npm', label: 'Exchange token', note: 'npm publish sends the token to the registry. No npm token exists in the repository or in its secrets.' },
+    { from: 'npm', to: 'job', label: 'Short-lived credential', note: 'npm checks the claims against the trusted publisher set on the package. If the repository or workflow differ, it refuses.' },
+    { from: 'job', to: 'npm', label: 'Publish 1.8.0', note: 'The version is uploaded with a provenance statement that links it to the exact workflow run and commit.' },
+  ]}
+/>
+
+Trusted publishing needs npm 11.5.1 or newer and Node 22.14.0 or newer. With GitHub Actions it works only on GitHub-hosted runners. GitLab CI/CD and CircleCI also work, on their own cloud runners. Publishes from GitHub Actions and GitLab also get <Term id="provenance">provenance</Term> automatically, a signed record of where the package was built, though not from private repositories. Once it works, set the package to require two-factor authentication and disallow tokens, so an old token cannot publish either.
+
+## See it yourself
+
+Ask npm which files it read and what they set.
+
+```sh frame="terminal" title="Show where npm config comes from"
+npm config ls
+```
+
+```text
+; "user" config from /home/dev/.npmrc
+
+//registry.npmjs.org/:_authToken = (protected)
+
+; "project" config from /home/dev/shop-ui/.npmrc
+
+@example-org:registry = "https://npm.pkg.github.com/"
+
+; node bin location = /usr/local/bin/node
+; node version = v24.11.1
+; npm local prefix = /home/dev/shop-ui
+; npm version = 11.6.2
+; cwd = /home/dev/shop-ui
+; HOME = /home/dev
+; Run `npm config ls -l` to show all defaults.
+```
+
+Each `;` header names a file. The token comes from the user file, and the project file only sets a registry. npm prints `(protected)` instead of the token.
+
+Before a real publish, check what would be uploaded.
+
+```sh frame="terminal" title="See the package contents without publishing"
+npm publish --dry-run
+```
+
+```text
+npm notice Tarball Contents
+npm notice 1.2kB README.md
+npm notice 2.1kB dist/index.d.ts
+npm notice 14.3kB dist/index.js
+npm notice 812B package.json
+npm notice Tarball Details
+npm notice name: @example-org/shop-ui
+npm notice version: 1.8.0
+npm notice total files: 4
+npm notice Publishing to https://registry.npmjs.org/ with tag latest and default access (dry-run)
++ @example-org/shop-ui@1.8.0
+```
+
+Read the file list. A stray `.env` or a test fixture with real data would show up here before it reaches the registry.
+
+A trusted publishing workflow has no npm secret at all.
+
+```yaml title=".github/workflows/publish.yml"
+name: Publish
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm test
+      - run: npm publish
+```
+
+`id-token: write` lets the job ask GitHub for its identity token. `npm publish` does the exchange on its own.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `npm error code E401` during `npm ci` in CI | No valid read token for the private registry | The `_authToken` line for that registry host and the variable it reads |
+| `E404` when publishing a scoped package that exists | npm sent the request to the wrong registry, or the token has no access to that package | `npm config get registry` and the scope's registry line |
+| A token works locally and fails in CI | Your laptop uses `~/.npmrc`, which CI does not have | `npm config ls` on both machines |
+| Trusted publishing fails with an auth error | The workflow lacks `id-token: write`, the npm CLI is older than 11.5.1, or the workflow file name differs from the package settings | Each of those three, in that order |
+| A secret scanner flags an `.npmrc` in git history | A real token was committed | Revoke the token first, then remove it from the file |
+
+## Words to know
+
+<Terms ids={['package-registry', 'publish-token', 'npmrc', 'trusted-publishing', 'provenance', 'openid-connect', 'short-lived-credential']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'project-npmrc',
+      question: 'A teammate commits `.npmrc` with `_authToken=npm_...` so CI can publish. Who can now publish your package?',
+      options: [
+        'Only the CI job',
+        'Anyone who can read the repository, now or in its history',
+        'Nobody, because npm ignores committed tokens',
+        'Only members of the npm organisation',
+      ],
+      answer: 1,
+      explanation: 'The project file travels with every clone and fork and stays in history. Revoke the token and refer to an environment variable instead.',
+    },
+    {
+      id: 'config-order',
+      question: 'The project `.npmrc` sets one registry and `npm_config_registry` sets another. Which one does npm use?',
+      options: [
+        'The project file',
+        'The environment variable',
+        'Whichever was set last',
+        'The user file',
+      ],
+      answer: 1,
+      explanation: 'Command-line flags come first, then `npm_config_` environment variables, then the project, user, global and built-in files.',
+    },
+    {
+      id: 'trusted-steal',
+      question: 'With trusted publishing set up and tokens disallowed, an attacker reads every secret in your repository. Can they publish?',
+      options: [
+        'Yes, with the stored npm token',
+        'No, there is no stored publish credential to steal',
+        'Yes, with the GITHUB_TOKEN',
+        'Only from a self-hosted runner',
+      ],
+      answer: 1,
+      explanation: 'The publish credential is created during one run of the allowed workflow and expires. Nothing reusable sits in secrets.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Trusted publishing for npm packages, npm Docs](https://docs.npmjs.com/trusted-publishers) covers setup, requirements and provenance.
+- [.npmrc, npm Docs](https://docs.npmjs.com/cli/v11/configuring-npm/npmrc) lists the config files and how auth settings are scoped to a registry.
+- [Config, npm Docs](https://docs.npmjs.com/cli/v11/using-npm/config) gives the order of every config source.
+- [About access tokens, npm Docs](https://docs.npmjs.com/about-access-tokens) explains granular tokens and read-only versus read and write access.

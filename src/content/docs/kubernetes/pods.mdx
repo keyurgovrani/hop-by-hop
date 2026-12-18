@@ -87,7 +87,7 @@ A <Term id="label">label</Term> is a key and value on an object, such as `app: s
 |---|---|
 | `app=shop-api` | `app` is `shop-api` |
 | `app=shop-api,tier=backend` | Both are true. A comma means AND |
-| `tier!=frontend` | `tier` is anything except `frontend` |
+| `tier!=frontend` | `tier` is anything except `frontend`, or the pod has no `tier` label |
 | `tier in (backend, worker)` | `tier` is one of the listed values |
 
 A typo in a label breaks the link without an error. A Service that selects `app: shop-api` sends nothing to pods labelled `app: shop_api`.

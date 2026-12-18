@@ -11,7 +11,7 @@ import Terms from '@components/Terms.astro';
 import Sequence from '@components/Sequence.tsx';
 import Quiz from '@components/Quiz.tsx';
 
-Three browser rules guard every page you ship. The same-origin policy stops one site's scripts from reading another site's responses. CORS lets a server relax that rule for sites it names. CSP lets a page limit which scripts may run on it. You meet all three as red errors in the console.
+Three browser rules guard every page you ship. The same-origin policy stops one site's scripts from reading another site's responses. Cross-Origin Resource Sharing, or CORS, lets a server relax that rule for sites it names. Content Security Policy, or CSP, lets a page limit which scripts may run on it. You meet all three as red errors in the console.
 
 <FrontendTerms to="the CORS error in your console">
   You call `fetch('http://localhost:8080/api/orders')` from a page on `localhost:3000` and the console says the request was blocked by CORS policy. The browser did send the request, and the server did answer. The browser refused to hand the answer to your script, because the server did not name your page's origin.
@@ -86,7 +86,7 @@ Content-Security-Policy: script-src 'nonce-4f9a1c7e2b'; object-src 'none'; base-
 
 CSP is <Term id="defence-in-depth">defence in depth</Term>. It catches the script that slips past your escaping. It does not replace the escaping that the lesson on [XSS and injection](/security/xss-and-injection/) teaches. Roll a new policy out as `Content-Security-Policy-Report-Only` first. The browser then reports what it would have blocked and blocks nothing.
 
-A few more response headers close other gaps. The values below follow the OWASP recommendations.
+A few more response headers close other gaps. The values below follow the recommendations of OWASP, the Open Worldwide Application Security Project.
 
 | Header | Value | What it stops |
 |---|---|---|
@@ -106,7 +106,7 @@ curl -I https://shop.example.com/
 ```text
 HTTP/2 200
 content-type: text/html; charset=utf-8
-content-security-policy: script-src 'nonce-4f9a1c7e2b'; object-src 'none'; base-uri 'none'
+content-security-policy: script-src 'nonce-4f9a1c7e2b'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
 strict-transport-security: max-age=63072000; includeSubDomains; preload
 x-content-type-options: nosniff
 referrer-policy: strict-origin-when-cross-origin

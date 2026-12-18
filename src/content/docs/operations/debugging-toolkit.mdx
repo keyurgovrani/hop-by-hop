@@ -1,0 +1,284 @@
+---
+title: The debugging toolkit
+description: Seven command-line tools that test each hop of a request, one real command each, and how to find the public address your traffic leaves from.
+sidebar:
+  order: 6
+interchange: [network]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+When a request fails, the browser often says only "Failed to fetch". The tools on this page each test one step of the request on its own: the name lookup, the route, the port, the TLS handshake and the HTTP exchange. Run them in that order and the first one that fails points at the broken hop. Come back to this page whenever you need a command.
+
+<FrontendTerms to="the Network tab's Timing panel">
+  The Timing panel splits one request into DNS lookup, initial connection, TLS and waiting for the server. Each tool below runs one of those phases alone, from any machine, including a server or a pod where no browser exists.
+
+  **Where it stops being true.** The browser uses its own cache, its own proxy settings and sometimes its own DNS. A command-line tool on the same laptop can take a different path, so a tool that works does not prove the browser's path works.
+</FrontendTerms>
+
+## How it works
+
+Each tool talks to a different place on the path. `dig` and `nslookup` ask a DNS resolver. `traceroute` probes the routers in between. `nc` and `openssl s_client` talk to the server's port. `curl -v` does the whole request and prints each step. `tcpdump` sits on a machine and shows the packets themselves.
+
+<Flow
+  title="Which tool tests which part of a request"
+  caption="Your machine asks a resolver for the address, sends packets through routers, and talks TCP, TLS and HTTP to the server. Each box lists the tools that test it."
+  nodes={[
+    { id: 'you', label: 'Your machine', detail: 'curl -v, tcpdump', highlight: true },
+    { id: 'resolver', label: 'DNS resolver', detail: 'dig, nslookup' },
+    { id: 'routers', label: 'Routers on the path', detail: 'traceroute' },
+    { id: 'server', label: 'shop.example.com:443', detail: 'nc, openssl s_client' },
+  ]}
+  edges={[
+    { from: 'you', to: 'resolver', label: 'name to address' },
+    { from: 'you', to: 'routers', label: 'packets' },
+    { from: 'routers', to: 'server', label: 'TCP, TLS, HTTP' },
+  ]}
+/>
+
+The usual order is a checklist. Does the name resolve? Does the port answer? Does TLS succeed? What does HTTP return? Stop at the first no.
+
+## See it yourself
+
+### curl -v
+
+<Term id="curl">curl</Term> sends an HTTP request. With `-v` it prints every step. Lines with `*` are curl's notes, `>` lines are what it sent and `<` lines are what came back.
+
+```sh frame="terminal" title="One request, every step printed"
+curl -v https://shop.example.com/health
+```
+
+```text
+* Host shop.example.com:443 was resolved.
+* IPv6: (none)
+* IPv4: 203.0.113.50
+*   Trying 203.0.113.50:443...
+* Connected to shop.example.com (203.0.113.50) port 443
+* ALPN: curl offers h2,http/1.1
+* TLSv1.3 (OUT), TLS handshake, Client hello (1):
+* TLSv1.3 (IN), TLS handshake, Server hello (2):
+* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / X25519 / RSASSA-PSS
+* ALPN: server accepted h2
+* Server certificate:
+*  subject: CN=shop.example.com
+*  expire date: Mar 10 23:59:59 2027 GMT
+*  issuer: C=US; O=Let's Encrypt; CN=R11
+*  SSL certificate verify ok.
+> GET /health HTTP/2
+> Host: shop.example.com
+>
+< HTTP/2 200
+< content-type: application/json
+< server: nginx
+```
+
+Read it top to bottom. `IPv4` is what DNS returned. `Connected` means the TCP port answered. `SSL certificate verify ok` means TLS passed. ALPN, Application-Layer Protocol Negotiation, is how client and server agree on the HTTP version inside TLS, so `ALPN: server accepted h2` means HTTP/2. The `<` headers show who answered, here `server: nginx`. If the output stops early, the last line names the step that failed.
+
+### dig
+
+<Term id="dig">dig</Term> asks a DNS resolver for one record and prints the full answer.
+
+```sh frame="terminal" title="Look up an address"
+dig shop.example.com A
+```
+
+```text
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 41253
+;; flags: qr rd ra; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1
+
+;; ANSWER SECTION:
+shop.example.com.     300   IN   CNAME   shop-lb.example.net.
+shop-lb.example.net.  60    IN   A       203.0.113.50
+
+;; Query time: 23 msec
+;; SERVER: 192.168.1.1#53(192.168.1.1) (UDP)
+```
+
+`status: NOERROR` means the name exists. `NXDOMAIN` would mean it does not. The answer section shows a CNAME, an alias, then the A record with the address. The number after each name is the TTL, the seconds a resolver may cache it. `SERVER` is the resolver you asked. Add `@` and another resolver's address to compare answers, or `+short` to print only the result.
+
+### nslookup
+
+<Term id="nslookup">nslookup</Term> does the same job with shorter output. It is installed on Windows, where `dig` usually is not.
+
+```sh frame="terminal" title="The same lookup with nslookup"
+nslookup shop.example.com
+```
+
+```text
+Server:		192.168.1.1
+Address:	192.168.1.1#53
+
+Non-authoritative answer:
+shop.example.com	canonical name = shop-lb.example.net.
+Name:	shop-lb.example.net
+Address: 203.0.113.50
+```
+
+"Non-authoritative" means the answer came from a resolver's cache, not from the server that owns the domain. That is normal.
+
+### traceroute
+
+<Term id="traceroute">traceroute</Term> lists the routers a packet passes on its way, one line per <Term id="hop">hop</Term>, with the <Term id="round-trip-time">round-trip time</Term> to each. On Windows the command is `tracert`.
+
+```sh frame="terminal" title="List the hops to a server"
+traceroute -n -q 1 shop.example.com
+```
+
+```text
+traceroute to shop.example.com (203.0.113.50), 30 hops max, 60 byte packets
+ 1  192.168.1.1  1.912 ms
+ 2  10.20.0.1  8.441 ms
+ 3  198.51.100.9  14.022 ms
+ 4  *
+ 5  203.0.113.1  41.870 ms
+ 6  203.0.113.50  42.305 ms
+```
+
+`-n` skips name lookups and `-q 1` sends one probe per hop. A `*` means that router did not reply, which many routers are set to do, so one star in the middle is normal. Stars from some hop to the end mean packets stop there. A big jump in time between two hops, such as 14 ms to 41 ms, shows where distance or congestion adds delay.
+
+### nc
+
+<Term id="netcat">nc</Term>, netcat, opens a raw TCP connection to test whether a port answers, with no HTTP or TLS on top.
+
+```sh frame="terminal" title="Does the port answer?"
+nc -vz -w 3 10.0.1.15 8080
+```
+
+```text
+nc: connect to 10.0.1.15 port 8080 (tcp) failed: Connection refused
+```
+
+`-z` connects and closes without sending data, `-v` prints the result and `-w 3` gives up after 3 seconds. `succeeded` means something listens. `Connection refused` means the machine is reachable and usually that nothing listens on that port. A firewall rule set to reject, not drop, gives the same answer. `timed out` means no reply came at all, which usually points at a firewall. The [connection errors lesson](/operations/connection-errors/) explains each one.
+
+### openssl s_client
+
+<Term id="openssl-s-client">openssl s_client</Term> runs only the TLS handshake and prints the certificate chain the server sends.
+
+```sh frame="terminal" title="Inspect a server's certificates"
+openssl s_client -connect shop.example.com:443 -servername shop.example.com </dev/null
+```
+
+```text
+CONNECTED(00000003)
+depth=2 C=US, O=Internet Security Research Group, CN=ISRG Root X1
+verify return:1
+depth=1 C=US, O=Let's Encrypt, CN=R11
+verify return:1
+depth=0 CN=shop.example.com
+verify return:1
+---
+Certificate chain
+ 0 s:CN=shop.example.com
+   i:C=US, O=Let's Encrypt, CN=R11
+   v:NotBefore: Dec 10 00:00:00 2026 GMT; NotAfter: Mar 10 23:59:59 2027 GMT
+...
+Verify return code: 0 (ok)
+```
+
+`-servername` sends <Term id="sni">SNI</Term>, the name the server uses to pick a certificate. Leave it out and some servers send a default certificate for another name. In the chain, `s:` is the subject and `i:` the issuer. `NotAfter` is the expiry date. `Verify return code: 0 (ok)` means your machine trusts the chain. If the issuer is an unfamiliar company certificate authority, a corporate proxy is doing <Term id="tls-inspection">TLS inspection</Term>.
+
+### tcpdump
+
+<Term id="tcpdump">tcpdump</Term> prints packets as they cross a network interface. It needs root. Use it when the other tools disagree and you need to see what really goes on the wire.
+
+```sh frame="terminal" title="Watch packets to one server"
+sudo tcpdump -i any -nn host 203.0.113.50 and port 443
+```
+
+```text
+14:02:11.401220 eth0  Out IP 10.0.1.15.51734 > 203.0.113.50.443: Flags [S], seq 2840151223, win 64240, length 0
+14:02:12.425310 eth0  Out IP 10.0.1.15.51734 > 203.0.113.50.443: Flags [S], seq 2840151223, win 64240, length 0
+14:02:14.473305 eth0  Out IP 10.0.1.15.51734 > 203.0.113.50.443: Flags [S], seq 2840151223, win 64240, length 0
+```
+
+`-i any` listens on every interface and `-nn` keeps addresses and ports as numbers. `Flags [S]` is a SYN, the first packet of the TCP <Term id="three-way-handshake">three-way handshake</Term>. Here the same SYN goes out three times and nothing comes back, so something on the path drops it. A healthy connection shows `[S]`, then `[S.]` from the server, then `[.]`. A `[R]` is a <Term id="tcp-reset">TCP reset</Term>. Add `-w capture.pcap` to save packets for Wireshark.
+
+### Your public address
+
+Servers on the internet see your <Term id="public-address">public address</Term>, not your private one, because of <Term id="nat">NAT</Term>. To learn it, ask a service that echoes back the address it sees.
+
+```sh frame="terminal" title="Find the address your traffic leaves from"
+curl -s https://checkip.amazonaws.com
+dig +short myip.opendns.com @resolver1.opendns.com
+```
+
+```text
+203.0.113.7
+203.0.113.7
+```
+
+The first asks a web service over HTTPS. The second asks a DNS server that answers with your address. Run the same command inside a pod, with `kubectl exec deploy/shop-api -- curl -s https://checkip.amazonaws.com`, to see the address a partner sees from your cluster. That is the address a partner must add to an <Term id="allowlist">allowlist</Term>, explained in [NAT gateways and egress IPs](/cloud/nat-gateways-and-egress-ips/). On a VPN or behind a corporate proxy, the two commands can print different addresses, because web traffic and DNS leave by different paths.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `dig` shows `status: NXDOMAIN` | The name does not exist in the DNS server you asked | Spelling, then ask another resolver with `dig @<resolver-ip>` |
+| `nc` says `Connection refused` | The host is up and nothing listens on that port, or a firewall rule rejects the connection | The service's port and whether the process runs |
+| `nc` times out | A firewall drops the packets, or the address is wrong | Security groups and firewalls, then `tcpdump` for SYNs with no reply |
+| `openssl s_client` shows `Verify return code: 20` | Your machine cannot find a trusted issuer for the chain | Whether the server sends its intermediate certificate, or a proxy re-signs traffic |
+| `traceroute` shows stars from hop 5 to the end | Packets, or the replies to them, stop near hop 5 | The network owner at that hop, and test the real port with `nc` |
+| `curl -v` stops after `Trying` | TCP never connected | The same as an `nc` timeout |
+
+## Words to know
+
+<Terms ids={['curl', 'dig', 'nslookup', 'traceroute', 'netcat', 'openssl-s-client', 'tcpdump', 'sni', 'tcp-reset', 'public-address']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'first-tool',
+      question: 'A request to `api.example.com` fails. `dig` returns an address and `nc -vz` to port 443 succeeds. What do you test next?',
+      options: ['DNS again with nslookup', 'The TLS handshake with openssl s_client', 'traceroute', 'Your public address'],
+      answer: 1,
+      explanation: 'Name and port both work, so the next step on the path is TLS. After that comes HTTP with curl -v.',
+    },
+    {
+      id: 'refused-vs-timeout',
+      question: '`nc` prints `Connection refused` in under a second. What does that rule out?',
+      options: [
+        'A wrong port',
+        'A firewall silently dropping packets to that host',
+        'A stopped process',
+        'A typo in the port number',
+      ],
+      answer: 1,
+      explanation: 'A refusal is a reply from the host, so packets reached it. A silent drop would end in a timeout.',
+    },
+    {
+      id: 'syn-repeat',
+      question: 'tcpdump shows the same `Flags [S]` packet three times with no reply. What is happening?',
+      options: [
+        'The handshake succeeded',
+        'The server reset the connection',
+        'The SYN, or its reply, is dropped on the path',
+        'DNS failed',
+      ],
+      answer: 2,
+      explanation: 'The kernel retries the SYN when no SYN-ACK arrives. Something between the two machines drops it.',
+    },
+    {
+      id: 'egress-ip',
+      question: 'A partner asks which address your service calls them from. Where should you run the check?',
+      options: [
+        'On your laptop',
+        'Inside a pod of the service, because it leaves through the cluster NAT',
+        'In the browser console',
+        'On the partner side',
+      ],
+      answer: 1,
+      explanation: 'Your laptop leaves through your home or office address. The service leaves through its own NAT, so test from where it runs.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [curl man page](https://curl.se/docs/manpage.html) documents every option, including `-v`, `--resolve` and `-w`.
+- [openssl-s_client, OpenSSL](https://docs.openssl.org/master/man1/openssl-s_client/) explains `-connect`, `-servername` and `-showcerts`.
+- [tcpdump man page](https://www.tcpdump.org/manpages/tcpdump.1.html) covers capture filters and how to read TCP flags.

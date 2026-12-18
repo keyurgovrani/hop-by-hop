@@ -1,0 +1,68 @@
+- id: nginx
+  term: nginx
+  short: An open source web server that also works as a reverse proxy and load balancer. It reads its rules from a config file such as nginx.conf.
+  lesson: /network/nginx/
+- id: nginx-server-block
+  term: Server block
+  short: An nginx block that describes one site. nginx picks it by the port a request arrives on and the host name in the server_name directive.
+  lesson: /network/nginx/
+- id: nginx-location-block
+  term: Location block
+  short: An nginx block that holds the rules for a group of URL paths, such as everything under /api/. The longest matching prefix wins.
+  lesson: /network/nginx/
+- id: proxy-pass
+  term: proxy_pass
+  short: The nginx directive that forwards a request to a backend server or an upstream group. A path after the server name changes the path the backend receives.
+  lesson: /network/nginx/
+- id: nginx-upstream
+  term: Upstream
+  short: A named group of backend servers in nginx. nginx spreads requests across the group and stops using a server for a while after it fails.
+  lesson: /network/nginx/
+- id: access-log
+  term: Access log
+  short: A file where a web server or proxy writes one line per request, with the client address, the request, the status code and the size.
+  lesson: /network/nginx/
+- id: error-log
+  term: Error log
+  short: A file where nginx writes problems, such as a backend that refused a connection, with the address it tried and the request that failed.
+  lesson: /network/nginx/
+- id: bad-gateway
+  term: 502 Bad Gateway
+  short: The status a proxy sends when it got no valid response from the backend behind it, for example because nothing listens on the backend's port.
+  lesson: /network/nginx/
+- id: cloudflare-tunnel
+  term: Cloudflare Tunnel
+  short: A Cloudflare service that puts a local service on a public hostname. The cloudflared agent connects out to Cloudflare, and requests come back over that connection.
+  lesson: /network/local-tunnels/
+- id: cloudflared
+  term: cloudflared
+  short: The command-line agent for Cloudflare Tunnel. It runs next to your service, connects out to Cloudflare and forwards requests to the address in its ingress rules.
+  lesson: /network/local-tunnels/
+- id: quick-tunnel
+  term: Quick tunnel
+  short: A Cloudflare Tunnel made with one command and no account. It gets a random trycloudflare.com hostname that changes on every start, and it is meant only for testing.
+  lesson: /network/local-tunnels/
+- id: named-tunnel
+  term: Named tunnel
+  short: A Cloudflare Tunnel you create in your account. It keeps a fixed id and credentials, and DNS records on your own domain point at it.
+  lesson: /network/local-tunnels/
+- id: cloudflared-ingress-rule
+  term: Tunnel ingress rule
+  short: A rule in a cloudflared config file that sends requests for a hostname, and optionally a path, to one local service. The last rule must match everything.
+  lesson: /network/local-tunnels/
+- id: cloudflare-access
+  term: Cloudflare Access
+  short: A Cloudflare service that asks visitors to sign in before a request reaches an application. Every Access application denies everyone until a policy allows them.
+  lesson: /network/local-tunnels/
+- id: ngrok
+  term: ngrok
+  short: A service and command-line agent that gives a local port a public URL. The agent connects out to ngrok's cloud, which forwards requests back to it.
+  lesson: /network/local-tunnels/
+- id: ngrok-traffic-policy
+  term: Traffic Policy
+  short: ngrok rules that run on its cloud before a request reaches your agent, such as asking for a login, checking an email address or denying the request.
+  lesson: /network/local-tunnels/
+- id: reserved-domain
+  term: Reserved domain
+  short: A hostname that stays tied to your ngrok account, so the URL stays the same across restarts. It is either an ngrok subdomain or your own domain with a CNAME record.
+  lesson: /network/local-tunnels/

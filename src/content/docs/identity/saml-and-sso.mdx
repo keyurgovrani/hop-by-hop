@@ -1,0 +1,170 @@
+---
+title: SSO and SAML
+description: Signing in once at your organisation's identity provider, what a SAML assertion carries, and what enforcing SSO changes for tokens and keys.
+sidebar:
+  order: 5
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="sso">Single sign-on</Term>, or SSO, means you sign in once at your organisation's identity provider and every work app accepts that sign-in. One account opens the code host, the cloud console and the dashboards, and one switch closes them all when you leave. <Term id="saml">SAML</Term>, the Security Assertion Markup Language, is the older standard that most of these apps speak, next to [OpenID Connect](/identity/oidc/).
+
+<FrontendTerms to="one Google account opening Gmail, Drive and Calendar">
+  You sign in once and three apps know you. SSO gives the same feeling across apps from different companies.
+
+  **Where it stops being true.** Gmail and Drive belong to one company and share its sign-in system. SSO between companies works only because an admin set up a trust in advance. The app holds the identity provider's signing certificate, and the identity provider knows the app's address.
+</FrontendTerms>
+
+## How it works
+
+Two parties take part. The <Term id="identity-provider">identity provider</Term>, or IdP, holds the accounts and checks passwords and MFA. The <Term id="service-provider">service provider</Term>, or SP, is the app you want to use. They never talk to each other directly during a sign-in. The browser carries every message.
+
+<Sequence
+  client:visible
+  title="SP-initiated SAML sign-in"
+  caption="The app sends you to the identity provider, and the identity provider sends you back with a signed assertion in a form post."
+  actors={[
+    { id: 'browser', label: 'Browser' },
+    { id: 'sp', label: 'App (SP)' },
+    { id: 'idp', label: 'Identity provider' },
+  ]}
+  messages={[
+    { from: 'browser', to: 'sp', label: 'GET /dashboard', note: 'You have no session at the app yet. It remembers where you wanted to go.' },
+    { from: 'sp', to: 'browser', label: 'Redirect with AuthnRequest', note: 'The app sends the browser to the identity provider with an encoded authentication request.' },
+    { from: 'browser', to: 'idp', label: 'Deliver AuthnRequest', note: 'The identity provider signs you in, or reuses its own session if you signed in earlier today.' },
+    { from: 'idp', to: 'browser', label: 'Auto-post form', note: 'It builds and signs an assertion, wraps it in a response, and returns a page whose form posts itself.' },
+    { from: 'browser', to: 'sp', label: 'POST SAMLResponse to ACS', note: 'The form posts to the Assertion Consumer Service, the app URL registered for this.' },
+    { from: 'sp', to: 'browser', label: 'Session cookie, then /dashboard', note: 'The app checks the signature, audience and time window, creates its own session and sends you on.' },
+  ]}
+/>
+
+A <Term id="saml-assertion">SAML assertion</Term> is a signed XML document. These are the parts that matter when you debug one.
+
+| Element | What it says |
+|---|---|
+| `Issuer` | Which identity provider made it |
+| `NameID` inside `Subject` | Who the user is, often an email address |
+| `Conditions` with `NotBefore` and `NotOnOrAfter` | The few minutes in which the assertion is valid |
+| `AudienceRestriction` | Which app it is for. Another app must reject it |
+| `AuthnStatement` | When and how the user signed in |
+| `AttributeStatement` | Extra facts such as groups, which apps often turn into roles |
+| `Signature` | The identity provider's XML signature over the assertion |
+
+SAML and OIDC solve the same problem. SAML uses XML and form posts and is common for workforce apps. OIDC uses JSON and JWTs and is common for newer apps, mobile and CI.
+
+### Enforcing SSO on an organisation
+
+Many services let an organisation turn SSO from optional into required. GitHub is a clear example, and other code hosts and SaaS tools work in a similar way. When an owner enforces SAML SSO on a GitHub organisation, these things change.
+
+- Members who have not linked their account to the identity provider are removed from the organisation. They can rejoin by signing in through SSO, and within three months their old access comes back.
+- Members must sign in at the identity provider again from time to time. The identity provider sets the period, generally 24 hours.
+- A personal access token (classic) or an SSH key reaches the organisation only after you authorize it for that organisation. A token or key that worked before enforcement needs this step too.
+- A fine-grained token is authorized during creation, so it needs no extra step.
+- Owners can see each member's authorized credentials and revoke them. Revoking removes the authorization only. It does not delete the token or key, and a key whose authorization was revoked cannot be authorized again.
+- Outside collaborators do not need SSO.
+
+The point for you is that enforcement changes what your existing [tokens and keys](/identity/api-keys-and-access-tokens/) can reach, even though nothing about them changed.
+
+Organisations also use <Term id="domain-verification">domain verification</Term>. You prove you own `example.com` by adding a DNS TXT record the service gives you. On GitHub this adds a "Verified" badge and lets owners send email notifications only to addresses on verified domains.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Workforce SSO into the cloud console | IAM Identity Center | Cloud Identity, or workforce identity federation for an outside IdP | Microsoft Entra ID |
+
+## See it yourself
+
+Open DevTools, go to the Network tab and turn on "Preserve log". Sign in to an app that uses SAML. Find the POST to the app's ACS URL and copy the `SAMLResponse` form value. It is base64 encoded XML.
+
+```sh frame="terminal" title="Decode a SAMLResponse"
+pbpaste | base64 --decode | xmllint --format - \
+  | grep -E 'Issuer|NameID|NotOnOrAfter|<saml:Audience>'
+```
+
+```text
+<saml:Issuer>https://idp.example.com/saml</saml:Issuer>
+    <saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">dev@example.com</saml:NameID>
+      <saml:SubjectConfirmationData NotOnOrAfter="2026-12-19T09:17:00Z" Recipient="https://app.example.org/saml/acs"/>
+  <saml:Conditions NotBefore="2026-12-19T09:11:30Z" NotOnOrAfter="2026-12-19T09:17:00Z">
+      <saml:Audience>https://app.example.org/saml/metadata</saml:Audience>
+```
+
+`Issuer` names the identity provider and `NameID` names you. `Audience` must match the app's own id. The window between `NotBefore` and `NotOnOrAfter` is a few minutes, so an assertion copied later is refused. On Linux, use `xclip -o` or paste into a file in place of `pbpaste`.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `git push` fails with a message asking you to authorize the key for SSO | The organisation enforces SSO and this SSH key is not authorized for it | Authorize the key for that organisation in your account settings |
+| A script's API calls to the organisation start failing the day SSO is enforced | The script's classic token is not authorized for the organisation | Authorize the token, or replace it with a fine-grained token |
+| "Invalid audience" or "Audience mismatch" at the app | The app's entity id differs from what the identity provider puts in `Audience` | The SP entity id in both configurations |
+| "Assertion expired" or "not yet valid" | The clocks of the app and the identity provider disagree | Time sync on the app's servers |
+| A bot account vanished from the organisation | It had no identity at the identity provider when SSO was enforced | Move the automation to an app installation |
+
+## Words to know
+
+<Terms ids={['sso', 'identity-provider', 'service-provider', 'saml', 'saml-assertion', 'domain-verification', 'personal-access-token']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'enforced-sso-token',
+      question: 'Your organisation enforced SSO this morning. A deploy script using your classic token now fails against the organisation. Nothing about the token changed. Why?',
+      options: [
+        'Enforcing SSO deletes all tokens',
+        'The token must now be authorized for that organisation before it can reach its resources',
+        'Classic tokens expire when SSO is enforced',
+        'The script must now send a SAML assertion',
+      ],
+      answer: 1,
+      explanation: 'Enforcement adds a check. A classic token or SSH key reaches the organisation only once you authorize it for SSO.',
+    },
+    {
+      id: 'revoked-authorization',
+      question: 'An owner revokes the SSO authorization of a member\'s token. What happens to the token?',
+      options: [
+        'It is deleted everywhere',
+        'It keeps existing but can no longer reach that organisation',
+        'It becomes a fine-grained token',
+        'It works again after 24 hours',
+      ],
+      answer: 1,
+      explanation: 'Revoking the authorization does not delete the token or key. It only removes access to the organisation.',
+    },
+    {
+      id: 'saml-audience',
+      question: 'Why must an app reject an assertion whose `Audience` names a different app?',
+      options: [
+        'Because the XML would not parse',
+        'Otherwise an assertion issued for one app could be replayed to sign in to another',
+        'Because audiences must be email addresses',
+        'Because the signature would be missing',
+      ],
+      answer: 1,
+      explanation: 'The audience ties the assertion to one service provider. Without that check, any app trusting the same IdP would accept it.',
+    },
+    {
+      id: 'who-talks',
+      question: 'During a SAML sign-in, how does the assertion get from the identity provider to the app?',
+      options: [
+        'The identity provider calls the app\'s API directly',
+        'Through DNS',
+        'The browser posts it in a form to the app\'s ACS URL',
+        'By email',
+      ],
+      answer: 2,
+      explanation: 'In the common POST binding, the identity provider returns a self-posting form and the browser delivers the assertion.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [SAML V2.0 technical overview, OASIS](https://docs.oasis-open.org/security/saml/Post2.0/sstc-saml-tech-overview-2.0.html) walks through assertions and the SP-initiated flow.
+- [About identity and access management with SAML single sign-on, GitHub](https://docs.github.com/en/organizations/managing-saml-single-sign-on-for-your-organization/about-identity-and-access-management-with-saml-single-sign-on) explains what SSO changes for members.
+- [Authorizing a personal access token for use with single sign-on, GitHub](https://docs.github.com/en/authentication/authenticating-with-single-sign-on/authorizing-a-personal-access-token-for-use-with-single-sign-on) covers the extra step for classic tokens.
+- [Viewing and managing a member's SAML access, GitHub](https://docs.github.com/en/organizations/granting-access-to-your-organization-with-saml-single-sign-on/viewing-and-managing-a-members-saml-access-to-your-organization) shows what owners can see and revoke.

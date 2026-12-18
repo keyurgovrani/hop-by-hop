@@ -38,7 +38,7 @@ Google Cloud and Azure use one guard instead. They require a custom header, `Met
 
 <Sequence
   client:visible
-  title="An app on an EC2 instance gets credentials through IMDSv2"
+  title="An app on an AWS virtual machine gets credentials through IMDSv2"
   caption="A PUT gets a session token. A GET with that token returns temporary credentials for the attached role."
   actors={[
     { id: 'app', label: 'shop-api' },

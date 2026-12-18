@@ -1,0 +1,192 @@
+---
+title: A token leaked
+description: Revoke first, then rotate, then read the audit log for every use. Deleting the message does not un-leak the token.
+sidebar:
+  order: 10
+---
+
+import Sequence from '@components/Sequence.tsx';
+import Term from '@components/Term.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A teammate asks for help with a failed deploy job in a shared chat channel that includes people from an outside agency. They paste the job's whole environment, cloud access key included. Forty minutes pass before anyone notices.
+
+## What you see
+
+```text title="The pasted message"
+AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
+AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+AWS_REGION=eu-west-1
+```
+
+The key belongs to `ci-deployer`, the identity your pipeline uses to upload builds to a storage bucket and roll out releases.
+
+## The first guess, and why it is wrong
+
+The first guess is to delete the message, say sorry, and move on. Deleting the message only removes it from the channel view. Everyone who read it in those forty minutes could have copied it. Chat tools send email and phone notifications that include the text. Bots and integrations in the channel may have stored it. The key works for anyone who has it, from anywhere, until you stop it.
+
+Treat the key as in someone else's hands. Then work in a fixed order: revoke, rotate, check the audit log.
+
+## How to find the real cause
+
+The leak itself is known. What you need to find is everything the key could still do and everything it already did.
+
+1. Revoke the key now. Deactivating it makes the cloud refuse every request signed with it.
+
+   ```sh frame="terminal" title="Deactivate the leaked key"
+   aws iam update-access-key --user-name ci-deployer \
+     --access-key-id AKIAIOSFODNN7EXAMPLE --status Inactive
+   aws iam list-access-keys --user-name ci-deployer
+   ```
+
+   ```json
+   {
+       "AccessKeyMetadata": [
+           {
+               "UserName": "ci-deployer",
+               "AccessKeyId": "AKIAIOSFODNN7EXAMPLE",
+               "Status": "Inactive",
+               "CreateDate": "2026-03-02T10:15:00+00:00"
+           }
+       ]
+   }
+   ```
+
+   Your pipeline breaks until step 2 is done. That is the right trade. A few minutes without deploys costs less than a few more minutes of a stranger holding a working key.
+
+2. Rotate. Make a new key and put it straight into the pipeline's secret store, never into a chat, a ticket or a file in the repo.
+
+   ```sh frame="terminal" title="Create the replacement key"
+   aws iam create-access-key --user-name ci-deployer
+   ```
+
+   ```json
+   {
+       "AccessKey": {
+           "UserName": "ci-deployer",
+           "Status": "Active",
+           "CreateDate": "2026-12-18T10:02:41+00:00",
+           "SecretAccessKey": "je7MtGbClwBF/2Zp9Utk/h3yCo8nvbEXAMPLEKEY",
+           "AccessKeyId": "AKIAI44QH8DHBEXAMPLE"
+       }
+   }
+   ```
+
+   Run one deploy to prove the new key works, then delete the old one with `aws iam delete-access-key`.
+
+3. Find every place the old key was stored. Each copy is a place it could leak again, and each one must hold the new key or none.
+
+   ```sh frame="terminal" title="Search the repository history"
+   git log -S AKIAIOSFODNN7EXAMPLE --oneline --all
+   ```
+
+   ```text
+   9b1c2d3 ci: add staging deploy credentials
+   ```
+
+   `-S` lists every commit that added or removed the string. This one shows the key also sat in the repository's history, so it leaked twice. Check the pipeline's secret settings and anyone's local `~/.aws/credentials` file as well.
+
+4. Read the audit log for every use of the key. `lookup-events` filters on one access key id.
+
+   ```sh frame="terminal" title="Every call made with the key"
+   aws cloudtrail lookup-events \
+     --lookup-attributes AttributeKey=AccessKeyId,AttributeValue=AKIAIOSFODNN7EXAMPLE \
+     --start-time 2026-09-20T00:00:00Z --output json \
+     | jq -r '.Events[].CloudTrailEvent | fromjson | [.eventTime, .eventName, .sourceIPAddress] | @tsv'
+   ```
+
+   ```text
+   2026-12-18T09:47:12Z	ListBuckets	198.51.100.99
+   2026-12-18T09:46:58Z	ListBuckets	198.51.100.99
+   2026-12-18T09:05:31Z	DescribeCluster	203.0.113.25
+   ```
+
+   `203.0.113.25` is your pipeline's egress address, and the `DescribeCluster` call at 09:05 is the failed deploy job reading the cluster's details. `198.51.100.99` is not yours. Someone used the key to list your buckets about forty minutes after the paste, just before anyone noticed. That is now a security incident. Repeat the search in every region you use, then follow the incident process with what you found.
+
+   `lookup-events` only reaches back 90 days, only searches the current region, and only lists management events, the calls that read or change settings. Reads of files inside a bucket and anything older live in the trail's log files in S3, the storage service, if a trail was recording. Search those too.
+
+   Also look for `GetSessionToken` in the results. A caller can trade the key for temporary credentials, and their later calls appear under a new key id that starts with `ASIA`. The IAM documentation says temporary credentials stay valid until they expire, so deactivating the key does not end them. If you find that call, attach a deny policy to `ci-deployer` with an `aws:TokenIssueTime` condition. It blocks every session issued before the time you choose and leaves the new key working.
+
+## The fix
+
+The order is the fix.
+
+1. Revoke first. Every minute the key works is a minute someone else can use it.
+2. Rotate. Create a replacement, put it only in the secret store, prove it works, delete the old key.
+3. Audit. Read every call the key made as far back as your logs go, not only since the leak, because you cannot be sure the chat was its first leak.
+4. Clean up every copy, including the git history and the people who saw it.
+
+Then remove the reason a long-lived key existed. A pipeline can get <Term id="iam-role">role</Term> credentials that last an hour, through workload identity, with no stored key to paste anywhere.
+
+## Why it happened
+
+A secret in a message is a copy you no longer control.
+
+<Sequence
+  client:visible
+  title="The life of a leaked key"
+  caption="The key was copied the moment it was posted. Only deactivating it at the cloud ends its use."
+  actors={[
+    { id: 'chat', label: 'Shared chat channel' },
+    { id: 'reader', label: 'Unknown reader' },
+    { id: 'you', label: 'Your team' },
+    { id: 'cloud', label: 'Cloud provider' },
+  ]}
+  messages={[
+    { from: 'chat', to: 'reader', label: 'Message with the key', note: 'Every member, notification and connected bot receives a copy of the text.' },
+    { from: 'reader', to: 'cloud', label: 'ListBuckets, signed with the key', note: 'The cloud checks the signature, not who sends it. The request succeeds and the audit log records it.' },
+    { from: 'you', to: 'chat', label: 'Delete the message', note: 'The channel no longer shows it. Copies already made are untouched.' },
+    { from: 'you', to: 'cloud', label: 'Deactivate the key', note: 'From now on every request signed with this key is refused, wherever it comes from.' },
+    { from: 'reader', to: 'cloud', label: 'ListBuckets again', note: 'Refused. Revocation is the only step that acts on every copy at once.' },
+  ]}
+/>
+
+## Lessons behind this case
+
+- [Rotation and revocation](/identity/rotation-and-revocation/) explains the difference and the order of the steps.
+- [Audit logs](/cloud/audit-logs/) covers `lookup-events` and following a leaked key.
+- [Secrets management](/identity/secrets-management/) covers secret stores, secrets in git history and secret scanning.
+- [Incident response](/security/incident-response/) covers containing a leak and keeping evidence.
+- [Workload identity](/identity/workload-identity/) shows how a pipeline works with no stored key.
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'delete-message',
+      question: 'You delete the message with the key two minutes after posting it. Is the key safe?',
+      options: [
+        'Yes, nobody can see it now',
+        'No. Anyone who copied it, or any notification that carried it, still has a working key',
+        'Yes, if the channel is private',
+        'Yes, keys expire when the message is deleted',
+      ],
+      answer: 1,
+      explanation: 'Deleting the message removes one view. Only revoking the key at the provider stops every copy from working.',
+    },
+    {
+      id: 'order',
+      question: 'Why revoke the key before the replacement is in place, even though deploys break?',
+      options: [
+        'The cloud requires it',
+        'A working leaked key is a bigger risk than a few minutes without deploys',
+        'You cannot create a new key while the old one is active',
+        'Revoking deletes the audit log',
+      ],
+      answer: 1,
+      explanation: 'Every minute the key works, someone else may be using it. A paused pipeline is cheap by comparison.',
+    },
+    {
+      id: 'audit-window',
+      question: 'Your audit log search shows calls from an address you do not recognise. What does that mean?',
+      options: [
+        'The audit log is broken',
+        'Someone else used the key, so this is now a security incident',
+        'The pipeline changed its address',
+        'Nothing, audit logs list every address on the internet',
+      ],
+      answer: 1,
+      explanation: 'Compare each source address with your own pipeline and machines. A use from elsewhere means the key was not only leaked but used.',
+    },
+  ]}
+/>

@@ -16,7 +16,7 @@ A <Term id="kubernetes-deployment">Deployment</Term> keeps a set number of ident
 <FrontendTerms to="Vercel or Netlify deploys">
   Each push to Vercel or Netlify builds a new version, and earlier versions stay around so you can promote one back in a click. A Deployment keeps old versions the same way, and `kubectl rollout undo` is that click.
 
-  **Where it stops being true.** Vercel switches all traffic to the new version at once. A Deployment's default rolling update runs old and new pods side by side for a while, so some users get the old version and some get the new one until the rollout ends.
+  **Where it stops being true.** By default, Vercel switches all traffic to the new version at once. A Deployment's default rolling update runs old and new pods side by side for a while, so some users get the old version and some get the new one until the rollout ends.
 </FrontendTerms>
 
 ## How it works
@@ -86,7 +86,7 @@ Only a change to `template` starts a rollout, such as a new image tag or a new e
 
 The other strategy is `Recreate`. It stops every old pod before it starts any new one. Users get errors during the gap, but two versions never run together. Canary and blue-green releases need more than a Deployment alone, as the [Rollout strategies](/delivery/rollout-strategies/) lesson explains.
 
-If new pods never become ready, the rollout stops. Old pods keep serving, because they are only removed after new ones are ready. After 600 seconds with no progress, the Deployment marks itself as failed. It does not roll back on its own.
+If new pods never become ready, the rollout stops. Old pods keep serving, because the rollout never takes down more of them than `maxUnavailable` allows. After 600 seconds with no progress, the Deployment marks itself as failed. It does not roll back on its own.
 
 ## See it yourself
 
@@ -177,12 +177,12 @@ deployment.apps/shop-api rolled back
       question: 'Version 1.5.0 crashes on start. What happens to users during the rollout?',
       options: [
         'All users get errors at once',
-        'Old pods keep serving, because they are only removed after new pods become ready',
+        'Old pods keep serving, because the rollout never takes down more of them than `maxUnavailable` allows',
         'Kubernetes rolls back on its own straight away',
         'The cluster stops all pods',
       ],
       answer: 1,
-      explanation: 'The rolling update waits for new pods to be ready. If they never are, it stalls with the old pods still running, and you roll back yourself.',
+      explanation: 'The rolling update only removes old pods while enough pods stay ready. If they never are, it stalls with the old pods still running, and you roll back yourself.',
     },
     {
       id: 'two-versions',

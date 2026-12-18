@@ -16,7 +16,7 @@ import Quiz from '@components/Quiz.tsx';
 <Term id="tls">TLS</Term>, Transport Layer Security, encrypts a connection and lets the client check who is on the other end. <Term id="https">HTTPS</Term> is HTTP sent inside TLS. You meet TLS as the padlock in the address bar, as a red "Your connection is not private" page, and as a script that fails with "certificate signed by unknown authority".
 
 <FrontendTerms to="the padlock in the address bar">
-  Click the padlock and the browser shows the site's certificate: the name it was issued for, who issued it and when it expires. The padlock means the browser checked all of that and found it good.
+  Click the padlock, or the settings icon that replaced it in Chrome, and the browser can show you the site's certificate: the name it was issued for, who issued it and when it expires. The padlock means the browser checked all of that and found it good.
 
   **Where it stops being true.** The padlock proves the connection is encrypted and that the server holds a valid certificate for this name. It does not prove the site is honest. It also does not prove nobody in between can read the traffic, if your company installed its own authority on your laptop.
 </FrontendTerms>
@@ -60,7 +60,7 @@ Before any HTTP flows, the client and server run a <Term id="tls-handshake">TLS 
   ]}
 />
 
-The first message carries <Term id="sni">SNI</Term>, Server Name Indication, the name of the site the client wants. One address often hosts hundreds of sites, and the server needs the name to pick the right certificate. A client that sends no SNI, or the wrong one, gets a default certificate and a name mismatch error. SNI travels before encryption starts, so anyone on the path can read which site you asked for, though not what you asked it.
+The first message carries <Term id="sni">SNI</Term>, Server Name Indication, the name of the site the client wants. One address often hosts hundreds of sites, and the server needs the name to pick the right certificate. A client that sends no SNI, or the wrong one, gets a default certificate and a name mismatch error. SNI travels before encryption starts, so anyone on the path can read which site you asked for, though not what you asked it. The exception is Encrypted Client Hello, a newer extension that hides the name when both the browser and the server support it.
 
 The handshake also settles the HTTP version. The client offers `h2` and `http/1.1`, and the server picks one. The [HTTP lesson](/network/http/) explains why that choice matters.
 
@@ -72,13 +72,13 @@ Most clouds will hold and renew the certificate for you, as long as TLS ends at 
 
 | Idea | AWS | Google Cloud | Azure |
 |---|---|---|---|
-| Managed certificates that renew themselves | AWS Certificate Manager | Certificate Manager, Google-managed certificates | App Service managed certificates, Key Vault certificates |
+| Managed certificates that renew themselves | AWS Certificate Manager | Certificate Manager, Google-managed certificates | Front Door managed certificates, App Service managed certificates |
 
 Where TLS ends matters. A load balancer or CDN often decrypts the request, which is called TLS termination, and the hop from there to your app may be plain HTTP. The [load balancers lesson](/network/load-balancers/) covers it.
 
 ## See it yourself
 
-`openssl s_client` runs a handshake and prints what the server sent.
+`openssl s_client` runs a handshake and prints what the server sent. The commands and output here are from OpenSSL 3 or newer. The `openssl` that ships with macOS is LibreSSL, which prints the chain in a shorter form and does not know the `-ext` option.
 
 ```sh frame="terminal" title="Show the certificate chain"
 openssl s_client -connect shop.example.com:443 -servername shop.example.com </dev/null 2>/dev/null | sed -n '/Certificate chain/,/^---/p'
@@ -120,7 +120,7 @@ The Subject Alternative Name list is what clients match the hostname against. `n
 `curl -v` shows the same checks from the client side.
 
 ```sh frame="terminal" title="The client's view"
-curl -sv -o /dev/null https://shop.example.com/ 2>&1 | grep -E 'ALPN|SSL connection|subjectAltName|expire date|verify'
+curl -sv -o /dev/null https://shop.example.com/ 2>&1 | grep -E 'ALPN|SSL connection|subjectAltName|expire date|verify ok'
 ```
 
 ```text

@@ -1,0 +1,190 @@
+---
+title: Building images in CI
+description: How a pipeline builds a container image, names it after the commit, pushes it to a registry and keeps builds fast.
+sidebar:
+  order: 4
+interchange: [containers]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+When your app runs in containers, the main thing a pipeline builds is a <Term id="container-image">container image</Term>, a packaged copy of your app with everything it needs to run. The pipeline builds the image, gives it a name, and pushes it to a registry where servers can pull it. You meet this step when a deploy waits on a slow image build, or when nobody can say which commit is running in production.
+
+<FrontendTerms to="npm publish">
+  Building and pushing an image is like `npm publish` for a whole app. You build a package, give it a version, and upload it to a registry. Other machines then download that exact version.
+
+  **Where it stops being true.** An npm version can never be published twice with different contents. An image tag can be moved to a new image at any time, unless the registry forbids it. Only the image's digest, a hash of its contents, is guaranteed to stay the same.
+</FrontendTerms>
+
+## How it works
+
+A pipeline does three things with an image.
+
+1. **Build.** It runs `docker build` against the repository's `Dockerfile`, which produces an image made of layers.
+2. **Tag.** It gives the image a name and an <Term id="image-tag">image tag</Term>, the label after the colon, as in `ghcr.io/example-org/shop-web:3f9c2a1`.
+3. **Push.** It uploads the image to a <Term id="container-registry">container registry</Term>, a server that stores images, such as GitHub Container Registry.
+
+<Flow
+  title="An image from commit to cluster"
+  caption="The runner builds the image, reusing cached layers, and pushes it under the commit's name. The cluster pulls that exact name."
+  nodes={[
+    { id: 'commit', label: 'Commit', detail: '3f9c2a1' },
+    { id: 'cache', label: 'Build cache', detail: 'layers from the last build' },
+    { id: 'runner', label: 'CI runner', detail: 'docker build', highlight: true },
+    { id: 'registry', label: 'Registry', detail: 'ghcr.io/example-org/shop-web:3f9c2a1' },
+    { id: 'cluster', label: 'Cluster', detail: 'pulls the image' },
+  ]}
+  edges={[
+    { from: 'commit', to: 'runner', label: 'checkout' },
+    { from: 'cache', to: 'runner', label: 'reused layers' },
+    { from: 'runner', to: 'registry', label: 'push' },
+    { from: 'registry', to: 'cluster', label: 'pull' },
+  ]}
+/>
+
+The tag you pick matters more than it looks. A tag such as `latest` moves every time someone pushes, so two servers that both run `latest` can run different code. Tag each image with the commit it was built from instead, using a <Term id="commit-tag">commit tag</Term>. Then the running image points straight at the code. When production misbehaves, the tag tells you which commit to read.
+
+A commit tag also makes deploys work. A Kubernetes <Term id="kubernetes-deployment">Deployment</Term> only starts new pods when its pod description changes, such as the image name. Pushing a new `latest` and leaving the manifest alone changes nothing.
+
+Teams often add a friendly tag on top, such as `v2.4.0` for a release, and point it at the same image. One image can carry many tags. The <Term id="image-digest">image digest</Term>, a `sha256:` hash of the image contents, never changes, so the strictest setups deploy by digest.
+
+Builds are slow because `npm ci` downloads every dependency. Docker saves each layer in a <Term id="build-cache">build cache</Term> and reuses it when the inputs have not changed. On your laptop the cache stays on disk. A hosted runner starts empty every time, so the pipeline has to save the cache somewhere and load it on the next run. The two usual places are the CI system's own cache storage and a separate tag in the registry.
+
+Order the `Dockerfile` so the cache helps. Copy `package.json` and the lockfile, run `npm ci`, and copy the rest of the source after. A change to one component then rebuilds only the last layers, and the dependency layer comes from the cache.
+
+Each cloud runs its own registry, and you push to it the same way.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Managed image registry | Amazon Elastic Container Registry | Artifact Registry | Azure Container Registry |
+
+## See it yourself
+
+This job builds the image, tags it with the full commit hash, pushes it to GitHub Container Registry, and keeps the layer cache in GitHub's cache storage.
+
+```yaml title=".github/workflows/image.yml"
+name: Image
+on:
+  push:
+    branches: [main]
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/example-org/shop-web:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+```
+
+`packages: write` lets `GITHUB_TOKEN` push to the registry, so no stored password is needed. `cache-to` with `mode=max` saves every layer, including the ones from earlier build stages.
+
+In the build log, a layer that came from the cache says `CACHED`.
+
+```text title="Build log, second run"
+#8 [build 3/6] COPY package.json package-lock.json ./
+#8 CACHED
+
+#9 [build 4/6] RUN npm ci
+#9 CACHED
+
+#10 [build 5/6] COPY . .
+#10 DONE 0.2s
+
+#11 [build 6/6] RUN npm run build
+#11 DONE 21.4s
+```
+
+`npm ci` was skipped because the lockfile did not change. Only the source copy and the build ran.
+
+You can do the same by hand and see the digest the registry returns.
+
+```sh frame="terminal" title="Build, tag with the commit and push"
+TAG=$(git rev-parse --short HEAD)
+docker build -t ghcr.io/example-org/shop-web:$TAG .
+docker push ghcr.io/example-org/shop-web:$TAG
+```
+
+```text
+The push refers to repository [ghcr.io/example-org/shop-web]
+a41c7b5e2d90: Pushed
+6f3e8d1c0b47: Pushed
+2d9a4f7e1c83: Layer already exists
+3f9c2a1: digest: sha256:9e2b4c7a1f0d3e8b6a5c2f9d1e7b3a0c4f8e2d6b9a1c5e3f7d0b2a8c6e4f1a9b size: 1789
+```
+
+`Layer already exists` means the registry already had that layer, so it was not uploaded again. The `digest` line is the fixed name of this exact image.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `denied: permission_denied: write_package` on push | The token cannot write packages | The job's `permissions` block needs `packages: write` |
+| Every CI build reruns `npm ci` | The cache is not saved between runs, or a file copied before `npm ci` changes every commit | The `cache-from` and `cache-to` settings, then the order of `COPY` lines |
+| A deploy finished but pods still run the old code | The manifest kept the same tag, such as `latest`, so nothing changed | The image tag in the deployed manifest |
+| Two environments run different code under the same tag | Someone pushed a new image to an existing tag | Compare the digests the two environments pulled |
+
+## Words to know
+
+<Terms ids={['container-image', 'image-tag', 'image-digest', 'container-registry', 'build-cache', 'commit-tag']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'latest-no-rollout',
+      question: 'CI pushes a new `shop-web:latest` and the Kubernetes manifest still says `shop-web:latest`. What happens to the running pods?',
+      options: [
+        'They restart with the new image',
+        'Nothing, because the manifest did not change',
+        'Half of them update',
+        'The registry rejects the push',
+      ],
+      answer: 1,
+      explanation: 'Kubernetes acts on changes to the manifest. Same text, no rollout. A commit tag changes the text on every build.',
+    },
+    {
+      id: 'cache-order',
+      question: 'The `Dockerfile` runs `COPY . .` and then `RUN npm ci`. Why does every build reinstall dependencies?',
+      options: [
+        'The registry deletes old layers',
+        'Any source change alters the copied files, so the cache for every later layer is thrown away',
+        'npm ci never uses a cache',
+        'Hosted runners block caching',
+      ],
+      answer: 1,
+      explanation: 'A layer is reused only when its inputs match. Copy only the package files before `npm ci` so source changes do not touch that layer.',
+    },
+    {
+      id: 'tag-vs-digest',
+      question: 'Which reference is guaranteed to name the same image forever?',
+      options: ['`shop-web:latest`', '`shop-web:v2.4.0`', '`shop-web:3f9c2a1`', '`shop-web@sha256:9e2b...`'],
+      answer: 3,
+      explanation: 'Any tag can be moved to another image unless the registry forbids it. A digest is a hash of the contents, so it cannot point elsewhere.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Docker Build GitHub Actions, Docker Docs](https://docs.docker.com/build/ci/github-actions/) lists the official actions for logging in, building and pushing.
+- [Cache management with GitHub Actions, Docker Docs](https://docs.docker.com/build/ci/github-actions/cache/) compares the cache backends, including the GitHub cache and a registry tag.
+- [Publishing Docker images, GitHub Docs](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images) shows a full workflow that pushes to GitHub Container Registry.

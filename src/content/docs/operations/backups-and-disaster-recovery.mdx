@@ -1,0 +1,199 @@
+---
+title: Backups and disaster recovery
+description: RPO and RTO, why replication is not a backup, why restores must be tested, and what spreading across zones and regions protects against.
+sidebar:
+  order: 11
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Figure from '@components/Figure.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A backup is a copy of data kept so you can get it back after it is lost or damaged. <Term id="disaster-recovery">Disaster recovery</Term> is the plan for getting a whole service running again after something big fails, such as a data centre, a cloud region or a bad migration that wipes a table. Frontend engineers meet this when a release runs a database migration, or when product asks "how much data would we lose if this went down?"
+
+<FrontendTerms to="git">
+  Git is a backup system you already trust. Every commit is a point you can return to, and every clone is a copy on another machine. If someone force-pushes over main, you can still restore it from a teammate's clone.
+
+  **Where it stops being true.** Git keeps every version forever, and you restore one with a single command. Databases change thousands of times a second, backups are taken on a schedule and expire, and restoring a large one can take hours. That gap is what RPO and RTO measure.
+</FrontendTerms>
+
+## How it works
+
+### Two numbers: RPO and RTO
+
+The <Term id="rpo">recovery point objective</Term>, RPO, is how much data you can afford to lose, measured in time. AWS defines it as the longest acceptable time since the last recovery point. If you back up every 24 hours, you can lose up to 24 hours of orders.
+
+The <Term id="rto">recovery time objective</Term>, RTO, is how long the service may be down. AWS defines it as the longest acceptable delay between the interruption and the restoration of service.
+
+<Figure title="RPO looks back from the disaster and RTO looks forward" caption="Data written after the last backup is lost, which RPO limits. Time until the service runs again is downtime, which RTO limits.">
+  <svg viewBox="0 0 600 150" width="600" height="150">
+    <g>
+      <path class="hbh-edge" d="M20 70H580" />
+      <rect class="hbh-box" x="90" y="55" width="12" height="30" rx="2" />
+      <text class="hbh-text" x="96" y="45" text-anchor="middle">Last backup</text>
+      <rect class="hbh-box hbh-box--accent" x="294" y="50" width="12" height="40" rx="2" />
+      <text class="hbh-text" x="300" y="40" text-anchor="middle">Disaster</text>
+      <rect class="hbh-box" x="498" y="55" width="12" height="30" rx="2" />
+      <text class="hbh-text" x="504" y="45" text-anchor="middle">Service back</text>
+      <path class="hbh-edge hbh-edge--accent" d="M102 110H294" />
+      <text class="hbh-text" x="198" y="130" text-anchor="middle">RPO, data lost</text>
+      <path class="hbh-edge hbh-edge--accent" d="M306 110H498" />
+      <text class="hbh-text" x="402" y="130" text-anchor="middle">RTO, downtime</text>
+    </g>
+  </svg>
+</Figure>
+
+The business sets both numbers, because lower is more expensive. An RPO of zero needs every write copied elsewhere as it happens. An RTO of minutes needs a second copy of the whole service already running.
+
+### Replication is not a backup
+
+<Term id="replication">Replication</Term> copies each write to another database as it happens. It protects against a lost machine or zone, and it gives a tiny RPO. But it copies mistakes too. If a migration drops a column or someone deletes the wrong rows, the replica loses them a second later.
+
+Protecting against your own mistakes needs <Term id="point-in-time-recovery">point-in-time recovery</Term>: backups, plus a log of changes, that let you restore the database as it was at a chosen moment, such as one minute before the bad migration. AWS's disaster recovery guide makes the same point: continuous replication may not protect against corruption or deletion, so keep point-in-time backups as well.
+
+Keep backups where the same mistake cannot reach them. Use another account or project, turn on versioning in <Term id="object-storage">object storage</Term>, and limit who can delete. Otherwise an attacker with your production keys deletes the backups along with the data.
+
+### Restore tests
+
+A backup is only proven when you restore it. Backups fail quietly: the job stops after a password change, a new table is not included, or the restore takes nine hours when the RTO is two. A <Term id="restore-test">restore test</Term> restores a recent backup into a fresh database on a schedule, checks the data, and times it. AWS's guide says plainly that a backup strategy must include testing the backups.
+
+### Zones and regions
+
+A cloud <Term id="region">region</Term> holds several <Term id="availability-zone">availability zones</Term>, separate data centres with their own power and network. Spreading across zones handles the failures that happen most often. Spreading across regions handles rarer, larger ones.
+
+<Flow
+  title="A database spread across zones with a copy in a second region"
+  caption="The primary and a standby sit in two zones of one region. Backups and a replica go to a second region in case the whole first region fails."
+  nodes={[
+    { id: 'app', label: 'shop-api', detail: 'zone a and zone b' },
+    { id: 'primary', label: 'Primary database', detail: 'zone a', highlight: true },
+    { id: 'standby', label: 'Standby', detail: 'zone b, synchronous copy' },
+    { id: 'dr', label: 'Backups and replica', detail: 'second region' },
+  ]}
+  edges={[
+    { from: 'app', to: 'primary', label: 'reads and writes' },
+    { from: 'primary', to: 'standby', label: 'replication' },
+    { from: 'primary', to: 'dr', label: 'backups, async copy' },
+  ]}
+  boundaries={[{ id: 'main-region', label: 'Main region', nodes: ['app', 'primary', 'standby'] }]}
+/>
+
+AWS's guide names four strategies, from cheapest and slowest to most expensive and fastest.
+
+| Strategy | What runs in the second region | Typical RPO and RTO |
+|---|---|---|
+| Backup and restore | Only backups. Everything is rebuilt after the disaster | Hours |
+| Pilot light | Data is replicated. Servers are defined but switched off | Tens of minutes |
+| Warm standby | A smaller copy of the whole service runs and can take traffic at once | Minutes |
+| Multi-site active/active | Full copies serve users in both regions | Near zero for a lost region |
+
+Even active/active needs backups. A bad write reaches every region, and the guide notes the recovery point for corrupted data is always before the moment it was found.
+
+## See it yourself
+
+Back up a PostgreSQL database, then prove the backup works by restoring it into a new database.
+
+```sh frame="terminal" title="Back up, restore into a test database, check"
+pg_dump -Fc -f shop-2026-03-04.dump shop
+createdb shop_restore_test
+time pg_restore -d shop_restore_test shop-2026-03-04.dump
+psql -d shop_restore_test -c 'SELECT count(*) FROM orders;'
+```
+
+```text
+real    4m12.381s
+user    0m21.004s
+sys     0m3.112s
+ count
+--------
+ 1843027
+(1 row)
+```
+
+`-Fc` writes PostgreSQL's custom format, which `pg_restore` reads. The `time` line is your restore duration, the main part of your RTO for this database. Compare the row count with production. A backup that restores without errors but holds yesterday's count is a stale backup.
+
+Check that the bucket holding backups keeps old versions, so a delete or overwrite can be undone.
+
+```sh frame="terminal" title="Is versioning on for the backup bucket?"
+aws s3api get-bucket-versioning --bucket shop-backups-example
+```
+
+```text
+{
+    "Status": "Enabled"
+}
+```
+
+An empty reply means versioning was never turned on.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| The restore fails or the backup file is empty | The backup job has been failing without alerting | The job's last success time, and an alert on it |
+| A bad migration ran and the replica has the same damage | Replication copied the mistake | Point-in-time recovery to just before the migration |
+| Restore works but takes longer than the RTO | The data grew and nobody re-timed the restore | Time a restore test and compare with the RTO |
+| A zone outage took the service down | Everything ran in one zone | Spread instances and the database standby across zones |
+| Backups were deleted along with production data | Backups share the account and keys of production | Move backups to another account with versioning and limited delete rights |
+
+## Words to know
+
+<Terms ids={['disaster-recovery', 'rpo', 'rto', 'replication', 'point-in-time-recovery', 'restore-test', 'availability-zone', 'region']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'rpo-math',
+      question: 'Backups run every 6 hours. The database is lost 5 hours after the last one. Without other copies, how much data is lost?',
+      options: ['None', 'About 1 hour', 'About 5 hours', 'About 6 hours'],
+      answer: 2,
+      explanation: 'Everything written since the last backup is gone. That gap, 5 hours here, is what RPO limits. The worst case is 6 hours.',
+    },
+    {
+      id: 'replica-delete',
+      question: 'Someone runs `DELETE FROM orders` without a WHERE clause. The database has a live replica in another zone. What happens to the replica?',
+      options: [
+        'It keeps all orders',
+        'It deletes them too, within seconds',
+        'It stops replicating',
+        'It switches to read-only',
+      ],
+      answer: 1,
+      explanation: 'Replication copies every write, including mistakes. Recovering needs point-in-time recovery from backups.',
+    },
+    {
+      id: 'restore-test-why',
+      question: 'Why run a restore test if the backup job reports success every night?',
+      options: [
+        'To make backups smaller',
+        'Success means the job ran, not that the data can be restored in time',
+        'Restore tests replace backups',
+        'Cloud providers require it',
+      ],
+      answer: 1,
+      explanation: 'Only a restore proves the backup is complete and shows how long recovery takes compared with the RTO.',
+    },
+    {
+      id: 'zone-vs-region',
+      question: 'One data centre in a region loses power. Which setup keeps the service running?',
+      options: [
+        'One server with nightly backups',
+        'Servers and a database standby spread across two availability zones',
+        'A bigger server',
+        'Shorter backup intervals',
+      ],
+      answer: 1,
+      explanation: 'Availability zones are separate data centres. Running in two zones survives the loss of one.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Business continuity plan, AWS disaster recovery whitepaper](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/business-continuity-plan-bcp.html) defines RTO and RPO.
+- [Disaster recovery options in the cloud, AWS](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html) compares backup and restore, pilot light, warm standby and active/active.
+- [Disaster recovery planning guide, Google Cloud](https://docs.cloud.google.com/architecture/dr-scenarios-planning-guide) covers RTO, RPO and testing the plan.

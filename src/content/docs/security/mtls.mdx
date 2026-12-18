@@ -45,14 +45,14 @@ The server decides which CAs it accepts for clients. It is usually a private CA 
 
 ### What the server learns
 
-Once the handshake passes, the server knows the client's identity from the certificate's subject, such as `CN=checkout`. It can log that name, or allow some callers and not others. In a service mesh, the name is a workload identity, so a policy can say "only `checkout` may call `payments`".
+Once the handshake passes, the server knows the client's identity from the certificate's subject, such as `CN=checkout`, where CN stands for common name. It can log that name, or allow some callers and not others. In a service mesh, the name is a workload identity, so a policy can say "only `checkout` may call `payments`".
 
 ### Where you meet it
 
 - **Partner APIs.** Banks and payment providers often require a client certificate on top of an API key. They give you a certificate signed by their CA, or sign one you request.
 - **Service to service.** A service mesh, such as Istio or Linkerd, gives every pod a short-lived certificate and turns on mTLS between pods without code changes. The [service mesh lesson](/kubernetes/service-mesh/) covers it.
 - **Kubernetes.** Your `kubeconfig` often holds `client-certificate-data` and `client-key-data`. `kubectl` uses them to prove who you are to the cluster's API server.
-- **Origin protection.** A CDN can present a client certificate to your origin, so the origin refuses requests that skip the CDN.
+- **Origin protection.** A CDN, or content delivery network, can present a client certificate to your origin, so the origin refuses requests that skip the CDN.
 
 ### The private key is the credential
 
@@ -64,13 +64,12 @@ Ask a server whether it wants a client certificate. `-servername` sends the host
 
 ```sh frame="terminal" title="Does the server request a client certificate"
 openssl s_client -connect api.example.org:443 -servername api.example.org </dev/null 2>/dev/null \
-  | grep -A 2 'Acceptable client certificate CA names'
+  | grep -A 1 'Acceptable client certificate CA names'
 ```
 
 ```text
 Acceptable client certificate CA names
 C=US, O=Example Partner, CN=Example Partner Client CA
-Requested Signature Algorithms: ECDSA+SHA256:ECDSA+SHA384:RSA-PSS+SHA256
 ```
 
 The server accepts client certificates signed by `Example Partner Client CA`. Now call it without a certificate, then with one.
@@ -87,7 +86,7 @@ curl -s --cert checkout.crt --key checkout.key https://api.example.org/v1/ping
 {"status":"ok","client":"CN=checkout"}
 ```
 
-The first answer comes from nginx, which completed the handshake and then refused the request. Other servers refuse during the handshake instead, and curl then prints a TLS alert such as `certificate required`.
+The first answer comes from nginx, which completed the handshake and then refused the request. Other servers refuse during the handshake instead. Then curl with `-s` prints nothing, and without `-s` it prints a TLS alert such as `certificate required`.
 
 On your own nginx, mTLS takes two lines. `ssl_client_certificate` names the CA file used to check clients, and `ssl_verify_client on` makes a certificate required.
 
@@ -140,7 +139,7 @@ server {
       id: 'public-ca',
       question: 'Why does a partner check client certificates against its own private CA, not a public one?',
       options: [
-        'Public CAs cannot sign client certificates',
+        'A private CA encrypts the traffic a second time',
         'A public CA signs for anyone who owns a domain, which says nothing about who may call the API',
         'Private CAs are faster',
         'Browsers require it',

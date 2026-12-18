@@ -26,7 +26,7 @@ A link preview takes a URL, fetches the page and shows its title. The fetch runs
 
 <Flow
   title="A link preview turned towards internal addresses"
-  caption="The user can only reach shop-api. shop-api can reach everything inside the VPC, including the metadata service."
+  caption="The user can only reach shop-api. shop-api can reach everything inside the private network, including the metadata service."
   nodes={[
     { id: 'user', label: 'User browser', detail: '/preview?url=...' },
     { id: 'api', label: 'shop-api', detail: 'link preview code', highlight: true },
@@ -41,7 +41,7 @@ A link preview takes a URL, fetches the page and shows its title. The fetch runs
   boundaries={[{ id: 'vpc', label: 'Private network', nodes: ['api', 'meta', 'admin'] }]}
 />
 
-The richest target in a cloud is the metadata service. It answers on `169.254.169.254`, a link-local address that only works from the machine itself. Code on the machine can ask it for temporary cloud credentials. The lesson on [the metadata service](/cloud/instance-metadata/) explains why it is guarded. On AWS, version 2 of the service needs a token fetched with a `PUT` request first, which stops most SSRF bugs that can only send a `GET`. Turn on version 2 and turn off version 1.
+The richest target in a cloud is the metadata service. It answers on `169.254.169.254`, a link-local address that only works from the machine itself. Code on the machine can ask it for temporary cloud credentials. The lesson on [the metadata service](/cloud/instance-metadata/) explains why it is guarded. On AWS, Amazon's cloud, version 2 of the service needs a token fetched with a `PUT` request first, which stops most SSRF bugs that can only send a `GET`. Turn on version 2 and turn off version 1.
 
 Now the defence. The tempting check is on the host name, such as "reject `localhost`". It fails because a name is only a pointer. Anyone who owns a domain can point a name under it at `10.0.3.7`, and the same address has many spellings. What reaches the network is an address, so check the address.
 
@@ -59,7 +59,7 @@ These are the ranges to block when you cannot use an allowlist.
 | <Term id="loopback">Loopback</Term> | `127.0.0.0/8` | `::1/128` |
 | <Term id="private-address">Private</Term> | `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` | `fc00::/7` |
 | Link-local, which includes the metadata service | `169.254.0.0/16` | `fe80::/10` |
-| "This network" | `0.0.0.0/8` | |
+| "This network" | `0.0.0.0/8` | `::/128` |
 
 The vulnerable version fetches whatever it is given.
 
@@ -85,6 +85,7 @@ blocked.addSubnet('127.0.0.0', 8);
 blocked.addSubnet('169.254.0.0', 16);
 blocked.addSubnet('172.16.0.0', 12);
 blocked.addSubnet('192.168.0.0', 16);
+blocked.addSubnet('::', 128, 'ipv6');
 blocked.addSubnet('::1', 128, 'ipv6');
 blocked.addSubnet('fc00::', 7, 'ipv6');
 blocked.addSubnet('fe80::', 10, 'ipv6');
@@ -121,7 +122,7 @@ export function fetchPreview(target: string) {
 }
 ```
 
-This list is the minimum. The [OWASP SSRF prevention cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) goes further, with allowlists and network rules. `BlockList` also matches IPv4 addresses written in IPv6 form, such as `::ffff:10.0.3.7`, against the IPv4 rules. Network rules are the last layer. An egress firewall that stops the preview service from reaching the metadata address or the admin subnet catches whatever the code misses.
+This list covers the common internal ranges. The [SSRF prevention cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) from OWASP, the Open Worldwide Application Security Project, goes further, with allowlists and network rules. `BlockList` also matches IPv4 addresses written in IPv6 form, such as `::ffff:10.0.3.7`, against the IPv4 rules. Network rules are the last layer. An egress firewall that stops the preview service from reaching the metadata address or the admin subnet catches whatever the code misses.
 
 ## See it yourself
 
@@ -174,7 +175,7 @@ node --test safe-fetch.test.ts
 ℹ duration_ms 111.68
 ```
 
-Every blocked range has a passing case, and the public documentation address gets through.
+The private, loopback and link-local cases pass, including an IPv4 address written in IPv6 form, and the public documentation address gets through.
 
 ## When it breaks
 
@@ -183,7 +184,7 @@ Every blocked range has a passing case, and the public documentation address get
 | Logs show your server fetching `169.254.169.254` or a `10.x` address for a user request | A user-supplied URL reached the network unchecked | Every place the code fetches a URL that came from a request |
 | A host-name check passes, yet the request lands on an internal machine | The check looked at the name, or a redirect moved the request | Check resolved addresses inside the connection, and turn redirects off |
 | A real partner URL is refused with "resolves to blocked address" | Inside your network, the partner's name resolves to a private address | Run `dig` from the server itself. If the partner is fixed, put it on an allowlist |
-| Calls to the metadata service fail with 401 after a change to version 2 | Old code or an old SDK still uses version 1 | Upgrade the cloud SDK, which fetches the token for you |
+| Calls to the metadata service fail with 401 after a change to version 2 | Old code or an old SDK still uses version 1 | Upgrade the cloud provider's client library, which fetches the token for you |
 
 ## Words to know
 

@@ -61,7 +61,7 @@ The choice changes your public address, so it changes what an <Term id="allowlis
 
 ### Protocols
 
-<Term id="wireguard">WireGuard</Term> is a small, modern VPN protocol that runs over UDP. Each side has a key pair, much like SSH. Each peer has an `AllowedIPs` list that says which addresses go into the tunnel, so `0.0.0.0/0` there means a full tunnel. OpenVPN is older, builds its tunnel on TLS, and can run over TCP port 443, which slips past strict hotel and office firewalls. IPsec is the usual protocol for site-to-site links, and it is what cloud VPN gateways speak.
+<Term id="wireguard">WireGuard</Term> is a small, modern VPN protocol that runs over UDP, the User Datagram Protocol. Each side has a key pair, much like SSH, the Secure Shell. Each peer has an `AllowedIPs` list that says which addresses go into the tunnel, so `0.0.0.0/0` there means a full tunnel. OpenVPN is older. It uses TLS, the encryption behind HTTPS, to set up its tunnel. It can also run over TCP, the Transmission Control Protocol, on port 443, which slips past strict hotel and office firewalls. IPsec, short for IP Security, is the usual protocol for site-to-site links, and it is what cloud VPN gateways speak.
 
 ### Local tunnels
 
@@ -144,7 +144,7 @@ The name changes every time you start a quick tunnel. `ngrok http 5173` does the
 | What you see | What it usually means | What to check first |
 |---|---|---|
 | `Could not resolve host` for an internal name, even with the VPN up | Internal names only resolve through the company's DNS server, and your machine still asks another one | `dig internal-tools.example.com`, and the DNS servers the VPN app set |
-| A partner or SaaS tool rejects you on the VPN but not off it, or the reverse | Full and split tunnels leave from different public addresses | `curl -s https://checkip.amazonaws.com` with the VPN on and off |
+| A partner or hosted software tool rejects you on the VPN but not off it, or the reverse | Full and split tunnels leave from different public addresses | `curl -s https://checkip.amazonaws.com` with the VPN on and off |
 | The VPN says connected, but nothing internal loads | The tunnel never finished a handshake, often because the network blocks UDP | `latest handshake` in `wg show`. Try another network or a TCP fallback |
 | One internal service is unreachable while others work | Your home network uses the same range as that service, so the home route wins | `ip route get <address>` and whether it names the tunnel interface |
 

@@ -1,0 +1,180 @@
+- id: environment
+  term: Environment
+  short: One running copy of an app with its own servers, data and settings, such as staging or production.
+  lesson: /delivery/environments/
+- id: staging
+  term: Staging
+  short: The environment built to match production as closely as possible, used as the last check before real users get a change.
+  lesson: /delivery/environments/
+- id: uat
+  term: UAT
+  short: User acceptance testing. The people who asked for a feature check that it does what they wanted, usually in an environment of its own.
+  lesson: /delivery/environments/
+- id: promotion
+  term: Promotion
+  short: Moving a tested build to the next environment without rebuilding it, so the files that reach production are the files that were tested.
+  lesson: /delivery/environments/
+- id: build-artifact
+  term: Build artifact
+  short: The output of a build step that later steps use, such as a bundle, a package file or a container image.
+  lesson: /delivery/ci-cd/
+- id: continuous-integration
+  term: Continuous integration
+  short: Merging changes into the main branch often and having a machine build and test every change. Shortened to CI.
+  lesson: /delivery/ci-cd/
+- id: continuous-delivery
+  term: Continuous delivery
+  short: Keeping every passing change built and deployed to a pre-production environment, so a person can release it to production at any time.
+  lesson: /delivery/ci-cd/
+- id: continuous-deployment
+  term: Continuous deployment
+  short: Sending every change that passes the pipeline to production automatically, with no human approval step.
+  lesson: /delivery/ci-cd/
+- id: pipeline
+  term: Pipeline
+  short: The automated list of steps, such as test, build and deploy, that runs when something happens in a repository.
+  lesson: /delivery/ci-cd/
+- id: pipeline-stage
+  term: Stage
+  short: A group of pipeline steps that runs only after the stage before it has passed.
+  lesson: /delivery/ci-cd/
+- id: workflow
+  term: Workflow
+  short: One GitHub Actions pipeline, written as a YAML file under .github/workflows and started by events such as a push.
+  lesson: /delivery/github-actions/
+- id: workflow-job
+  term: Job
+  short: A group of steps in a workflow that runs on one runner. Jobs run at the same time unless one waits for another with needs.
+  lesson: /delivery/github-actions/
+- id: runner
+  term: Runner
+  short: The machine that runs a pipeline job. GitLab also calls it a runner, and Jenkins calls it an agent.
+  lesson: /delivery/github-actions/
+- id: github-hosted-runner
+  term: GitHub-hosted runner
+  short: A fresh virtual machine GitHub creates for one job. Its public address comes from a shared pool that changes, so it cannot pass an IP allowlist.
+  lesson: /delivery/github-actions/
+- id: self-hosted-runner
+  term: Self-hosted runner
+  short: A machine you run with GitHub's runner program installed. It calls from your network's address, and you install and update its tools.
+  lesson: /delivery/github-actions/
+- id: actions-secret
+  term: Secret (GitHub Actions)
+  short: A credential stored in repository, organisation or environment settings and read in a workflow as secrets.NAME.
+  lesson: /delivery/github-actions/
+- id: github-token
+  term: GITHUB_TOKEN
+  short: A token GitHub creates for each workflow job. It works only on that repository and expires when the job ends.
+  lesson: /delivery/github-actions/
+- id: permissions-block
+  term: permissions block
+  short: The workflow key that sets what GITHUB_TOKEN may do. Naming any permission sets every unnamed one to none.
+  lesson: /delivery/github-actions/
+- id: commit-tag
+  term: Commit tag
+  short: An image tag set to the git commit hash the image was built from, so a running image points straight back to its code.
+  lesson: /delivery/building-images-in-ci/
+- id: push-deploy
+  term: Push deploy
+  short: A deploy where a pipeline job calls the cluster's API server from outside, so the pipeline must hold cluster credentials and reach the API server.
+  lesson: /delivery/deploying-to-kubernetes/
+- id: pull-deploy
+  term: Pull deploy
+  short: A deploy where an agent inside the cluster fetches the desired state and applies it, so nothing outside the cluster holds credentials to change it.
+  lesson: /delivery/deploying-to-kubernetes/
+- id: gitops
+  term: GitOps
+  short: Running a system from a git repository that describes the desired state, with an agent that pulls it and keeps the live system matching.
+  lesson: /delivery/gitops/
+- id: argo-cd
+  term: Argo CD
+  short: A GitOps agent for Kubernetes that syncs Applications from git and shows whether each one is Synced or OutOfSync.
+  lesson: /delivery/gitops/
+- id: flux
+  term: Flux
+  short: A GitOps agent for Kubernetes that fetches sources such as git repositories and reconciles them into the cluster on a schedule.
+  lesson: /delivery/gitops/
+- id: self-heal
+  term: Self-heal
+  short: The Argo CD setting that makes the agent revert manual changes in the cluster so it matches git again.
+  lesson: /delivery/gitops/
+- id: rolling-update
+  term: Rolling update
+  short: A rollout that replaces pods a few at a time, so old and new versions serve traffic together until the old ones are gone.
+  lesson: /delivery/rollout-strategies/
+- id: blue-green-deployment
+  term: Blue-green deployment
+  short: A rollout that runs the new version as a full second copy and then switches all traffic to it in one step, with a one-step switch back.
+  lesson: /delivery/rollout-strategies/
+- id: canary-release
+  term: Canary release
+  short: A rollout that sends a small, chosen share of real traffic to the new version and grows the share only while its metrics stay healthy.
+  lesson: /delivery/rollout-strategies/
+- id: rollback
+  term: Rollback
+  short: Deploying an earlier release again to undo a bad one. It replaces code but not data, such as database changes.
+  lesson: /delivery/rollbacks-and-feature-flags/
+- id: feature-flag
+  term: Feature flag
+  short: A switch, read at run time, that turns a feature on or off for some or all users without a new deploy. Also called a feature toggle.
+  lesson: /delivery/rollbacks-and-feature-flags/
+- id: release-flag
+  term: Release flag
+  short: A feature flag that hides new code until it is ready and should be deleted, with its old code path, soon after the feature reaches everyone.
+  lesson: /delivery/rollbacks-and-feature-flags/
+- id: kill-switch
+  term: Kill switch
+  short: A long-lived flag that turns off an expensive or risky feature quickly, for example under heavy load.
+  lesson: /delivery/rollbacks-and-feature-flags/
+- id: script-injection
+  term: Script injection
+  short: An attack where text from outside a pipeline, such as a pull request title or a workflow input, is pasted into a shell script and runs as commands.
+  lesson: /delivery/pipeline-security/
+- id: branch-protection
+  term: Branch protection
+  short: Rules on a branch such as main that require pull requests, approvals and passing checks before anything can be merged into it.
+  lesson: /delivery/pipeline-security/
+- id: required-review
+  term: Required review
+  short: A branch rule that blocks a merge until enough people with access approve it, ideally someone other than the last person to push.
+  lesson: /delivery/pipeline-security/
+- id: semantic-versioning
+  term: Semantic versioning
+  short: Writing versions as MAJOR.MINOR.PATCH, where major means breaking changes, minor means new features and patch means bug fixes. Shortened to semver.
+  lesson: /delivery/release-management/
+- id: git-tag
+  term: Git tag
+  short: A name fixed to one commit, such as v2.4.0. Releases are usually marked with annotated tags, which also store an author, a date and a message.
+  lesson: /delivery/release-management/
+- id: release-branch
+  term: Release branch
+  short: A branch cut from main for one version, such as release/2.4, that takes only fixes while main moves on.
+  lesson: /delivery/release-management/
+- id: hotfix
+  term: Hotfix
+  short: An urgent fix shipped to a version that is already released, usually as a new patch version.
+  lesson: /delivery/release-management/
+- id: cherry-pick
+  term: Cherry-pick
+  short: Applying the change from one existing commit onto another branch as a new commit, as git cherry-pick does.
+  lesson: /delivery/release-management/
+- id: package-registry
+  term: Package registry
+  short: A server that stores published package versions and serves them to installers, such as registry.npmjs.org or GitHub Packages.
+  lesson: /delivery/publishing-packages/
+- id: publish-token
+  term: Publish token
+  short: A registry token with write access that can upload new package versions. CI that only installs needs a read-only token instead.
+  lesson: /delivery/publishing-packages/
+- id: npmrc
+  term: .npmrc
+  short: An npm config file. npm reads the project, user, global and built-in files in that order, after command-line flags and npm_config_ environment variables.
+  lesson: /delivery/publishing-packages/
+- id: trusted-publishing
+  term: Trusted publishing
+  short: Publishing from CI with an OpenID Connect identity token instead of a stored registry token, so no long-lived publish credential exists.
+  lesson: /delivery/publishing-packages/
+- id: provenance
+  term: Provenance
+  short: A signed statement attached to a published package that names the repository, workflow and commit it was built from.
+  lesson: /delivery/publishing-packages/

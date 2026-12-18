@@ -29,7 +29,7 @@ You log in with an <Term id="ssh-key-pair">SSH key pair</Term>. `ssh-keygen` cre
 
 ### Host keys and known_hosts
 
-The server has a key pair too, its <Term id="host-key">host key</Term>, which proves the server's identity. TLS uses certificate authorities for that job. SSH usually has none. The first time you connect, SSH shows the host key's fingerprint and asks you to accept it. Your answer is saved in <Term id="known-hosts">`~/.ssh/known_hosts`</Term>. From then on, SSH compares the key on every connection. If it ever differs, SSH stops with a loud warning, because either the server was rebuilt or someone is in the middle.
+The server has a key pair too, its <Term id="host-key">host key</Term>, which proves the server's identity. TLS, the encryption behind HTTPS, uses certificate authorities for that job. SSH usually has none. The first time you connect, SSH shows the host key's fingerprint and asks you to accept it. Your answer is saved in <Term id="known-hosts">`~/.ssh/known_hosts`</Term>. From then on, SSH compares the key on every connection. If it ever differs, SSH stops with a loud warning, because either the server was rebuilt or someone is in the middle.
 
 Step through one login.
 
@@ -73,7 +73,7 @@ Most servers have only private addresses. One machine, a <Term id="jump-host">ju
 
 ### Local port forwarding
 
-<Term id="local-port-forwarding">Local port forwarding</Term> opens a port on your laptop and carries anything sent to it through SSH, out the far side, to an address you name. It works like your dev-server proxy, for any TCP traffic.
+<Term id="local-port-forwarding">Local port forwarding</Term> opens a port on your laptop and carries anything sent to it through SSH, out the far side, to an address you name. It works like your dev-server proxy, for any TCP traffic. TCP, the Transmission Control Protocol, carries web requests and database connections alike.
 
 <Flow
   title="Reaching a private database through a bastion"

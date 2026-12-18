@@ -33,7 +33,7 @@ Each rule names its peers in one of three ways. A `podSelector` picks pods by la
 Three rules decide the result.
 
 1. A pod that no policy selects allows everything. This is the default allow state.
-2. Once any policy selects a pod for a direction, that direction becomes deny by default. Only traffic some policy allows gets through. Replies to allowed connections are always let back.
+2. Once any policy selects a pod for a direction, that direction becomes deny by default. Only traffic some policy allows gets through. Replies to allowed connections are always let back. Incoming connections from the pod's own node also get in, so health checks run by the node keep working.
 3. Policies only add. Two policies that select the same pod combine, and there is no deny rule.
 
 A policy that selects every pod and allows nothing is called default deny.
@@ -46,7 +46,7 @@ If you apply default deny first, you will break calls you did not know about. Bu
 
 1. **List who calls the service.** Search the manifests and config of every app for the service name, such as `shop-api` and `shop-api.shop.svc.cluster.local`. Read the service's access logs for source addresses, and match them to pods with `kubectl get pods -A -o wide`. If the cluster has flow logs from the CNI plugin or a service mesh, they show the same thing directly.
 2. **List what the service calls.** Read its environment variables and config for hostnames and URLs. Include cluster <Term id="dns">DNS</Term>, the database and any outside API.
-3. **Write one allow rule per arrow on the map**, and apply them while everything is still allowed. They change nothing yet.
+3. **Write one allow rule per arrow on the map**, and apply them one service at a time. A policy isolates the pods it selects as soon as you apply it. If the map is right, nothing changes. If you missed an arrow, only that one service breaks.
 4. **Apply default deny**, in a staging cluster first. Watch error rates and timeouts, and fix any arrow you missed.
 
 For `shop`, the map looks like this.
@@ -180,7 +180,7 @@ A denied call usually times out instead of failing fast, because most plugins dr
 
 | What you see | What it usually means | What to check first |
 |---|---|---|
-| Every outgoing call fails with a name lookup error after default deny | Egress is denied to cluster DNS | Add an egress rule to `kube-dns` in `kube-system` on UDP and TCP port 53 |
+| Every outgoing call fails with a name lookup error after default deny | Egress is denied to cluster DNS | Add an egress rule to `kube-dns` in `kube-system` on port 53 for both UDP and TCP, the two transport protocols DNS uses |
 | A call that worked yesterday now times out | A new policy selects one of the two pods and does not allow this path | `kubectl get networkpolicy -A`, then read each policy that selects the caller or the target |
 | The rule allows port 80 and calls still time out | The Service listens on 80, but the pod listens on 8080. Policies see the pod port | Use the `targetPort` in the rule |
 | Policies exist and nothing is blocked | The CNI plugin does not enforce network policies | Check which plugin the cluster runs and whether it supports them |
@@ -222,12 +222,12 @@ A denied call usually times out instead of failing fast, because most plugins dr
       question: 'Why write the allow rules before applying default deny?',
       options: [
         'Kubernetes rejects default deny when no allow rules exist',
-        'Allow rules change nothing while traffic is allowed, so you can add them safely and then switch',
+        'Each allow policy isolates only the pods it selects, so a missed caller breaks one service at a time before default deny closes the rest',
         'Allow rules are evaluated in creation order',
         'Default deny only applies to new pods',
       ],
       answer: 1,
-      explanation: 'Adding allows to unisolated pods is harmless. Default deny then only blocks the paths you chose not to allow.',
+      explanation: 'A policy that selects a pod isolates it at once, so each allow policy must match the map. Once every arrow has a rule, default deny only blocks paths nothing uses.',
     },
     {
       id: 'timeout-not-refused',

@@ -16,7 +16,7 @@ A proxy is a program that sits between a client and a server and passes requests
 <FrontendTerms to="the dev-server proxy">
   In Vite, `server.proxy` with `'/api': { target: 'http://localhost:8080' }` makes the browser call `localhost:5173/api/cart`, and Vite passes the call on to the backend on port 8080. The browser only ever talks to one origin, so CORS never comes up. Vite is acting as a reverse proxy for your backend.
 
-  **Where it stops being true.** The dev proxy runs on your laptop for one person. A production reverse proxy also ends TLS, spreads load across many servers, caches, and adds headers that tell the backend who really called. Vite does none of that unless you configure it.
+  **Where it stops being true.** The dev proxy runs on your laptop for one person. A production reverse proxy also ends TLS, the encryption behind HTTPS. It spreads load across many servers, caches, and adds headers that tell the backend who really called. Vite does none of that unless you configure it.
 </FrontendTerms>
 
 ## How it works
@@ -49,7 +49,7 @@ A proxy holds two separate connections. One runs from the client to the proxy. T
 
 The client chooses a forward proxy. An operating system setting, a browser setting or an environment variable such as `HTTPS_PROXY` tells programs to send traffic there. Offices and schools use them to log, allow and block where people go.
 
-For an HTTPS site, the client sends `CONNECT shop.example.com:443` to the proxy. The proxy opens a connection to that host, answers `200`, and from then on copies bytes both ways. The TLS handshake runs straight through, so the proxy sees the host name and port but not the page or the data. A proxy that does read inside, called TLS inspection, needs its own CA on your laptop, as the [secure web gateways lesson](/security/secure-web-gateways/) explains.
+For an HTTPS site, the client sends `CONNECT shop.example.com:443` to the proxy. The proxy opens a connection to that host, answers `200`, and from then on copies bytes both ways. The TLS handshake runs straight through, so the proxy sees the host name and port but not the page or the data. A proxy that does read inside, called TLS inspection, needs its own certificate authority, or CA, on your laptop, as the [secure web gateways lesson](/security/secure-web-gateways/) explains.
 
 ### Reverse proxies
 

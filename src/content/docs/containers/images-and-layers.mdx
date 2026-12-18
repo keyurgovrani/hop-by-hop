@@ -64,7 +64,7 @@ An image has two kinds of name.
 
 An <Term id="image-tag">image tag</Term> is the label after the colon, such as `24-slim` in `node:24-slim`. A tag is a pointer, and the publisher can move it to a new image at any time. The Node.js team moves `node:24-slim` every time it ships a patch.
 
-An <Term id="image-digest">image digest</Term> is a sha256 hash of the image's contents, written after an `@`, such as `node@sha256:3f1d...`. It names one exact image. If one byte changes, the digest changes.
+An <Term id="image-digest">image digest</Term> is a sha256 hash of the image's manifest, a small file that lists every layer by its own hash. It is written after an `@`, such as `node@sha256:3f1d...`. It names one exact image. If one byte changes, the digest changes.
 
 <Flow
   title="One tag moving between two digests"
@@ -93,7 +93,7 @@ docker image history --no-trunc --format 'table {{.CreatedBy}}\t{{.Size}}' shop-
 ```text
 CREATED BY                                          SIZE
 CMD ["node" "dist/server.js"]                       0B
-EXPOSE [3000/tcp]                                   0B
+EXPOSE 3000/tcp                                     0B
 USER node                                           0B
 COPY /app/dist ./dist # buildkit                    1.2MB
 RUN /bin/sh -c npm ci --omit=dev # buildkit         48.6MB

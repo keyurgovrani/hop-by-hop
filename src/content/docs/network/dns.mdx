@@ -12,10 +12,10 @@ import Terms from '@components/Terms.astro';
 import Sequence from '@components/Sequence.tsx';
 import Quiz from '@components/Quiz.tsx';
 
-<Term id="dns">DNS</Term>, the Domain Name System, turns a name such as `shop.example.com` into an IP address. It is the first stop of every request to a name your browser has not seen lately, before any connection opens. You meet it when a new domain does not work yet, or when you change a record and half your users still reach the old server.
+<Term id="dns">DNS</Term>, the Domain Name System, turns a name such as `shop.example.com` into an IP address, the Internet Protocol number that names a machine. It is the first stop of every request to a name your browser has not seen lately, before any connection opens. You meet it when a new domain does not work yet, or when you change a record and half your users still reach the old server.
 
 <FrontendTerms to="Cache-Control: max-age">
-  A DNS answer comes with a time to live, which works like `max-age` on an HTTP response. Your laptop, your router and your provider's DNS server each keep the answer until that many seconds pass, the way a browser and a CDN keep a cached file.
+  A DNS answer comes with a time to live, which works like `max-age` on an HTTP response. Your laptop, your router and your provider's DNS server each keep the answer until that many seconds pass, the way a browser and a CDN, a content delivery network of caching servers, keep a cached file.
 
   **Where it stops being true.** You can purge a CDN. You cannot purge DNS caches on the internet. Once an answer is out with a one-hour lifetime, some clients keep using it for up to an hour, whatever you change.
 </FrontendTerms>
@@ -43,11 +43,11 @@ Step through a lookup that nobody has cached yet.
     { id: 'auth', label: 'example.com name server' },
   ]}
   messages={[
-    { from: 'laptop', to: 'resolver', label: 'A for shop.example.com?', note: 'The operating system sends the question to the resolver it got from DHCP or from VPN settings.' },
+    { from: 'laptop', to: 'resolver', label: 'A for shop.example.com?', note: 'A is the record type for an IPv4 address. The operating system sends the question to the resolver it got from DHCP, the service that hands out addresses, or from a VPN, an encrypted tunnel into a work network.' },
     { from: 'resolver', to: 'root', label: 'shop.example.com?', note: 'The resolver has nothing cached, so it starts at a root server. It ships with a built-in list of root server addresses.' },
     { from: 'root', to: 'resolver', label: 'Ask the .com servers', note: 'The root server does not know the answer. It returns the addresses of the servers for .com.' },
     { from: 'resolver', to: 'tld', label: 'shop.example.com?', note: 'The resolver asks a .com server the same question.' },
-    { from: 'tld', to: 'resolver', label: 'Ask the example.com servers', note: 'The .com server returns the NS records for example.com, which name its authoritative servers.' },
+    { from: 'tld', to: 'resolver', label: 'Ask the example.com servers', note: 'The .com server returns the NS records, short for name server, for example.com. They name its authoritative servers.' },
     { from: 'resolver', to: 'auth', label: 'shop.example.com?', note: 'The resolver asks the server that holds the real records.' },
     { from: 'auth', to: 'resolver', label: '203.0.113.50, TTL 300', note: 'The authoritative server answers with the address and a time to live of 300 seconds.' },
     { from: 'resolver', to: 'laptop', label: '203.0.113.50', note: 'The resolver caches the answer for 300 seconds and hands it to the laptop. The next person who asks gets it straight from the cache.' },
@@ -56,7 +56,7 @@ Step through a lookup that nobody has cached yet.
 
 ### Records
 
-Each entry in DNS is a <Term id="dns-record">DNS record</Term>, made of a name, a type, a <Term id="dns-ttl">TTL</Term> in seconds and a value.
+Each entry in DNS is a <Term id="dns-record">DNS record</Term>, made of a name, a type, a <Term id="dns-ttl">TTL</Term>, or time to live, in seconds and a value.
 
 | Type | What it holds | Example value |
 |---|---|---|
@@ -68,7 +68,7 @@ Each entry in DNS is a <Term id="dns-record">DNS record</Term>, made of a name, 
 | NS | The authoritative servers for the domain | `ns1.example.org.` |
 | PTR | A name for an address, used in reverse lookups | `shop.example.com.` |
 
-An <Term id="a-record">A record</Term> is the one that ends most lookups. A <Term id="cname-record">CNAME record</Term> says "look up this other name instead", which is how you point your domain at a CDN or a load balancer whose addresses change. A name with a CNAME may hold no other records. So the bare domain `example.com`, which needs NS records, cannot be a CNAME. DNS providers offer their own alias records to get around that.
+An <Term id="a-record">A record</Term> is the one that ends most lookups. A <Term id="cname-record">CNAME record</Term> says "look up this other name instead", which is how you point your domain at a CDN or a load balancer, a service that spreads requests across servers, whose addresses change. A name with a CNAME may hold no other records. So the bare domain `example.com`, which needs NS records, cannot be a CNAME. DNS providers offer their own alias records to get around that.
 
 ### Caching and TTL
 

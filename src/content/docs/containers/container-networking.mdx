@@ -111,7 +111,7 @@ Docker's DNS service turned `shop-api` into its address on `shop-net`. From your
 
 | What you see | What it usually means | What to check first |
 |---|---|---|
-| `curl: (52) Empty reply from server` on the published port | The app inside listens on `127.0.0.1`, so forwarded traffic never reaches it | The app's listen address. It must be `0.0.0.0` |
+| `curl: (52) Empty reply from server` or `Connection reset by peer` on the published port | The app inside listens on `127.0.0.1`, so forwarded traffic never reaches it | The app's listen address. It must be `0.0.0.0` |
 | `getaddrinfo ENOTFOUND shop-api` from a container | The two containers are on the default `bridge` or on different networks | `docker inspect --format '{{json .NetworkSettings.Networks}}' <name>` for each container |
 | `connect ECONNREFUSED 127.0.0.1:5432` from a container | `localhost` means the container itself, not your machine or the database container | Use the database container's name, or `host.docker.internal` for a host service |
 | `Bind for 0.0.0.0:8080 failed: port is already allocated` | Another container or program already uses that host port | `docker ps` for a container with the same port, then pick another host port |

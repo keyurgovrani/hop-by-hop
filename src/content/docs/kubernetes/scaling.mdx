@@ -113,7 +113,7 @@ shop-api   Deployment/shop-api   cpu: 118%/60%   2         10        4          
 shop-api   Deployment/shop-api   cpu: 64%/60%    2         10        4          6m
 ```
 
-`TARGETS` shows current use against the target. Older kubectl versions print it without the `cpu:` prefix. `REPLICAS` follows a moment later. If `TARGETS` shows `<unknown>`, the HPA has no metrics to read.
+`TARGETS` shows current use against the target. Clusters older than Kubernetes 1.30 print it without the `cpu:` prefix. `REPLICAS` follows a moment later. If `TARGETS` shows `<unknown>`, the HPA has no metrics to read.
 
 Last, look for pods that wait for a node.
 
@@ -130,7 +130,7 @@ shop-api-7d9c6b8f5d-x2k9w   0/1     Pending   0          40s
 
 | What you see | What it usually means | What to check first |
 |---|---|---|
-| `TARGETS` shows `<unknown>/60%` | metrics-server is missing, or the container has no CPU request | `kubectl top pod -n shop`, then the `resources.requests` of the container |
+| `TARGETS` shows `cpu: <unknown>/60%` | metrics-server is missing, or the container has no CPU request | `kubectl top pod -n shop`, then the `resources.requests` of the container |
 | Replicas stay at `maxReplicas` and the app is still slow | The HPA hit its ceiling | Raise `maxReplicas`, or find out why each pod uses so much CPU |
 | New pods stay `Pending` for a long time | No node fits them, and the node autoscaler cannot add one | The pod events, then the node autoscaler logs for a quota or group size limit |
 | Pods are added and removed every few minutes | The target sits close to the normal load | Raise the target, or lengthen the scale down window under `behavior` |

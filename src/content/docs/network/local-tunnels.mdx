@@ -1,0 +1,282 @@
+---
+title: 'Local tunnels: Cloudflare Tunnel and ngrok'
+description: How to give a service on your laptop a public URL with cloudflared or ngrok, protect it with a login, keep it running, and know when not to.
+sidebar:
+  order: 18
+interchange: [security]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+A local tunnel gives a service on your laptop a public HTTPS address, with no port opened on your router. You reach for one to show a client your dev build, to test on a real phone over mobile data, or to receive a webhook from a payment provider. The [VPNs and tunnels lesson](/network/vpn-and-tunnels/) introduced the idea. This one runs <Term id="cloudflare-tunnel">Cloudflare Tunnel</Term> and <Term id="ngrok">ngrok</Term> for real.
+
+<FrontendTerms to="a WebSocket">
+  Your browser opens a WebSocket to a server, and from then on the server can push messages down it at any time. The browser started the connection, so no firewall stood in the way. A tunnel agent does the same. It opens a long-lived connection out to the provider, and the provider pushes visitors' requests down it.
+
+  **Where it stops being true.** A WebSocket carries messages your own app expects. A tunnel carries full HTTP requests from anyone on the internet, and the agent hands each one to a program on your laptop.
+</FrontendTerms>
+
+## How it works
+
+Your home router does <Term id="nat">NAT</Term>, so your laptop has only a <Term id="private-address">private address</Term> that the internet cannot reach. The router also acts as a <Term id="stateful-firewall">stateful firewall</Term>. It drops new connections from outside, but it lets in replies on connections that started inside. A tunnel uses that second rule.
+
+<Sequence
+  client:visible
+  title="Why a tunnel needs no inbound rule and no public address"
+  caption="The agent dials out first. Every later request arrives as traffic on that connection, which the router already allows."
+  actors={[
+    { id: 'visitor', label: 'Visitor' },
+    { id: 'edge', label: 'Provider edge' },
+    { id: 'router', label: 'Home router' },
+    { id: 'agent', label: 'Agent on laptop' },
+    { id: 'app', label: 'localhost:5173' },
+  ]}
+  messages={[
+    { from: 'agent', to: 'router', label: 'Connect out to the edge', note: 'The agent opens an encrypted connection from 192.168.1.20 to the provider, like any program calling an API.' },
+    { from: 'router', to: 'edge', label: 'Same connection from 203.0.113.7', note: 'The router swaps in its public address and records the connection in its state table. No inbound rule is involved.' },
+    { from: 'visitor', to: 'edge', label: 'GET https://dev.example.com/', note: 'The public hostname points at the provider, not at your router. Your laptop never needs a public address.' },
+    { from: 'edge', to: 'router', label: 'Request inside the open connection', note: 'To the router this is more data on a connection the laptop opened. It matches the state table, so it goes in.' },
+    { from: 'router', to: 'agent', label: 'Deliver to the agent', note: 'The router reverses its NAT swap and hands the data to the agent.' },
+    { from: 'agent', to: 'app', label: 'GET /', note: 'The agent acts as a reverse proxy and calls your dev server.' },
+    { from: 'app', to: 'visitor', label: '200, back the same way', note: 'The response travels back through the agent, the router and the edge.' },
+  ]}
+/>
+
+### Quick tunnels
+
+A <Term id="quick-tunnel">quick tunnel</Term> needs no Cloudflare account. `cloudflared tunnel --url http://localhost:5173` prints a random `trycloudflare.com` address. The address changes on every start. Cloudflare limits a quick tunnel to 200 requests in flight, after which it answers `429`. Quick tunnels do not support server-sent events and carry no uptime guarantee. They are for testing only.
+
+### A named Cloudflare Tunnel
+
+A <Term id="named-tunnel">named tunnel</Term> lives in your Cloudflare account and keeps a fixed id, so a hostname on your own domain can point at it. <Term id="cloudflared">cloudflared</Term> sets one up in four commands.
+
+```sh frame="terminal" title="Create and route a named tunnel"
+cloudflared tunnel login
+cloudflared tunnel create shop-dev
+cloudflared tunnel route dns shop-dev dev.example.com
+cloudflared tunnel run shop-dev
+```
+
+`login` opens a browser and saves an account certificate, `cert.pem`. `create` writes a credentials file named after the tunnel id. Treat both like passwords. `route dns` adds a DNS record for `dev.example.com` that points at the tunnel. `run` reads `~/.cloudflared/config.yml`.
+
+```yaml title="~/.cloudflared/config.yml"
+tunnel: 6ff42ae2-765d-4adf-8112-31c55c1551ef
+credentials-file: /Users/you/.cloudflared/6ff42ae2-765d-4adf-8112-31c55c1551ef.json
+
+ingress:
+  - hostname: dev.example.com
+    path: ^/api/
+    service: http://localhost:8080
+  - hostname: dev.example.com
+    service: http://localhost:5173
+  - service: http_status:404
+```
+
+Each <Term id="cloudflared-ingress-rule">ingress rule</Term> matches a hostname and, if you add one, a path. The path is a regular expression. cloudflared checks the rules from top to bottom and uses the first match. The last rule has no hostname, so it catches everything left over. cloudflared refuses a config without one.
+
+<Flow
+  title="A named tunnel with two ingress rules"
+  caption="One tunnel, one hostname. The path picks the local service, and anything else gets a 404."
+  nodes={[
+    { id: 'visitor', label: 'Visitor', detail: 'dev.example.com' },
+    { id: 'edge', label: 'Cloudflare edge', detail: 'Access login' },
+    { id: 'agent', label: 'cloudflared', detail: 'config.yml', highlight: true },
+    { id: 'api', label: 'shop-api', detail: 'localhost:8080' },
+    { id: 'web', label: 'Vite dev server', detail: 'localhost:5173' },
+  ]}
+  edges={[
+    { from: 'visitor', to: 'edge', label: 'HTTPS' },
+    { from: 'edge', to: 'agent', label: 'inside the tunnel' },
+    { from: 'agent', to: 'api', label: '^/api/' },
+    { from: 'agent', to: 'web', label: 'everything else' },
+  ]}
+  boundaries={[{ id: 'laptop', label: 'Your laptop', nodes: ['agent', 'api', 'web'] }]}
+/>
+
+### The ngrok equivalent
+
+ngrok works the same way. Add your token once with `ngrok config add-authtoken <your-authtoken>`, then run `ngrok http 5173`. Every account, free ones too, gets one fixed dev domain such as `example-name.ngrok-free.dev`, and a bare `ngrok http` uses it. On the free plan, browsers see an ngrok warning page on the first visit. A <Term id="reserved-domain">reserved domain</Term>, or your own domain through a CNAME record, needs a paid plan. You pass it with `--url`.
+
+For more than one flag, use the agent config file. `ngrok config check` prints where it lives.
+
+```yaml title="ngrok.yml"
+version: 3
+agent:
+  authtoken: <your-authtoken>
+endpoints:
+  - name: shop-web
+    url: https://shop-dev.example.com
+    upstream:
+      url: 5173
+    traffic_policy:
+      on_http_request:
+        - actions:
+            - type: oauth
+              config:
+                provider: google
+        - expressions:
+            - "!actions.ngrok.oauth.identity.email.endsWith('@example.com')"
+          actions:
+            - type: deny
+```
+
+`ngrok start shop-web` starts this endpoint.
+
+### Put a login in front
+
+Anyone who learns a tunnel URL can use it, and URLs end up in chats, tickets and browser history. Make visitors sign in before a request reaches your laptop.
+
+With Cloudflare, add the hostname as a self-hosted application in <Term id="cloudflare-access">Cloudflare Access</Term>. Every Access application denies everyone until a policy allows them, for example everyone with an `@example.com` email. Cloudflare checks the login at its edge, so a stranger's request never enters the tunnel.
+
+With ngrok, the `traffic_policy` block above does the same. Its <Term id="ngrok-traffic-policy">Traffic Policy</Term> sends visitors to Google sign-in, then denies any email outside `example.com`. ngrok also has a `basic-auth` action for a shared password.
+
+### Keep it running
+
+A tunnel started in a terminal dies when the terminal closes or the laptop sleeps. To run one in the background, install it as an operating system service.
+
+- `cloudflared service install` adds a launch agent on macOS that starts at login, and `sudo cloudflared service install` starts it at boot. On Linux it adds a systemd service, which `systemctl start cloudflared` starts.
+- `ngrok service install --config <path-to-ngrok.yml>` then `ngrok service start`. The service behaves like `ngrok start --all`.
+
+### Behind a corporate proxy
+
+On a company network, a tunnel often fails before it starts. cloudflared connects to Cloudflare on port 7844. It prefers QUIC over UDP and falls back to HTTP/2 over TCP. Office firewalls often block both, and a [secure web gateway](/security/secure-web-gateways/) usually steers only ports 80 and 443.
+
+TLS inspection breaks the agent's own connection too. The gateway replaces the provider's certificate with one signed by the company's CA. By default the ngrok agent trusts only ngrok's own root certificate, so it rejects the swap. You can point `agent.connect_cas` at the company CA, but that is a workaround. A tunnel creates a way into the company network that bypasses its inbound controls, and many companies block tunnels on purpose. Ask IT first.
+
+### When a tunnel is the wrong tool
+
+- Production traffic. A laptop sleeps, moves networks and restarts. Quick tunnels have no uptime guarantee. Put production behind a real host and a [load balancer](/network/load-balancers/).
+- Anything that holds secrets. A dev server hands out your source code and every `VITE_` environment value. An admin panel or a database behind a public URL is one leaked link away from a breach.
+- Giving a teammate your whole private network. That is a [VPN](/network/vpn-and-tunnels/), which joins machines, not one port.
+
+## See it yourself
+
+Start a quick tunnel to the Vite dev server.
+
+```sh frame="terminal" title="A quick tunnel"
+cloudflared tunnel --url http://localhost:5173
+```
+
+```text
+2026-12-19T10:20:11Z INF Requesting new quick Tunnel on trycloudflare.com...
+2026-12-19T10:20:13Z INF +--------------------------------------------------------------------------------------------+
+2026-12-19T10:20:13Z INF |  Your quick Tunnel has been created! Visit it at (it may take some time to be reachable):  |
+2026-12-19T10:20:13Z INF |  https://quiet-river-lamp-seven.trycloudflare.com                                          |
+2026-12-19T10:20:13Z INF +--------------------------------------------------------------------------------------------+
+2026-12-19T10:20:14Z INF Registered tunnel connection connIndex=0 ip=198.51.100.27 protocol=quic
+```
+
+The output is trimmed. `Registered tunnel connection` means the outbound connection is up. `protocol=quic` means UDP got through. Vite will answer `Blocked request. This host is not allowed.` until you add the hostname to `server.allowedHosts`.
+
+Before you run a named tunnel, ask cloudflared which ingress rule a URL hits. This works offline.
+
+```sh frame="terminal" title="Test the ingress rules"
+cloudflared tunnel ingress validate
+cloudflared tunnel ingress rule https://dev.example.com/api/cart
+```
+
+```text
+Validating rules from /Users/you/.cloudflared/config.yml
+OK
+Using rules from /Users/you/.cloudflared/config.yml
+Matched rule #0
+	hostname: dev.example.com
+	path: ^/api/
+	service: http://localhost:8080
+```
+
+Rule numbers start at 0. Try `https://other.example.com/` and you get the catch-all rule, `http_status:404`.
+
+With ngrok, the console shows where traffic goes.
+
+```sh frame="terminal" title="An ngrok tunnel"
+ngrok http 5173
+```
+
+```text
+Session Status                online
+Web Interface                 http://127.0.0.1:4040
+Forwarding                    https://example-name.ngrok-free.dev -> http://localhost:5173
+```
+
+The output is trimmed. Open `http://127.0.0.1:4040` to see every request that came through, with headers and bodies, and to replay one. Use it to debug a webhook.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| Vite shows `Blocked request. This host is not allowed.` | Vite answers only hostnames it knows, and the tunnel's hostname is new | Add the hostname to `server.allowedHosts` in `vite.config` |
+| Cloudflare error 1033 on your hostname | No healthy cloudflared is connected for that tunnel | Whether `cloudflared tunnel run` is still going, with `cloudflared tunnel info shop-dev` |
+| A 502 page through the tunnel, and the log says `Unable to reach the origin service` | The agent is up, but nothing listens on the local port | That the dev server runs on the port in your ingress rule |
+| `ERR_NGROK_8012` | ngrok reached the agent, but the agent could not reach your local service | The port after `ngrok http`, and whether the app listens there |
+| `failed to dial to edge with quic`, then `Switching to fallback protocol http2` | The network blocks UDP, so cloudflared fell back to TCP | Nothing, if it connects. If TCP also times out, port 7844 is blocked |
+
+## Words to know
+
+<Terms ids={['tunnel', 'cloudflare-tunnel', 'cloudflared', 'quick-tunnel', 'named-tunnel', 'cloudflared-ingress-rule', 'cloudflare-access', 'ngrok', 'ngrok-traffic-policy', 'reserved-domain', 'stateful-firewall', 'tls-inspection']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'why-no-inbound',
+      question: 'Your home router blocks all new inbound connections. Why does a request to your tunnel URL still reach your laptop?',
+      options: [
+        'cloudflared opens a port on the router with UPnP',
+        'The request travels inside a connection the agent opened outward, and the router allows traffic on it',
+        'Tunnel providers own your public address',
+        'HTTPS skips the firewall',
+      ],
+      answer: 1,
+      explanation: 'A stateful firewall lets in traffic on connections that started inside. The agent started this one.',
+    },
+    {
+      id: 'catch-all',
+      question: 'A cloudflared config has a rule for `dev.example.com` and nothing else. What happens when you start it?',
+      options: [
+        'It works, and other hostnames get a 404',
+        'cloudflared refuses the config, because the last rule must match everything',
+        'Every hostname goes to `dev.example.com`',
+        'It falls back to a quick tunnel',
+      ],
+      answer: 1,
+      explanation: 'The last ingress rule must have no hostname, so every request matches some rule. `http_status:404` is the usual choice.',
+    },
+    {
+      id: 'protect-demo',
+      question: 'You share a tunnel to a staging admin panel with three colleagues. What protects it best?',
+      options: [
+        'A long random hostname',
+        'A login at the provider edge, such as Cloudflare Access or an ngrok OAuth policy, that allows only your company\'s emails',
+        'Closing the terminal at night',
+        'Using HTTPS',
+      ],
+      answer: 1,
+      explanation: 'Hostnames leak. A login at the edge stops strangers before their request reaches your laptop.',
+    },
+    {
+      id: 'corp-proxy',
+      question: 'On the office network, ngrok fails with a certificate error, but works at home. What is the likely cause?',
+      options: [
+        'The ngrok account expired',
+        'A gateway inspects TLS and re-signs the certificate, and the agent trusts only ngrok\'s own root',
+        'The office uses IPv6',
+        'Port 5173 is blocked',
+      ],
+      answer: 1,
+      explanation: 'TLS inspection swaps in a certificate from the company CA. Ask IT before you work around it, because the block may be on purpose.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Quick Tunnels, Cloudflare docs](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) lists what a quick tunnel can and cannot do.
+- [Configuration file, Cloudflare docs](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/configuration-file/) covers ingress rules and how to test them.
+- [Publish a self-hosted application to the Internet, Cloudflare docs](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) puts an Access login in front of a hostname.
+- [Secure your applications with OAuth 2.0, ngrok docs](https://ngrok.com/docs/gateway/identity-aware-proxy/securing-with-oauth/) shows the Traffic Policy that asks for a login and checks the email.

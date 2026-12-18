@@ -1,0 +1,198 @@
+---
+title: Roles and least privilege
+description: Grouping permissions into roles, deciding access from attributes, keeping tenants apart, and why a wildcard grant is a future problem.
+sidebar:
+  order: 8
+interchange: [security]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Once a system knows who is calling, it has to decide what that caller may do, and writing that out for every person and program does not scale. So systems group permissions into roles. You meet roles when you ask for "admin on the repo", when a CI job fails with AccessDenied, and when a pod cannot list secrets.
+
+<FrontendTerms to="a route guard that checks user.role">
+  A React route guard that shows `/admin` only when `user.role === 'admin'` is role-based thinking. One label on the user decides a whole set of screens.
+
+  **Where it stops being true.** The guard only hides screens. The server must check the role on every request. Server roles also cover programs, such as a CI job or a pod, and not only people.
+</FrontendTerms>
+
+## How it works
+
+A <Term id="permission">permission</Term> is one action on one kind of resource, such as "update Deployments" or "read repository contents". <Term id="rbac">RBAC</Term>, role-based access control, groups permissions into a role, then grants the role to people and programs. A grant is often called a binding or an assignment.
+
+<Flow
+  title="An authorization check under RBAC"
+  caption="The caller carries an identity. The check looks up the roles bound to it and allows the action only if one of them includes this permission on this resource."
+  nodes={[
+    { id: 'caller', label: 'ci-deploy job', detail: 'identity: ci-deploy' },
+    { id: 'check', label: 'Authorization check', detail: 'role deployer allows update deployments in shop', highlight: true },
+    { id: 'resource', label: 'Deployment shop-api', detail: 'namespace shop' },
+  ]}
+  edges={[
+    { from: 'caller', to: 'check', label: 'update shop-api' },
+    { from: 'check', to: 'resource', label: 'allowed' },
+  ]}
+  boundaries={[{ id: 'cluster', label: 'Cluster', nodes: ['check', 'resource'] }]}
+/>
+
+<Term id="least-privilege">Least privilege</Term> means each caller gets only what its job needs. Start from nothing and add permissions as you find each one is needed. The opposite habit, granting admin and removing things later, rarely gets the removal done. The size of a role is the <Term id="blast-radius">blast radius</Term> if its credential leaks.
+
+### Attributes instead of lists
+
+<Term id="abac">ABAC</Term>, attribute-based access control, decides from attributes instead of fixed lists. In AWS the attributes are tags. One policy can say "allow when the caller's `project` tag matches the resource's `project` tag". A new resource tagged `project=checkout` is covered the moment it exists, with no policy change. RBAC needs a policy edit for each new resource. ABAC needs careful control over who may set tags, because changing a tag changes access.
+
+### Organisation roles
+
+Code hosts and SaaS tools have their own roles. A GitHub organisation has owners, members, moderators, billing managers, security managers and app managers, plus outside collaborators who reach only chosen repositories. Owners can do everything, so keep that group small. GitHub suggests at least two owners so the organisation never loses its last one. Give everyone else member and add repository roles where needed.
+
+### Tenant isolation
+
+<Term id="tenant-isolation">Tenant isolation</Term> keeps each customer's data apart in a shared system. The rule is simple and often broken. The server takes the tenant from the authenticated identity, never from the request body or URL, and filters every query by it. If `GET /api/orders/42` returns order 42 to any signed-in user, one customer can read another's orders by changing the number.
+
+### Wildcard grants
+
+A <Term id="wildcard-grant">wildcard grant</Term> uses `*` for actions or resources. It matches everything that exists today and everything added later. A role with `"Action": "s3:*"` gained every new action AWS has added since. Kubernetes warns against wildcards in RBAC rules for the same reason.
+
+```json title="wildcard-policy.json"
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+```json title="narrow-policy.json"
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": "arn:aws:s3:::shop-web-assets/*"
+    }
+  ]
+}
+```
+
+The first lets the caller delete every bucket in account `123456789012`. The second lets it read and write objects in one bucket.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| A set of permissions | IAM policy, attached to a role or user | IAM role | Role definition |
+| Granting it | Attaching the policy, or assuming the role | A binding in an allow policy | Role assignment at a scope |
+| Attribute-based rules | Tags in policy conditions | IAM conditions | Attribute-based conditions on role assignments |
+
+Each cloud's details live in [cloud IAM](/cloud/cloud-iam/), and the Kubernetes version in [RBAC and ServiceAccounts](/kubernetes/rbac/).
+
+## See it yourself
+
+Kubernetes answers "can this identity do this?" directly. Ask as a <Term id="serviceaccount">ServiceAccount</Term>.
+
+```sh frame="terminal" title="Check one permission"
+kubectl auth can-i delete secrets -n shop --as=system:serviceaccount:shop:shop-api
+kubectl auth can-i get configmaps -n shop --as=system:serviceaccount:shop:shop-api
+```
+
+```text
+no
+yes
+```
+
+List everything that identity can do in the namespace.
+
+```sh frame="terminal" title="List all permissions"
+kubectl auth can-i --list -n shop --as=system:serviceaccount:shop:shop-api
+```
+
+```text
+Resources                                       Non-Resource URLs   Resource Names   Verbs
+selfsubjectreviews.authentication.k8s.io        []                  []               [create]
+selfsubjectaccessreviews.authorization.k8s.io   []                  []               [create]
+selfsubjectrulesreviews.authorization.k8s.io    []                  []               [create]
+configmaps                                      []                  []               [get list watch]
+*.*                                             []                  []               [*]
+```
+
+The last line is a wildcard grant. This ServiceAccount can do anything to anything in `shop`, and that is the line to remove.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `AccessDenied` or 403 naming an action, such as `s3:PutObject` | The caller's roles lack that one permission | The action and resource in the error, against the policies bound to the caller |
+| A user sees another customer's records after changing an id | The server trusts a tenant or record id from the request | Where the query gets its tenant filter |
+| A new hire can delete production resources | They got an admin role "to get started" | Role assignments for that user, then replace admin with a narrow role |
+| Access still works after you removed a role | A second binding, a group or a wildcard grants the same thing | Every binding for that identity, including through groups |
+
+## Words to know
+
+<Terms ids={['permission', 'rbac', 'abac', 'least-privilege', 'tenant-isolation', 'wildcard-grant', 'blast-radius', 'serviceaccount']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'wildcard-future',
+      question: 'A role has `"Action": "s3:*"` and only reads files today. Why is that worse than it looks?',
+      options: [
+        'Wildcards are slower to check',
+        'It already allows every S3 action, including deletes, and any action added later',
+        'It only works in one region',
+        'It expires sooner',
+      ],
+      answer: 1,
+      explanation: 'A wildcard matches what exists and what will exist. The role can do far more than its job needs.',
+    },
+    {
+      id: 'tenant-source',
+      question: 'Where should a multi-tenant API get the tenant id for a query?',
+      options: [
+        'From a `tenantId` field in the request body',
+        'From the URL path',
+        'From the authenticated identity, such as a claim in the verified token',
+        'From a header the frontend sets',
+      ],
+      answer: 2,
+      explanation: 'Anything in the request is under the caller\'s control. Only the verified identity says which tenant the caller belongs to.',
+    },
+    {
+      id: 'abac-new-resource',
+      question: 'With tag-based ABAC, a team creates a new bucket tagged `project=checkout`. Who can use it?',
+      options: [
+        'Nobody until an admin edits a policy',
+        'Callers whose own `project` tag is `checkout`, with no policy change',
+        'Everyone in the account',
+        'Only the account root',
+      ],
+      answer: 1,
+      explanation: 'ABAC compares attributes at request time, so matching tags grant access to new resources at once.',
+    },
+    {
+      id: 'removed-still-works',
+      question: 'You removed a user\'s role, and they can still deploy. What is the most likely reason?',
+      options: [
+        'Role changes take a week',
+        'Another binding, such as a group membership, grants the same permission',
+        'Least privilege was turned off',
+        'The user cleared their cookies',
+      ],
+      answer: 1,
+      explanation: 'Permissions add up across every binding. Removing one grant leaves the others in place.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Using RBAC authorization, Kubernetes](https://kubernetes.io/docs/reference/access-authn-authz/rbac/) defines Roles, bindings and the escalation rules.
+- [Define permissions based on attributes with ABAC authorization, AWS](https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html) compares ABAC with RBAC using tags.
+- [Roles in an organization, GitHub](https://docs.github.com/en/organizations/managing-peoples-access-to-your-organization-with-roles/roles-in-an-organization) lists the organisation roles and what each can do.

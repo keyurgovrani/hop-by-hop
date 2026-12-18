@@ -76,7 +76,7 @@ An <Term id="http-header">HTTP header</Term> is one name and value pair of metad
 
 ### Connections and versions
 
-HTTP rides on a TCP connection, covered in the [TCP and UDP lesson](/network/tcp-and-udp/). Opening one costs a round trip, and setting up <Term id="tls">TLS</Term> on top costs another. So reuse matters. With <Term id="keep-alive">keep-alive</Term>, the connection stays open after a response and carries the next request. HTTP/1.1 does this by default.
+HTTP rides on a TCP connection. TCP, the Transmission Control Protocol, delivers bytes reliably and in order, as the [TCP and UDP lesson](/network/tcp-and-udp/) explains. Opening one costs a round trip, and setting up <Term id="tls">TLS</Term>, the encryption behind HTTPS, on top costs another. So reuse matters. With <Term id="keep-alive">keep-alive</Term>, the connection stays open after a response and carries the next request. HTTP/1.1 does this by default.
 
 Step through two requests on one HTTP/1.1 connection.
 
@@ -101,7 +101,7 @@ That limit is <Term id="head-of-line-blocking">head-of-line blocking</Term>. A s
 
 <Term id="http-2">HTTP/2</Term> fixes this with <Term id="multiplexing">multiplexing</Term>. It splits every request and response into small binary frames and interleaves many of them on one connection. Browsers speak HTTP/2 only over TLS, and the two sides agree on the version during the TLS handshake. HTTP/2 still runs on TCP, though, and TCP delivers bytes in order. One lost packet stalls every stream on the connection until it is resent.
 
-<Term id="http-3">HTTP/3</Term> moves to QUIC, a transport that runs on UDP and handles each stream on its own. A lost packet now stalls only its own stream. A server announces HTTP/3 with an `alt-svc` header, and the browser tries QUIC on a later request.
+<Term id="http-3">HTTP/3</Term> moves to QUIC, a transport that runs on UDP, the User Datagram Protocol, and handles each stream on its own. A lost packet now stalls only its own stream. A server announces HTTP/3 with an `alt-svc` header, and the browser tries QUIC on a later request.
 
 | Version | Runs on | Requests in flight per connection | Wire format |
 |---|---|---|---|
@@ -129,6 +129,7 @@ curl -sv -o /dev/null https://shop.example.com/ 2>&1 | grep -E '^[<>]'
 < content-type: text/html; charset=utf-8
 < cache-control: no-cache
 < alt-svc: h3=":443"; ma=86400
+<
 ```
 
 The server agreed to HTTP/2, which is why the response headers are lowercase. The `alt-svc` line offers HTTP/3 on port 443 for the next 86400 seconds.

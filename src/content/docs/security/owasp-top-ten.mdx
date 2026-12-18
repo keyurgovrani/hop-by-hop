@@ -11,10 +11,10 @@ import Terms from '@components/Terms.astro';
 import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 
-The <Term id="owasp-top-ten">OWASP Top Ten</Term> is a list of the ten most important risk categories for web applications. The OWASP Foundation, a nonprofit that publishes free security guidance, updates it every few years. Scanners, penetration test reports and security questionnaires all use its category ids, so you will see `A01` or `A05` next to findings in your own code.
+The <Term id="owasp-top-ten">OWASP Top Ten</Term> is a list of the ten most important risk categories for web applications. OWASP, the Open Worldwide Application Security Project, is a nonprofit foundation that publishes free security guidance. It updates the list every few years. Scanners, penetration test reports and security questionnaires all use its category ids, so you will see `A01` or `A05` next to findings in your own code.
 
 <FrontendTerms to="ESLint rule categories">
-  ESLint groups hundreds of rules into a few named sets so you can talk about them as a group. The Top Ten does the same for weaknesses. Each category gathers many entries from the <Term id="cwe">CWE</Term> catalogue, which numbers each kind of weakness, such as CWE-79 for cross-site scripting.
+  ESLint groups hundreds of rules into a few named sets so you can talk about them as a group. The Top Ten does the same for weaknesses. Each category gathers many entries from the Common Weakness Enumeration, or <Term id="cwe">CWE</Term>, catalogue, which numbers each kind of weakness, such as CWE-79 for cross-site scripting.
 
   **Where it stops being true.** No tool checks your app against the Top Ten. It is a list of risks to design and review for, not a rule set you can run.
 </FrontendTerms>
@@ -27,7 +27,7 @@ The current edition is the 2025 list. Each category has an id such as `A01:2025`
   title="Where the Top Ten categories live in a web app"
   caption="Each box lists the categories that most often show up there. A06 Insecure Design applies to every box."
   nodes={[
-    { id: 'browser', label: 'Browser', detail: 'A05 Injection (XSS)' },
+    { id: 'browser', label: 'Browser', detail: 'A05 cross-site scripting' },
     { id: 'packages', label: 'npm packages', detail: 'A03 supply chain, A08 integrity' },
     { id: 'web', label: 'shop-web', detail: 'A02 headers, A07 sessions' },
     { id: 'api', label: 'shop-api', detail: 'A01 access, A10 errors', highlight: true },
@@ -43,7 +43,7 @@ The current edition is the 2025 list. Each category has an id such as `A01:2025`
   ]}
 />
 
-**A01:2025 - Broken Access Control.** A user can do or see something they should not, such as reading another customer's order by changing an id in the URL. The server must check permission on every request, because hiding a button only hides the button. This category also holds [SSRF](/security/ssrf/) and [CSRF](/security/open-redirects-and-csrf/). See [roles and least privilege](/identity/rbac-and-least-privilege/).
+**A01:2025 - Broken Access Control.** A user can do or see something they should not, such as reading another customer's order by changing an id in the URL. The server must check permission on every request, because hiding a button only hides the button. This category also holds [server-side request forgery](/security/ssrf/) and [cross-site request forgery](/security/open-redirects-and-csrf/). See [roles and least privilege](/identity/rbac-and-least-privilege/).
 
 **A02:2025 - Security Misconfiguration.** The code is fine but the setup is not. Default passwords still work, error pages show stack traces, security headers are missing or a sample app still runs in production. See [same-origin policy, CORS and CSP](/security/same-origin-cors-csp/) for headers and [admin tools and bastions](/security/exposed-admin-tools/) for exposed dashboards.
 

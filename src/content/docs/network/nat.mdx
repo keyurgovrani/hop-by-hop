@@ -13,7 +13,7 @@ import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 import NatEgress from '@components/widgets/NatEgress.tsx';
 
-<Term id="nat">NAT</Term>, network address translation, is a router rewriting the addresses on packets as they pass through it. It lets a whole office, a home or a cluster of pods share one public address. You meet it when a partner asks which IP your calls come from, because the answer is the address of the NAT device, not of your server.
+<Term id="nat">NAT</Term>, network address translation, is a router rewriting the addresses on packets as they pass through it. It lets a whole office, a home or a cluster of pods, the units Kubernetes runs containers in, share one public address. You meet it when a partner asks which IP address, short for Internet Protocol address, your calls come from. The answer is the address of the NAT device, not of your server.
 
 <FrontendTerms to="the dev server proxy">
   When your dev server proxies `/api` to a backend, the backend sees the request coming from the dev server, not from your browser. NAT does the same to the source address. The far side sees the NAT device and never learns which machine behind it made the call.
@@ -27,7 +27,7 @@ There are two kinds, named after the field they rewrite.
 
 ### Source NAT
 
-<Term id="source-nat">Source NAT</Term> rewrites the source address of packets on their way out. Your home router does it. Your laptop sends a packet from `192.168.1.20`, a private address that internet routers would drop, and the router swaps in its own public address, `203.0.113.7`. In a cloud, a <Term id="nat-gateway">NAT gateway</Term> does the same for machines in private subnets.
+<Term id="source-nat">Source NAT</Term> rewrites the source address of packets on their way out. Your home router does it. Your laptop sends a packet from `192.168.1.20`, a private address that internet routers would drop, and the router swaps in its own public address, `203.0.113.7`. In a cloud, a <Term id="nat-gateway">NAT gateway</Term> does the same for machines in private subnets, address ranges with no direct route to the internet.
 
 Many machines can share that one public address because the NAT device also rewrites the source port. This is <Term id="port-translation">port translation</Term>. The device picks a free public port for each new connection and writes the pair into a translation table.
 
@@ -39,7 +39,7 @@ Many machines can share that one public address because the NAT device also rewr
 
 Two laptops used the same source port, `52814`. The NAT device gave them different public ports, so their replies cannot get mixed up. When a reply arrives at `203.0.113.7:40002`, the device finds that row, rewrites the destination back to `192.168.1.31:52814` and forwards it.
 
-Two limits follow from the table. First, a row only exists once an inside machine sends something. A connection that starts from the internet finds no row and goes nowhere, so a machine behind NAT cannot be reached from outside unless you add a rule for it. Second, rows expire after a stretch of silence. For UDP, the minimum is two minutes. A connection that stays quiet longer than the timeout is forgotten, and its next packet fails.
+Two limits follow from the table. First, a row only exists once an inside machine sends something. A connection that starts from the internet finds no row and goes nowhere, so a machine behind NAT cannot be reached from outside unless you add a rule for it. Second, rows expire after a stretch of silence, and each device sets its own timeouts. RFC 4787, the standard for how NAT handles UDP, the protocol that sends messages without a connection, asks for UDP rows to last at least two minutes on most ports. Cloud NAT on Google Cloud forgets an idle UDP row after 30 seconds by default. A connection that stays quiet longer than the timeout is forgotten, and its next packet fails.
 
 Each public address has about 64,000 ports. A busy NAT gateway that opens many connections to the same destination address and port can run out, and new connections then fail.
 
@@ -62,9 +62,9 @@ Each public address has about 64,000 ports. A busy NAT gateway that opens many c
 
 ### What the other side sees
 
-The partner sees the NAT gateway's public address and a port it picked. It never sees `10.0.1.15`. So the address that goes on a partner's <Term id="allowlist">allowlist</Term> is the NAT gateway's address, your <Term id="egress-ip">egress IP</Term>. If that address changes when the gateway is replaced, every call starts failing. The [NAT gateways and egress IPs](/cloud/nat-gateways-and-egress-ips/) lesson shows how to keep it static.
+The partner sees the NAT gateway's public address and a port it picked. It never sees `10.0.1.15`. So the address that goes on a partner's <Term id="allowlist">allowlist</Term>, the list of addresses it accepts calls from, is the NAT gateway's address, your <Term id="egress-ip">egress IP</Term>. If that address changes when the gateway is replaced, every call starts failing. The [NAT gateways and egress IPs](/cloud/nat-gateways-and-egress-ips/) lesson shows how to keep it static.
 
-Your home address works the same way, sometimes twice over. Many internet providers run <Term id="cgnat">carrier-grade NAT</Term>, which puts many customers behind one public address. The router then gets an address from `100.64.0.0/10`, and a site you visit sees an address that your neighbours share.
+Your home address works the same way, sometimes twice over. Many internet providers run <Term id="cgnat">carrier-grade NAT</Term>, which puts many customers behind one public address. The router then often gets an address from `100.64.0.0/10`, a range set aside for carrier-grade NAT, and a site you visit sees an address that your neighbours share.
 
 Try it. Toggle the static egress IP off and on, and watch the partner's allowlist reject and then accept the call.
 
@@ -144,7 +144,7 @@ sudo iptables -t nat -S | grep -E 'MASQUERADE|DNAT'
       options: [
         'They take turns, one connection at a time',
         'The NAT device gives each connection its own public source port and keeps a table to map replies back',
-        'Each laptop gets a different public address from DHCP',
+        'Each laptop gets a different public address from DHCP, the service that hands out addresses',
         'The server sorts replies by laptop name',
       ],
       answer: 1,
@@ -180,5 +180,5 @@ sudo iptables -t nat -S | grep -E 'MASQUERADE|DNAT'
 ## Go deeper
 
 - [RFC 3022, Traditional IP Network Address Translator](https://www.rfc-editor.org/rfc/rfc3022) defines basic NAT and port translation.
-- [RFC 4787, NAT behavioral requirements for unicast UDP](https://www.rfc-editor.org/rfc/rfc4787) sets rules such as the two-minute minimum for UDP mappings.
+- [RFC 4787, NAT behavioral requirements for unicast UDP](https://www.rfc-editor.org/rfc/rfc4787) sets rules such as the two-minute minimum for UDP mappings on most ports.
 - [NAT gateways, Amazon VPC](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html) shows how a cloud NAT gateway maps private addresses to one public address.

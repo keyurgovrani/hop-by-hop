@@ -1,0 +1,183 @@
+---
+title: CI and CD
+description: How a pipeline turns every commit into a tested build, and how far it goes on its own.
+sidebar:
+  order: 2
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="continuous-integration">Continuous integration</Term>, or CI, means every change is merged into the main branch often and checked by a machine each time. CD goes further and takes the checked change toward users. You meet CI the first time a red cross appears next to your pull request, and CD when your merge shows up on staging without anyone running a command.
+
+<FrontendTerms to="npm scripts">
+  A pipeline is a chain of `npm run lint`, `npm test` and `npm run build`, run for you on a clean machine after every push. If one step fails, the chain stops, the same way `npm run lint && npm test` stops at the first error.
+
+  **Where it stops being true.** Your laptop keeps its `node_modules`, its caches and its logged-in tools between runs. A pipeline usually starts from an empty machine each time and has only what the pipeline file installs and the secrets it is given.
+</FrontendTerms>
+
+## How it works
+
+CI exists because merging is painful when branches live for weeks. Two people change the same files, and nobody knows whether the combined code works until someone tries it. When everyone merges small changes every day and a machine checks each one, a break shows up within minutes. The person who caused it still remembers what they changed.
+
+A <Term id="pipeline">pipeline</Term> is the list of steps that runs when something happens in the repository, such as a push or a new pull request. The steps are grouped into <Term id="pipeline-stage">stages</Term>, which run in order. A stage runs only if the stage before it passed. Fast, cheap checks such as lint go first, so a typo fails in thirty seconds instead of after a ten-minute build.
+
+<Flow
+  title="A typical pipeline for a web app"
+  caption="Each stage runs only after the one before it passes. Build makes the artifact that every later stage uses."
+  nodes={[
+    { id: 'push', label: 'Push', detail: 'commit 3f9c2a1' },
+    { id: 'check', label: 'Check', detail: 'lint, unit tests' },
+    { id: 'build', label: 'Build', detail: 'makes the artifact', highlight: true },
+    { id: 'staging', label: 'Deploy to staging', detail: 'automatic' },
+    { id: 'production', label: 'Deploy to production', detail: 'automatic or approved' },
+  ]}
+  edges={[
+    { from: 'push', to: 'check' },
+    { from: 'check', to: 'build', label: 'pass' },
+    { from: 'build', to: 'staging', label: 'artifact' },
+    { from: 'staging', to: 'production', label: 'artifact' },
+  ]}
+/>
+
+The build stage makes a <Term id="build-artifact">build artifact</Term>, the output that later stages use. For a web app it is a folder of bundled files or a container image. The pipeline stores the artifact and passes it along, so the deploy stages ship exactly what the check stages tested. A deploy stage never builds again.
+
+Three terms describe how far the pipeline goes on its own.
+
+| Practice | What happens after a merge | Who decides to release |
+|---|---|---|
+| Continuous integration | The pipeline checks and builds the change | Nobody yet. The change is only proven to work |
+| <Term id="continuous-delivery">Continuous delivery</Term> | The change is built and deployed to staging, ready to release at any time | A person presses a button or approves a step |
+| <Term id="continuous-deployment">Continuous deployment</Term> | Every change that passes goes all the way to production | Nobody. The pipeline decides |
+
+Both CD terms share the same initials, so ask which one people mean. Continuous delivery keeps one human decision before production. Continuous deployment removes it, which only works when the tests are good enough that a passing pipeline means a safe release.
+
+Every CI tool has the same parts under different names.
+
+| Idea | GitHub Actions | GitLab CI | Jenkins |
+|---|---|---|---|
+| The pipeline file | `.github/workflows/*.yml` | `.gitlab-ci.yml` | `Jenkinsfile` |
+| One unit of work | Job | Job | Stage |
+| Ordered groups | Jobs linked with `needs` | Stages | Stages |
+| The machine that runs it | Runner | Runner | Agent |
+
+The file lives in the repository, next to the code. A change to the pipeline goes through the same review as a change to the app.
+
+## See it yourself
+
+Here is a small GitHub Actions pipeline. The `build` job uploads the `dist` folder as an artifact, and the deploy job downloads that same artifact instead of building again.
+
+```yaml title=".github/workflows/ci.yml"
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-dist
+          path: dist/
+
+  deploy-staging:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: dist/
+      - run: ./scripts/deploy.sh dist/
+```
+
+`needs: build` makes the deploy job wait for the build job and skip if it fails. The `if` line keeps pull requests from deploying. GitHub keeps uploaded artifacts for 90 days by default. For builds you may need to redeploy later, teams push a container image to a registry instead, which the [building images in CI](/delivery/building-images-in-ci/) lesson covers.
+
+The GitHub CLI shows recent runs of a pipeline.
+
+```sh frame="terminal" title="List recent pipeline runs"
+gh run list --workflow ci.yml --limit 4
+```
+
+```text
+STATUS  TITLE                    WORKFLOW  BRANCH          EVENT         ID           ELAPSED  AGE
+✓       Add cart badge           CI        main            push          16820311452  2m41s    about 8 minutes ago
+X       Fix price rounding       CI        fix/rounding    pull_request  16820290017  1m12s    about 12 minutes ago
+✓       Update footer links      CI        main            push          16819876530  2m38s    about 1 hour ago
+✓       Bump vite                CI        deps/vite       pull_request  16819702214  2m50s    about 2 hours ago
+```
+
+A tick is a pass and an `X` is a failure. Run `gh run view 16820290017 --log-failed` to print only the log lines of the step that failed.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| Tests pass on your laptop and fail in the pipeline | The pipeline starts clean, so it lacks a file, a tool or a variable your laptop has | The failing step's log, then any file listed in `.gitignore` that the tests need |
+| The pipeline fails on `npm ci` | `package-lock.json` does not match `package.json` | Run `npm install` locally and commit the updated lockfile |
+| Production runs code that staging never ran | The deploy stage rebuilt the app instead of using the artifact | Whether each deploy job downloads the artifact or runs a build |
+| Deploy job was skipped | A job it `needs` failed or was skipped, or its `if` condition was false | The run's graph view in the Actions tab |
+
+## Words to know
+
+<Terms ids={['continuous-integration', 'continuous-delivery', 'continuous-deployment', 'pipeline', 'pipeline-stage', 'build-artifact']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'delivery-or-deployment',
+      question: 'Every merge to `main` reaches staging on its own. A release manager clicks Approve to send it to production. Which practice is this?',
+      options: ['Continuous integration only', 'Continuous delivery', 'Continuous deployment', 'Manual deployment'],
+      answer: 1,
+      explanation: 'The change is always ready to release, and one person still decides when. Continuous deployment would remove that click.',
+    },
+    {
+      id: 'why-artifact',
+      question: 'Why does the deploy job download the artifact instead of running `npm run build` again?',
+      options: [
+        'Downloading is always faster than building',
+        'So that the files deployed are the exact files that were tested',
+        'Deploy jobs cannot run npm',
+        'Artifacts are encrypted and builds are not',
+      ],
+      answer: 1,
+      explanation: 'A second build can differ from the first. Passing the artifact along keeps the tested build and the shipped build the same.',
+    },
+    {
+      id: 'clean-runner',
+      question: 'A test reads `.env.test`, which is in `.gitignore`. It passes locally and fails in CI. Why?',
+      options: [
+        'CI runs tests in a different order',
+        'CI machines block file reads',
+        'The pipeline checks out the repository, and ignored files are not in it',
+        'CI uses an older version of Node',
+      ],
+      answer: 2,
+      explanation: 'The pipeline starts from a clean checkout. Anything that is not committed, or created by a step, does not exist there.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Continuous Delivery, Martin Fowler](https://martinfowler.com/bliki/ContinuousDelivery.html) defines continuous delivery and how it differs from continuous deployment.
+- [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/) explains pipelines, stages, jobs and runners in GitLab.
+- [Pipeline, Jenkins User Documentation](https://www.jenkins.io/doc/book/pipeline/) shows the `Jenkinsfile` and declarative stages.
+- [Workflows, GitHub Docs](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflows) introduces the GitHub Actions version, which the next lesson covers.

@@ -1,0 +1,198 @@
+---
+title: Rotation and revocation
+description: The difference between replacing a credential and killing it, the order of steps that avoids an outage, and why revoking tokens does not stop a stolen key.
+sidebar:
+  order: 10
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Every credential ends one of two ways. You replace it on purpose, which is <Term id="credential-rotation">rotation</Term>, or you kill it because it escaped, which is <Term id="credential-revocation">revocation</Term>. Mixing them up causes outages when you rotate in the wrong order, and false comfort when you revoke the wrong thing.
+
+<FrontendTerms to="changing your password after a breach">
+  When a site you use is breached, you change your password. The site gives you a new one and the old one stops working. That is rotation. Signing out every other device from the account page is revocation of sessions.
+
+  **Where it stops being true.** You type your password yourself, so nothing else breaks when it changes. A service credential is pasted into many programs. Change it in the wrong order and each of those programs fails at once.
+</FrontendTerms>
+
+## How it works
+
+| | Rotation | Revocation |
+|---|---|---|
+| What it does | Issues a new value and retires the old one | Makes the old value stop working now |
+| Issues something new | Yes | No |
+| What breaks | Nothing, if the steps run in order | Every program still using the old value |
+| When to use it | On a schedule, when someone leaves, after a suspected leak | When a credential is being abused, or will never be needed again |
+
+### Rotation without an outage
+
+Most providers let a credential have two valid values at once so you can overlap them. AWS allows two access keys per IAM user for this reason. The order is the same everywhere.
+
+1. Create the new value while the old one still works.
+2. Update every program to use the new value.
+3. Check that nothing still uses the old value. AWS shows a "last used" time for each access key.
+4. Disable the old value, but keep it for a few days. If something breaks, turn it back on and fix that program.
+5. Delete the old value.
+
+Steps 3 and 4 find the cron job nobody remembered. Skip them and that job finds you at 3 a.m.
+
+### Revoking is not always enough
+
+Some credentials make other credentials. An app's private key signs JWTs, and each JWT buys a one-hour [installation access token](/identity/api-keys-and-access-tokens/). An OAuth refresh token buys access tokens. A cloud access key can buy temporary session credentials.
+
+If the parent is stolen, revoking the children does almost nothing. The attacker holds the key and mints a new token a minute later. You must replace the key itself.
+
+<Flow
+  title="A stolen app private key keeps making tokens"
+  caption="Revoking an installation token cuts only the last arrow. The key can sign a new JWT and get a new token straight away."
+  nodes={[
+    { id: 'key', label: 'Stolen private key', detail: 'still valid', highlight: true },
+    { id: 'jwt', label: 'Signed JWT', detail: '10 minutes' },
+    { id: 'token', label: 'New installation token', detail: '1 hour' },
+    { id: 'api', label: 'GitHub API', detail: 'accepts the token' },
+  ]}
+  edges={[
+    { from: 'key', to: 'jwt', label: 'signs' },
+    { from: 'jwt', to: 'token', label: 'buys' },
+    { from: 'token', to: 'api', label: 'calls' },
+  ]}
+/>
+
+For a GitHub App, GitHub keeps only the public half of each private key, and an app can hold up to 25 keys. To replace a stolen key, generate a new one, put it into your app's secret store and deploy, then delete the stolen key. GitHub requires a new key to exist before you delete the last one. Once the stolen key is deleted, its signatures stop working, and the tokens it bought expire within the hour.
+
+The same rule holds for other parents. Revoke an OAuth refresh token and the authorization server should also invalidate the access tokens from the same grant. Leaked SSH keys follow the [replacement steps](/identity/ssh-keys/) on every server that trusts them.
+
+### When a credential has leaked
+
+The order flips when the threat is active.
+
+1. If someone is using it now, revoke first and accept the outage. Exposure costs more than downtime.
+2. Otherwise, rotate fast in the order above, and finish by revoking the old value.
+3. Replace every parent credential, not only the tokens it made.
+4. Read the audit logs for anything the old value did since it could have leaked.
+5. Find every place it was stored or pasted, such as CI secrets, `.env` files and chat, and clean them.
+
+## See it yourself
+
+These AWS CLI commands rotate an IAM user's access key. Start by listing the keys.
+
+```sh frame="terminal" title="List access keys"
+aws iam list-access-keys --user-name ci-deployer
+```
+
+```json
+{
+  "AccessKeyMetadata": [
+    {
+      "UserName": "ci-deployer",
+      "AccessKeyId": "AKIAIOSFODNN7EXAMPLE",
+      "Status": "Active",
+      "CreateDate": "2025-03-02T10:14:09+00:00"
+    }
+  ]
+}
+```
+
+One active key, almost two years old. Create the second key, update the programs, then ask when the old one was last used.
+
+```sh frame="terminal" title="Create a new key and check the old one"
+aws iam create-access-key --user-name ci-deployer
+aws iam get-access-key-last-used --access-key-id AKIAIOSFODNN7EXAMPLE
+```
+
+```json
+{
+  "UserName": "ci-deployer",
+  "AccessKeyLastUsed": {
+    "LastUsedDate": "2026-12-19T08:02:00+00:00",
+    "ServiceName": "s3",
+    "Region": "us-east-1"
+  }
+}
+```
+
+The old key called S3 this morning, so some program still has it. Find that program first. When the old key goes quiet, disable it, wait, then delete it.
+
+```sh frame="terminal" title="Disable, then delete"
+aws iam update-access-key --user-name ci-deployer --access-key-id AKIAIOSFODNN7EXAMPLE --status Inactive
+aws iam delete-access-key --user-name ci-deployer --access-key-id AKIAIOSFODNN7EXAMPLE
+```
+
+Both commands print nothing when they succeed.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A service fails right after a rotation | It still had the old value, and the old value was disabled | Turn the old value back on, update that service, then disable again |
+| New tokens keep appearing after you revoked a leaked one | The parent key or refresh token is still valid | Replace the private key or revoke the refresh token |
+| `LimitExceeded` from `create-access-key` | The user already has two keys | Delete the unused one first |
+| The revocation endpoint returns 200 for a token you mistyped | OAuth revocation answers 200 even for an invalid token | Test the token itself, not the revocation response |
+
+## Words to know
+
+<Terms ids={['credential-rotation', 'credential-revocation', 'credential', 'installation-access-token', 'refresh-token', 'containment']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'stolen-key-tokens',
+      question: 'An app\'s private key leaked. You revoke every installation token it made. Is the app safe?',
+      options: [
+        'Yes, no tokens are left',
+        'No, the key can sign a new JWT and get new tokens. Replace the key and delete the old one',
+        'Yes, installation tokens cannot be recreated',
+        'Only if the app is uninstalled from one repository',
+      ],
+      answer: 1,
+      explanation: 'The key is the parent credential. Until it is deleted, whoever holds it can mint fresh tokens.',
+    },
+    {
+      id: 'rotation-order',
+      question: 'Which order rotates a credential without an outage?',
+      options: [
+        'Delete the old value, create a new one, update programs',
+        'Create a new value, update programs, check the old one is unused, disable it, then delete it',
+        'Disable the old value, then see what breaks',
+        'Update programs, then create the new value',
+      ],
+      answer: 1,
+      explanation: 'The old value keeps working until every program uses the new one, and disabling before deleting gives you a way back.',
+    },
+    {
+      id: 'active-abuse',
+      question: 'An attacker is calling your API with a leaked key right now. What comes first?',
+      options: [
+        'Schedule a rotation for next week',
+        'Revoke the key now, even if some programs break',
+        'Rewrite git history',
+        'Email the attacker',
+      ],
+      answer: 1,
+      explanation: 'With active abuse, stopping the attacker outweighs keeping every program up. Fix the broken programs after.',
+    },
+    {
+      id: 'rotate-vs-revoke',
+      question: 'What does rotation do that revocation does not?',
+      options: [
+        'It makes the old value stop working',
+        'It issues a new value to replace the old one',
+        'It deletes audit logs',
+        'It works only for passwords',
+      ],
+      answer: 1,
+      explanation: 'Revocation only kills the old value. Rotation also hands out a replacement, so programs keep working.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Update access keys, AWS IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/id-credentials-access-keys-update.html) gives the rotation order with console and CLI steps.
+- [Managing private keys for GitHub Apps](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps) covers adding a new key and deleting a compromised one.
+- [RFC 7009, OAuth 2.0 token revocation](https://www.rfc-editor.org/rfc/rfc7009) defines the revocation endpoint and what revoking a refresh token does.

@@ -17,7 +17,7 @@ Most of the code you ship, somebody else wrote. Supply chain security means know
 <FrontendTerms to="node_modules">
   You add five packages and `node_modules` fills with eight hundred. Each of them runs inside your app, and some run install scripts on your laptop the moment you install them.
 
-  **Where it stops being true.** `node_modules` only shows npm packages. A build tool can carry its own copies of libraries inside one bundled file. A CLI you download is one compiled binary. A container base image brings operating system packages. None of these show up in your lockfile.
+  **Where it stops being true.** `node_modules` only shows npm packages. A build tool can carry its own copies of libraries inside one bundled file. A command-line tool you download is one compiled binary. A container base image brings operating system packages. None of these show up in your lockfile.
 </FrontendTerms>
 
 ## How it works
@@ -63,14 +63,14 @@ A fix can also arrive for one CPU architecture before another. Code that runs na
   ]}
 />
 
-A <Term id="lockfile">lockfile</Term>, `package-lock.json` for npm, records the exact version, download URL and checksum of every package in the tree. Commit it. Run `npm ci` in CI, which installs exactly what the lockfile says, fails when it disagrees with `package.json` and never rewrites it. Without a lockfile, a new transitive version can enter a build that nobody reviewed.
+A <Term id="lockfile">lockfile</Term>, `package-lock.json` for npm, records the exact version, download URL and checksum of every package in the tree. Commit it. Run `npm ci` in CI, your automated build pipeline. It installs exactly what the lockfile says, fails when it disagrees with `package.json` and never rewrites it. Without a lockfile, a new transitive version can enter a build that nobody reviewed.
 
 <Term id="typosquatting">Typosquatting</Term> is publishing a harmful package under a name one typo away from a popular one. Copy package names from the project's own docs. Before you add a package, check its registry page for a linked source repository, its publisher and its history. Read new names in lockfile diffs during review.
 
 Malicious versions of real packages also get published, usually after a maintainer account is taken over. They tend to be found and pulled within days. A <Term id="minimum-release-age">minimum release age</Term> makes your installs skip versions younger than a set time.
 
 ```ini title=".npmrc"
-# npm: only install versions published more than 3 days ago.
+# npm 11.10 or newer: only install versions published more than 3 days ago.
 min-release-age=3
 ```
 
@@ -83,7 +83,7 @@ minimumReleaseAgeExclude:
 
 Install scripts are the other common path in. Setting `ignore-scripts=true` stops npm from running the scripts packages declare, at the cost of breaking the few packages that build native code at install.
 
-Last, keep an <Term id="sbom">SBOM</Term>, a software bill of materials, for everything you ship. It lists every component and version in a standard format, SPDX or CycloneDX. When a new CVE lands, you search your SBOMs instead of every repository. The lesson on [image security](/containers/image-security/) covers SBOMs for images.
+Last, keep an <Term id="sbom">SBOM</Term>, a software bill of materials, for everything you ship. It lists every component and version in a standard format, SPDX or CycloneDX. When a new CVE, the public id for a known flaw, is published, you search your SBOMs instead of every repository. The lesson on [image security](/containers/image-security/) covers SBOMs for images.
 
 ## See it yourself
 

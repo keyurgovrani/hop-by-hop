@@ -43,7 +43,7 @@ An <Term id="iam-policy">IAM policy</Term> is a JSON document of rules. Each rul
 
 An <Term id="iam-role">IAM role</Term> is an identity with policies attached but no password and no long-lived key. Nobody logs in as a role. A principal assumes it, which means asking for temporary credentials that act as the role for an hour or so. Programs should run as roles, because a key that expires on its own is much less dangerous to leak.
 
-A role has two policies that answer different questions. Its permissions policy, like the one above, says what the role may do. Its <Term id="trust-policy">trust policy</Term> says who may assume it, for example "the EC2 service" or "the CI system".
+A role has two policies that answer different questions. Its permissions policy, like the one above, says what the role may do. Its <Term id="trust-policy">trust policy</Term> says who may assume it, for example "the EC2 service", which runs AWS virtual machines, or "the CI system".
 
 Policies attach in two places. An identity-based policy hangs on the principal and says what that principal may do. A <Term id="resource-based-policy">resource-based policy</Term> hangs on the resource, such as a bucket policy, and names which principals may touch it.
 

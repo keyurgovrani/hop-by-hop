@@ -22,7 +22,7 @@ import Quiz from '@components/Quiz.tsx';
 
 ## How it works
 
-You write configuration in HCL, Terraform's own language. A provider is a plugin that knows one cloud's API, such as `hashicorp/aws`. A resource block describes one thing to create.
+You write configuration in HCL, the HashiCorp Configuration Language that Terraform reads. A provider is a plugin that knows one cloud's API, such as `hashicorp/aws`. A resource block describes one thing to create.
 
 ```hcl title="main.tf"
 terraform {
@@ -89,7 +89,7 @@ State can hold secrets, such as a database password Terraform set. Protect the s
 | Idea | AWS | Google Cloud | Azure |
 |---|---|---|---|
 | Provider for Terraform | `hashicorp/aws` | `hashicorp/google` | `hashicorp/azurerm` |
-| The cloud's own IaC tool | CloudFormation | Infrastructure Manager | Bicep |
+| The cloud's own infrastructure as code tool | CloudFormation | Infrastructure Manager | Bicep |
 
 Terraform also has an open-source fork, OpenTofu, that reads the same files.
 
@@ -124,12 +124,13 @@ Terraform will perform the following actions:
       + bucket                  = (known after apply)
       + ignore_public_acls      = true
       + restrict_public_buckets = true
+      ...
     }
 
 Plan: 2 to add, 0 to change, 0 to destroy.
 ```
 
-Read the last line first. Any number in "to destroy" deserves a careful look before you apply. `(known after apply)` marks values the cloud picks, such as the ARN.
+Read the last line first. Any number in "to destroy" deserves a careful look before you apply. `(known after apply)` marks values the cloud picks, such as the ARN, the Amazon Resource Name that identifies the bucket.
 
 Later, someone turns off one switch in the console. A refresh-only plan shows it.
 
@@ -140,16 +141,16 @@ terraform plan -refresh-only
 ```text
 Note: Objects have changed outside of Terraform
 
-Terraform detected the following changes made outside of Terraform since the last "terraform apply":
+Terraform detected the following changes made outside of Terraform since the last "terraform apply" which may have affected this plan:
 
   # aws_s3_bucket_public_access_block.assets has changed
   ~ resource "aws_s3_bucket_public_access_block" "assets" {
       ~ block_public_policy     = true -> false
         id                      = "example-shop-assets"
-        # (3 unchanged attributes hidden)
+        ...
     }
 
-This is a refresh-only plan, so Terraform will not take any actions to undo these.
+This is a refresh-only plan, so Terraform will not take any actions to undo these. If you were expecting these changes then you can apply this plan to record the updated values in the Terraform state without changing any remote objects.
 ```
 
 `true -> false` is the change made by hand. A normal `terraform apply` would set it back to `true`. The [audit logs](/cloud/audit-logs/) lesson shows how to find who changed it.

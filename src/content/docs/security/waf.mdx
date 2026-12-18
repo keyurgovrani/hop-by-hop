@@ -11,7 +11,7 @@ import Terms from '@components/Terms.astro';
 import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 
-A <Term id="waf">WAF</Term>, or web application firewall, reads each HTTP request and blocks the ones that look like attacks before they reach your app. It usually runs on the CDN or the load balancer. Frontend engineers meet it as a `403 Forbidden` on a request that works locally, often a large form post or a rich-text body full of HTML.
+A <Term id="waf">WAF</Term>, or web application firewall, reads each HTTP request and blocks the ones that look like attacks before they reach your app. It usually runs on the CDN, the content delivery network that serves your site from servers near your users, or on the load balancer. Frontend engineers meet it as a `403 Forbidden` on a request that works locally, often a large form post or a rich-text body full of HTML.
 
 <FrontendTerms to="ESLint">
   ESLint reads your code and flags patterns that tend to be bugs, using rule sets other people maintain, such as `eslint:recommended`. A WAF reads requests and blocks patterns that tend to be attacks, also using rule sets other people maintain.
@@ -49,7 +49,7 @@ Writing attack patterns yourself is slow and easy to get wrong. A <Term id="mana
 
 | Idea | AWS | Google Cloud | Azure |
 |---|---|---|---|
-| The WAF configuration | Web ACL, also called a protection pack | Cloud Armor security policy | WAF policy |
+| The WAF configuration | Web ACL, short for web access control list, also called a protection pack | Cloud Armor security policy | WAF policy |
 | Vendor-written rules | AWS Managed Rules rule groups | Preconfigured WAF rules | Managed rule sets |
 
 ### Rule order
@@ -115,8 +115,10 @@ First, find out who sent the 403. Look at the response headers and body.
 
 ```sh frame="terminal" title="Inspect the 403"
 curl -si -X POST https://shop.example.com/api/import \
-  -H 'content-type: application/json' --data @big-import.json | head -n 6
+  -H 'content-type: application/json' --data @big-import.json | head -n 5
 ```
+
+This sample shows the kind of headers a Cloudflare block returns. It is an illustration, not a captured response, so your headers and their order will differ.
 
 ```text
 HTTP/2 403

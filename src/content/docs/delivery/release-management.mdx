@@ -1,0 +1,173 @@
+---
+title: Release management
+description: Version numbers, tags and release branches, and how a hotfix reaches an old release through a cherry-pick.
+sidebar:
+  order: 10
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Figure from '@components/Figure.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Release management is how a team names what it ships and keeps older shipped versions fixable. Each release gets a version number and a tag in git, and some teams keep a branch per release. You meet it when a customer reports a bug in version 2.4 while `main` is already on its way to 2.6, and someone has to get a fix into 2.4 without shipping everything else.
+
+<FrontendTerms to="package.json versions">
+  You already read version numbers every day. `"react": "^19.2.0"` in `package.json` trusts that any 19.x release after 19.2.0 will not break your code. That promise is semantic versioning, and your own releases can make it too.
+
+  **Where it stops being true.** npm stores each published version forever and never lets it change. In your own repository, a version is just a git tag, and a tag can be deleted and pointed somewhere else unless you protect it.
+</FrontendTerms>
+
+## How it works
+
+### Versions
+
+<Term id="semantic-versioning">Semantic versioning</Term> writes a version as `MAJOR.MINOR.PATCH`, such as `2.4.1`. You raise the major number for a change that breaks the people who use your code, the minor number for a new feature that breaks nobody, and the patch number for a bug fix that breaks nobody. A version with a suffix, such as `3.0.0-beta.1`, is a pre-release, which sorts before `3.0.0` and signals that it is not stable. Once a version is released, its contents must never change. A fix always gets a new number.
+
+Semantic versioning matters most for libraries and APIs that other code depends on. A web app that deploys from `main` many times a day often uses the date or the commit instead, because no one installs it by version.
+
+### Tags
+
+A <Term id="git-tag">git tag</Term> is a name fixed to one commit, such as `v2.4.0`. An annotated tag also stores who made it, when, and a message, so use annotated tags for releases. A GitHub release is a page built on a tag, with notes and downloadable files. Pipelines often start a release build when a tag matching `v*` is pushed.
+
+### Release branches and hotfixes
+
+A team that only ever runs the newest version does not need more than `main`. A team that supports several versions at once, such as a library, a mobile app or software that customers host themselves, cuts a <Term id="release-branch">release branch</Term>. The branch, for example `release/2.4`, starts from `main` when 2.4 is ready. From then on it only takes fixes, while `main` moves on to new features.
+
+A <Term id="hotfix">hotfix</Term> is an urgent fix to a version that is already released. The safe order is to fix `main` first, then copy the fix to the release branch with a <Term id="cherry-pick">cherry-pick</Term>. A cherry-pick applies the change from one commit onto another branch as a new commit. Fixing `main` first means the next release cannot bring the bug back.
+
+<Figure title="A hotfix moving from main to a release branch" caption="The release branch starts at 2.4.0. The fix lands on main first, then a cherry-pick copies it to release/2.4, which is tagged 2.4.1.">
+  <svg viewBox="0 0 640 200" width="640" height="200">
+    <defs>
+      <marker id="rm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+        <path class="hbh-arrowhead" d="M0 0L10 5L0 10z" />
+      </marker>
+    </defs>
+    <g>
+      <path class="hbh-edge" d="M20 60H620" />
+      <path class="hbh-edge" d="M180 60Q180 150 230 150H620" />
+      <circle class="hbh-box" cx="80" cy="60" r="8" />
+      <circle class="hbh-box" cx="180" cy="60" r="8" />
+      <circle class="hbh-box" cx="290" cy="60" r="8" />
+      <circle class="hbh-box hbh-box--accent" cx="430" cy="60" r="8" />
+      <circle class="hbh-box" cx="560" cy="60" r="8" />
+      <circle class="hbh-box" cx="260" cy="150" r="8" />
+      <circle class="hbh-box hbh-box--accent" cx="500" cy="150" r="8" />
+      <path class="hbh-edge hbh-edge--accent" d="M436 68L494 140" marker-end="url(#rm-arrow)" />
+      <text class="hbh-text" x="620" y="44" text-anchor="end">main</text>
+      <text class="hbh-text" x="620" y="180" text-anchor="end">release/2.4</text>
+      <text class="hbh-text--muted" x="430" y="40" text-anchor="middle">fix 9d1e7b3</text>
+      <text class="hbh-text" x="260" y="180" text-anchor="middle">v2.4.0</text>
+      <text class="hbh-text" x="500" y="180" text-anchor="middle">v2.4.1</text>
+      <text class="hbh-text--muted" x="476" y="104" text-anchor="start">cherry-pick -x</text>
+    </g>
+  </svg>
+</Figure>
+
+Cherry-picks have two costs. The copied commit gets a new hash, so git does not know the two commits are the same change. And when the release branch and `main` have drifted far apart, the fix may not apply cleanly. The `-x` flag adds a line to the message that names the original commit, so you can always trace one to the other. Keep release branches short-lived and the number you support small.
+
+## See it yourself
+
+Cut a release branch, tag the release and push both.
+
+```sh frame="terminal" title="Cut and tag a release"
+git switch -c release/2.4 main
+git tag -a v2.4.0 -m "shop-web 2.4.0"
+git push origin release/2.4 v2.4.0
+```
+
+Later, a rounding bug is fixed on `main` in commit `9d1e7b3`. Copy it to the release branch.
+
+```sh frame="terminal" title="Cherry-pick a fix onto the release branch"
+git switch release/2.4
+git cherry-pick -x 9d1e7b3
+```
+
+```text
+[release/2.4 4a7c2e9] Fix rounding of cart totals
+ Date: Thu Dec 17 14:02:11 2026 +0000
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+```
+
+The new commit is `4a7c2e9`, not `9d1e7b3`. Its message now ends with the line that `-x` added.
+
+```sh frame="terminal" title="Read the copied commit's message"
+git log -1 --format=%B
+```
+
+```text
+Fix rounding of cart totals
+
+(cherry picked from commit 9d1e7b3c5a0f2e8d4b6a1c7e3f9d0b2a8c4e6f1a)
+```
+
+Tag the patch release and publish it on GitHub with notes built from the merged pull requests.
+
+```sh frame="terminal" title="Tag and publish 2.4.1"
+git tag -a v2.4.1 -m "shop-web 2.4.1"
+git push origin release/2.4 v2.4.1
+gh release create v2.4.1 --generate-notes --verify-tag
+```
+
+```text
+https://github.com/example-org/shop-web/releases/tag/v2.4.1
+```
+
+`--verify-tag` makes the command fail if the tag does not exist on the remote, so the release always points at a pushed commit.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A bug fixed in 2.4.1 is back in 2.5.0 | The fix went only to the release branch and never to `main` | `git branch --contains <fix-commit>` for both branches |
+| The cherry-pick stops with a conflict | The release branch and `main` changed the same lines differently | The conflicting files. Fix them, then `git cherry-pick --continue` |
+| Two people get different code for the same version | The tag was moved or recreated after release | Compare the commit each copy of the tag points at, then protect release tags |
+| A release workflow did not run | The pushed tag does not match the workflow's tag pattern, or only the branch was pushed | `git ls-remote --tags origin` and the workflow's `on.push.tags` |
+
+## Words to know
+
+<Terms ids={['semantic-versioning', 'git-tag', 'release-branch', 'hotfix', 'cherry-pick']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'which-number',
+      question: 'Your component library adds an optional `size` prop and changes nothing else. The last release was 3.2.5. What is the next version?',
+      options: ['3.2.6', '3.3.0', '4.0.0', '3.2.5-size'],
+      answer: 1,
+      explanation: 'A new feature that breaks nobody raises the minor number, and the patch number goes back to 0.',
+    },
+    {
+      id: 'fix-main-first',
+      question: 'Why fix `main` first and then cherry-pick to `release/2.4`, rather than the other way round?',
+      options: [
+        'Git cannot cherry-pick from a release branch',
+        'So the fix is already in every future release and the bug cannot come back',
+        'Release branches cannot hold new commits',
+        'Tags only work on main',
+      ],
+      answer: 1,
+      explanation: 'Future releases are cut from `main`. A fix that only lives on an old release branch is lost the next time you cut one.',
+    },
+    {
+      id: 'retag',
+      question: 'A bug is found right after tagging `v2.4.0`. What should you do?',
+      options: [
+        'Delete the tag and tag the fixed commit as `v2.4.0`',
+        'Release the fix as `v2.4.1`',
+        'Rename the tag to `v2.4.0-final`',
+        'Edit the release notes',
+      ],
+      answer: 1,
+      explanation: 'A released version must never change. Someone may already have the old 2.4.0, and moving the tag gives two different 2.4.0s.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Semantic Versioning 2.0.0](https://semver.org/) is the full specification, including pre-releases and precedence.
+- [git-cherry-pick, Git documentation](https://git-scm.com/docs/git-cherry-pick) explains cherry-picks and the `-x` option.
+- [About releases, GitHub Docs](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) shows how releases build on git tags.

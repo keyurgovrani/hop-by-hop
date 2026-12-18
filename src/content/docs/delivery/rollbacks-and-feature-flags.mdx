@@ -1,0 +1,175 @@
+---
+title: Rollbacks and feature flags
+description: Two ways to undo a bad change, going back to the previous release or switching a feature off, and what each one costs.
+sidebar:
+  order: 8
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Every team ships a bad release sooner or later. What matters then is how fast you can undo it. There are two tools. A <Term id="rollback">rollback</Term> puts the whole previous release back. A <Term id="feature-flag">feature flag</Term> switches off one feature inside the current release without deploying anything. You meet both when an alert fires right after a deploy and someone asks whether to roll back or flip the flag.
+
+<FrontendTerms to="git revert and a config toggle">
+  A rollback is like `git revert` on a whole release. A feature flag is like an `if (config.newCheckout)` around a component, where the config lives on a server you can change in seconds.
+
+  **Where it stops being true.** `git revert` changes only code. A real release also changed things outside the code, such as database tables and messages already sent, and a rollback cannot take those back.
+</FrontendTerms>
+
+## How it works
+
+### Rolling back
+
+Each release you deploy keeps a numbered record. Kubernetes keeps a <Term id="rollout-revision">revision</Term> for each change to a Deployment, and Helm keeps one per upgrade. Rolling back tells the system to deploy an earlier revision again. It is a new rollout toward old code, and it uses the same [rollout strategy](/delivery/rollout-strategies/) as any other release.
+
+How you roll back depends on how you deploy.
+
+| How you deploy | How you roll back |
+|---|---|
+| `kubectl apply` | `kubectl rollout undo deployment/<name>` |
+| Helm | `helm rollback <release>`, which goes to the revision before the current one |
+| GitOps with Argo CD or Flux | Revert the commit in the deploy repository. A `kubectl` rollback would count as drift and be undone |
+| A static frontend on a CDN | Point the site back at the previous build's files, which only works if you kept them |
+
+Rollbacks have one hard limit, which is data. If release 42 added a database column and started writing to it, going back to release 41 leaves the column and its data behind. If release 42 renamed a column, release 41 crashes because its column is gone. So teams change databases in small steps that both versions can live with: add the new column first, ship code that uses it, and remove the old column in a later release. Each step can then be rolled back alone.
+
+### Feature flags
+
+A flag separates two things that used to happen together. A deploy puts code on the servers. A release lets users see it. With a flag, you deploy the new checkout switched off, then turn it on for staff, then for 10% of users, then for everyone. If something goes wrong, you turn it off. Nobody waits for a build or a rollout.
+
+<Flow
+  title="Releasing a feature with a flag"
+  caption="The code ships switched off. The flag, not the deploy, decides who sees it. The last step deletes the flag."
+  nodes={[
+    { id: 'deploy', label: 'Deploy', detail: 'flag off for everyone' },
+    { id: 'staff', label: 'On for staff' },
+    { id: 'share', label: 'On for 10% of users' },
+    { id: 'all', label: 'On for everyone' },
+    { id: 'remove', label: 'Remove the flag', detail: 'delete the old code path', highlight: true },
+  ]}
+  edges={[
+    { from: 'deploy', to: 'staff' },
+    { from: 'staff', to: 'share' },
+    { from: 'share', to: 'all' },
+    { from: 'all', to: 'remove' },
+  ]}
+/>
+
+Flags are used for more than releases. Pete Hodgson's article on martinfowler.com sorts them into four kinds, and the kind tells you how long a flag should live.
+
+| Kind | What it does | How long it lives |
+|---|---|---|
+| Release flag | Hides unfinished or untested code until it is ready | A week or two after full release |
+| Experiment flag | Splits users for an A/B test | Until the test ends |
+| Ops flag | Turns off an expensive feature under load, as a kill switch | Can stay for years |
+| Permission flag | Gives some users a feature, such as a paid plan | As long as the product does |
+
+Every flag has a cost while it lives. Each one doubles the paths through the code it guards, and two flags in the same place make four. Tests have to cover both sides, and readers have to work out which side runs in production. Old release flags are the worst, because the off side is dead code that nobody tests any more. Turning one off years later, by mistake, brings back behaviour nobody remembers.
+
+So treat release flags as short-lived. Write the removal task when you create the flag, give it an end date, and delete the flag and the old code path soon after the feature reaches everyone.
+
+## See it yourself
+
+A flag check in the frontend is an ordinary `if`. The flag client below is an example. Every flag service has a call like it.
+
+```tsx title="Checkout.tsx"
+export function Checkout({ user }: { user: User }) {
+  const useNewCheckout = flags.isEnabled('new-checkout', { userId: user.id });
+  return useNewCheckout ? <NewCheckout /> : <LegacyCheckout />;
+}
+```
+
+Passing the user's id lets the flag service put the same user in the same group on every visit, so nobody flips between versions.
+
+To roll back a Deployment, look at its history first, then undo.
+
+```sh frame="terminal" title="Roll back a Deployment"
+kubectl rollout history deployment/shop-web -n shop
+kubectl rollout undo deployment/shop-web -n shop
+```
+
+```text
+deployment.apps/shop-web
+REVISION  CHANGE-CAUSE
+12        <none>
+13        <none>
+14        <none>
+
+deployment.apps/shop-web rolled back
+```
+
+`undo` with no `--to-revision` goes back one step, here to revision 13. The rollback itself becomes revision 15, because it is a new rollout. Run `kubectl rollout status` afterwards to see it finish.
+
+With Helm, the release history has the same idea.
+
+```sh frame="terminal" title="Roll back a Helm release"
+helm rollback shop-web -n shop
+```
+
+```text
+Rollback was a success! Happy Helming!
+```
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| The app crashes after a rollback with a missing column error | The newer release changed the database in a way the old code cannot read | The migrations that shipped with the newer release |
+| A rollback in a GitOps cluster is undone within minutes | The agent restored the version in git | Revert the commit in the deploy repository instead |
+| Turning a flag off did not remove the feature for some users | Their clients cached the flag value, or the flag is evaluated at build time | The flag client's refresh interval and where the flag is read |
+| An old feature reappears after a config change | A release flag that should have been deleted was switched off | The flag's age and owner, then delete it and its dead code path |
+
+## Words to know
+
+<Terms ids={['rollback', 'feature-flag', 'release-flag', 'kill-switch', 'rollout-revision']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'flag-or-rollback',
+      question: 'A new recommendations panel, behind a flag, slows every product page. The rest of the release is fine. What is the fastest safe fix?',
+      options: [
+        'Roll back the whole release',
+        'Turn the flag off',
+        'Scale up the database',
+        'Revert the commit and rebuild',
+      ],
+      answer: 1,
+      explanation: 'The flag removes just the bad feature in seconds and keeps the rest of the release. A rollback would also undo the good changes.',
+    },
+    {
+      id: 'column-rename',
+      question: 'Release 42 renamed a database column. You roll back to release 41. What happens?',
+      options: [
+        'Everything works, since rollbacks restore the database',
+        'Release 41 fails because the column it expects no longer exists',
+        'Kubernetes refuses the rollback',
+        'The flag service renames the column back',
+      ],
+      answer: 1,
+      explanation: 'A rollback replaces code, not data. Change schemas in steps that both versions can survive so a rollback stays safe.',
+    },
+    {
+      id: 'old-flag-cost',
+      question: 'Why is a release flag that has been fully on for a year a risk?',
+      options: [
+        'Flag services charge per flag',
+        'Its off path is untested dead code that someone can switch back on by mistake',
+        'It slows the build',
+        'It leaks user ids',
+      ],
+      answer: 1,
+      explanation: 'Every flag keeps two code paths alive. Once a release is done, delete the flag and the old path.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Feature Toggles (aka Feature Flags), martinfowler.com](https://martinfowler.com/articles/feature-toggles.html) by Pete Hodgson explains the four kinds of flag and their carrying cost.
+- [Deployments, Kubernetes documentation](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) covers `kubectl rollout undo` and revision history.
+- [helm rollback, Helm docs](https://helm.sh/docs/helm/helm_rollback/) describes rolling a release back to a previous revision.

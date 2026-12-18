@@ -1,0 +1,205 @@
+---
+title: Tracing
+description: Spans, trace ids and the traceparent header, and how OpenTelemetry, Jaeger and Grafana Tempo let you follow one request across services.
+sidebar:
+  order: 4
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Figure from '@components/Figure.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="trace">trace</Term> is the record of one request as it passes through every service on its way. It shows which services the request touched, in what order, and how long each one took. You reach for it when an API call is slow and five services sit behind it, and nobody knows which one is slow.
+
+<FrontendTerms to="the Network tab waterfall">
+  The Network tab draws one bar per request, placed on a timeline, so you see what ran in parallel and what waited. A trace draws the same kind of waterfall, but for the work inside the servers after your request left the browser.
+
+  **Where it stops being true.** The browser sees every request it makes. A trace only covers services that are instrumented, meaning they run tracing code, and that pass the trace id along. One service that drops the id splits the trace in two.
+</FrontendTerms>
+
+## How it works
+
+### Spans and ids
+
+A trace is made of <Term id="span">spans</Term>. A span is one unit of work, such as "shop-api handles POST /orders" or "SELECT from orders". Each span records a name, a start time, an end time, a status and some attributes, such as the HTTP route.
+
+Every span carries three ids. The <Term id="trace-id">trace id</Term> is the same for every span in the request. The span id is unique to the span. The parent id points at the span that called it. The first span has no parent and is called the root span. Tracing tools use the parent ids to draw the spans as a tree.
+
+<Figure title="A trace for one checkout request drawn as a waterfall" caption="Each bar is a span. Indented bars are children of the bar above. The partner call takes most of the 900 ms.">
+  <svg viewBox="0 0 600 210" width="600" height="210">
+    <g>
+      <text class="hbh-text--muted" x="10" y="20">0 ms</text>
+      <text class="hbh-text--muted" x="560" y="20" text-anchor="end">900 ms</text>
+      <rect class="hbh-box" x="160" y="32" width="400" height="26" rx="4" />
+      <text class="hbh-text" x="10" y="50">shop-web</text>
+      <text class="hbh-text--muted" x="170" y="50">POST /checkout, 900 ms</text>
+      <rect class="hbh-box" x="175" y="72" width="380" height="26" rx="4" />
+      <text class="hbh-text" x="22" y="90">shop-api</text>
+      <text class="hbh-text--muted" x="185" y="90">POST /orders, 860 ms</text>
+      <rect class="hbh-box" x="185" y="112" width="40" height="26" rx="4" />
+      <text class="hbh-text" x="34" y="130">postgres</text>
+      <text class="hbh-text--muted" x="232" y="130">INSERT, 20 ms</text>
+      <rect class="hbh-box hbh-box--accent" x="230" y="152" width="320" height="26" rx="4" />
+      <text class="hbh-text" x="34" y="170">payments-partner</text>
+      <text class="hbh-text--muted" x="240" y="170">POST /charges, 720 ms</text>
+      <path class="hbh-edge" d="M160 196h400" />
+    </g>
+  </svg>
+</Figure>
+
+### Passing the id along
+
+For spans from different services to join one trace, each service must send the trace id to the next one. This is <Term id="context-propagation">context propagation</Term>. Over HTTP the standard header is <Term id="traceparent">traceparent</Term>, defined by the Trace Context specification from the W3C, the World Wide Web Consortium that also writes HTML and CSS standards.
+
+```text title="A traceparent header"
+traceparent: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01
+```
+
+It has four parts split by hyphens. `00` is the version. The next 32 hex characters are the trace id. The 16 after that are the parent id, the span that made this call. The last part, `01`, means the caller chose to record this trace.
+
+<Sequence
+  client:visible
+  title="One trace id travels with a checkout request"
+  caption="Each service reads traceparent, starts its own span under that parent, and sends a new traceparent with its own span id to the next service."
+  actors={[
+    { id: 'web', label: 'shop-web' },
+    { id: 'api', label: 'shop-api' },
+    { id: 'partner', label: 'payments-partner' },
+    { id: 'backend', label: 'Tracing backend' },
+  ]}
+  messages={[
+    { from: 'web', to: 'api', label: 'POST /orders, traceparent 00-0af7...-a1b2...-01', note: 'shop-web starts the root span and creates the trace id. It sends the trace id and its own span id in traceparent.' },
+    { from: 'api', to: 'partner', label: 'POST /charges, traceparent 00-0af7...-c3d4...-01', note: 'shop-api starts a child span. The trace id stays the same. The parent part is now the shop-api span id.' },
+    { from: 'partner', to: 'api', label: '200 OK after 720 ms', note: 'The partner answers. shop-api ends its span for the outgoing call and records 720 ms.' },
+    { from: 'api', to: 'backend', label: 'Export spans', note: 'Each service sends its finished spans in the background. The backend joins them by trace id into one tree.' },
+  ]}
+/>
+
+### Sampling
+
+Recording every request costs storage. Most setups keep a <Term id="sampling">sample</Term>, such as 10 percent of traces, and the trace flags say whether a request is in the sample. Some setups keep all traces with errors and only a share of the healthy ones. That choice is why the exact request a user reports is sometimes not there.
+
+### The tools
+
+<Term id="opentelemetry">OpenTelemetry</Term>, often shortened to OTel, is the open standard and set of libraries that create spans and send them out. It sends data in a format called OTLP, the OpenTelemetry Protocol. It covers logs and metrics too. An OpenTelemetry Collector is an optional service that receives this data and forwards it to one or more backends.
+
+<Term id="jaeger">Jaeger</Term> is an open-source tracing backend with its own web UI. You search by service, operation, duration or tags, or paste a trace id, and it draws the waterfall.
+
+<Term id="tempo">Grafana Tempo</Term> is a tracing backend that you read through Grafana, next to your Prometheus charts and Loki logs. It has its own query language, <Term id="traceql">TraceQL</Term>.
+
+```text title="TraceQL queries in Grafana"
+{ resource.service.name = "shop-api" && span:duration > 2s }
+{ resource.service.name = "shop-api" && status = error }
+{ span.http.status_code >= 500 }
+```
+
+The first finds slow spans from `shop-api`. The second finds failed spans. The third finds spans that returned any 5xx status.
+
+## See it yourself
+
+Run Jaeger on your laptop. Port 16686 is the web UI, and 4317 and 4318 receive OTLP data.
+
+```sh frame="terminal" title="Start Jaeger locally"
+docker run --rm --name jaeger \
+  -p 16686:16686 -p 4317:4317 -p 4318:4318 \
+  cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+```
+
+Now trace a Node.js service without changing its code. The OpenTelemetry auto-instrumentation package wraps common libraries such as `http` and Express.
+
+```sh frame="terminal" title="Run a Node.js service with tracing"
+npm install @opentelemetry/api @opentelemetry/auto-instrumentations-node
+export OTEL_SERVICE_NAME=shop-api
+export OTEL_TRACES_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+node --require @opentelemetry/auto-instrumentations-node/register server.js
+```
+
+Send a request with a trace id you choose, so you can find it again.
+
+```sh frame="terminal" title="Send a request with a known trace id"
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -H 'traceparent: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01' \
+  http://localhost:3000/orders/1042
+```
+
+```text
+200
+```
+
+Open `http://localhost:16686`, paste `0af7651916cd43dd8448eb211c80319c` into the trace id search, and the trace opens. Your service's span names `b7ad6b7169203331` as its parent. No service recorded that parent span, because curl only sent the header, so Jaeger flags it as missing.
+
+If your browser code adds `traceparent` to a cross-origin `fetch()`, the browser first sends a CORS preflight. The API must list `traceparent` in `Access-Control-Allow-Headers`, or the browser blocks the call. See [Same-origin policy, CORS and CSP](/security/same-origin-cors-csp/).
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A trace stops at one service | That service, or a proxy in front of it, does not forward `traceparent` | Whether the next service receives the header, with `curl -v` or a log line |
+| Two traces for one request | A hop started a new trace instead of continuing the old one | The propagation setting of each service's tracing library, and whether both use the W3C format |
+| The request a user reports is missing | It was not in the sample | The sampling rate, and whether errors are always kept |
+| Spans appear with the wrong order or negative gaps | The machines' clocks disagree | Time sync on the hosts |
+| The browser shows a CORS error after tracing was added | The API does not allow the `traceparent` request header | `Access-Control-Allow-Headers` on the preflight response |
+
+## Words to know
+
+<Terms ids={['trace', 'span', 'trace-id', 'context-propagation', 'traceparent', 'sampling', 'opentelemetry', 'jaeger', 'tempo', 'traceql']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'find-slow-hop',
+      question: 'A checkout takes 900 ms. The trace shows the payments-partner span at 720 ms. What do you know?',
+      options: [
+        'The database is slow',
+        'Most of the time is spent waiting on the partner call',
+        'The browser is slow',
+        'The trace is broken',
+      ],
+      answer: 1,
+      explanation: 'A span covers the time spent on its work, including waiting for a reply. 720 of 900 ms sit in the partner span.',
+    },
+    {
+      id: 'same-trace-id',
+      question: 'Which value is the same in every span of one request?',
+      options: ['The span id', 'The parent id', 'The trace id', 'The duration'],
+      answer: 2,
+      explanation: 'The trace id ties all spans of one request together. Span ids and parent ids change at each step.',
+    },
+    {
+      id: 'split-trace',
+      question: 'Traces for checkout end at the ingress and start again at shop-api with a new trace id. What is the likely cause?',
+      options: [
+        'Sampling is set to 100 percent',
+        'The ingress drops or does not forward the traceparent header',
+        'Jaeger is out of disk',
+        'shop-api uses HTTP/2',
+      ],
+      answer: 1,
+      explanation: 'Without the incoming traceparent, shop-api has no parent to join, so it starts a fresh trace.',
+    },
+    {
+      id: 'cors-traceparent',
+      question: 'After you add `traceparent` to a cross-origin `fetch()`, calls fail with a CORS error. Why?',
+      options: [
+        'traceparent is a forbidden header name',
+        'The custom header triggers a preflight, and the API does not allow it',
+        'Trace ids must be sent in the body',
+        'The browser blocks all hex values',
+      ],
+      answer: 1,
+      explanation: 'A non-safelisted header causes a preflight. The server must list it in `Access-Control-Allow-Headers`.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Traces, OpenTelemetry](https://opentelemetry.io/docs/concepts/signals/traces/) explains spans, span context and context propagation.
+- [Trace Context, W3C](https://www.w3.org/TR/trace-context/) defines the `traceparent` header field by field.
+- [Getting started, Jaeger](https://www.jaegertracing.io/docs/latest/getting-started/) runs Jaeger in one container.
+- [TraceQL, Grafana Tempo](https://grafana.com/docs/tempo/latest/traceql/) introduces the query language for Tempo.

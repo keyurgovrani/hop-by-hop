@@ -1,0 +1,185 @@
+---
+title: A partner asks for your IP
+description: Finding the address your calls really leave from, and why the partner needs one that never changes.
+sidebar:
+  order: 2
+---
+
+import Flow from '@components/Flow.astro';
+import Term from '@components/Term.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Your team signs up with a payment partner. Their setup guide says: "Send us the IP address your servers call from, and we will add it to our allowlist." Someone looks up the shop's address, sends `203.0.113.50`, and the first test call from `shop-api` fails.
+
+## What you see
+
+The `shop-api` logs show the partner's answer.
+
+```text title="shop-api log"
+POST https://payments.example.org/v2/charges 403
+{"error":"forbidden","message":"Source address 203.0.113.25 is not on the allowlist for this account."}
+```
+
+The partner says it allowlisted `203.0.113.50`, exactly as asked. Your call arrived from `203.0.113.25`.
+
+## The first guess, and why it is wrong
+
+The first guess is that the partner made a typo, or has not saved the change yet. The address in the error tells you otherwise. `203.0.113.50` is where the shop **listens**, the address `shop.example.com` resolves to. Traffic coming in to you arrives there. Traffic going out from you takes a different road and leaves from a different address.
+
+An <Term id="allowlist">allowlist</Term> on the partner's side checks the **source** address of each call it receives. So the address that matters is your egress address, the one your calls carry when they leave your network.
+
+## How to find the real cause
+
+1. Look up the address you sent. It belongs to the front door, here an edge server of the CDN, the content delivery network in front of the shop.
+
+   ```sh frame="terminal" title="Where the shop listens"
+   dig +short shop.example.com
+   ```
+
+   ```text
+   203.0.113.50
+   ```
+
+   This answer tells you nothing about outbound calls. A CDN or load balancer only receives traffic. It never makes your server's calls for it.
+
+2. Ask from inside the workload that makes the call. A public echo service replies with the source address it saw.
+
+   ```sh frame="terminal" title="Where calls leave from"
+   kubectl exec -n shop deploy/shop-api -- curl -s https://checkip.amazonaws.com
+   ```
+
+   ```text
+   203.0.113.25
+   ```
+
+   That matches the partner's error. Running the same `curl` on your laptop would show your home or office address instead, which is why you must run it from the pod.
+
+3. Find what owns that address. Pods in private subnets reach the internet through a <Term id="nat-gateway">NAT gateway</Term>, a cloud service that does network address translation for private machines, so list them.
+
+   ```sh frame="terminal" title="List the NAT gateways"
+   aws ec2 describe-nat-gateways \
+     --filter Name=vpc-id,Values=vpc-0abc1234 \
+     --query 'NatGateways[].{Id:NatGatewayId,Public:NatGatewayAddresses[0].PublicIp}'
+   ```
+
+   ```json
+   [
+       {
+           "Id": "nat-0abc1234def567890",
+           "Public": "203.0.113.25"
+       },
+       {
+           "Id": "nat-0def5678abc123456",
+           "Public": "203.0.113.26"
+       }
+   ]
+   ```
+
+   There are two, one per availability zone. A pod in the other zone leaves from `203.0.113.26`.
+
+4. Check that each address is static, meaning it stays yours until you release it.
+
+   ```sh frame="terminal" title="Is the address reserved"
+   aws ec2 describe-addresses --public-ips 203.0.113.25 203.0.113.26 \
+     --query 'Addresses[].{Ip:PublicIp,Allocation:AllocationId}'
+   ```
+
+   ```json
+   [
+       {
+           "Ip": "203.0.113.25",
+           "Allocation": "eipalloc-0a1b2c3d4e5f60718"
+       },
+       {
+           "Ip": "203.0.113.26",
+           "Allocation": "eipalloc-0f9e8d7c6b5a40312"
+       }
+   ]
+   ```
+
+   An allocation id means each one is an Elastic IP address, reserved to your account. It survives node replacements, cluster upgrades and redeploys.
+
+## The fix
+
+Send the partner both NAT gateway addresses, `203.0.113.25` and `203.0.113.26`, and ask them to remove `203.0.113.50`. Note in your infrastructure code that the two Elastic IPs are on a partner's list, so nobody releases them during a cleanup.
+
+Plan for changes before they happen. If you add a third zone or a second NAT address, send the new address to the partner and wait for confirmation before traffic uses it.
+
+If step 3 had found no NAT gateway, look at where the pods run. Pods on nodes with their own public addresses leave from the node's address, and that address changes each time the cluster replaces a node. Move those nodes into private subnets behind a NAT gateway with a static address first. Only then is there an address worth sending.
+
+## Why it happened
+
+Requests in and calls out use two separate paths through your network. The partner only ever sees the outbound one.
+
+<Flow
+  title="Inbound and outbound traffic leave and arrive at different addresses"
+  caption="Browsers reach shop-api through the CDN at 203.0.113.50. Calls from shop-api to the partner leave through a NAT gateway at 203.0.113.25."
+  nodes={[
+    { id: 'browser', label: 'Browser' },
+    { id: 'edge', label: 'CDN edge', detail: '203.0.113.50, inbound' },
+    { id: 'lb', label: 'Load balancer' },
+    { id: 'pod', label: 'shop-api pod', detail: '10.0.12.40', highlight: true },
+    { id: 'nat', label: 'NAT gateway', detail: '203.0.113.25, outbound' },
+    { id: 'partner', label: 'payments-partner', detail: 'checks the source address' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'edge', label: 'request in' },
+    { from: 'edge', to: 'lb' },
+    { from: 'lb', to: 'pod' },
+    { from: 'pod', to: 'nat', label: 'call out' },
+    { from: 'nat', to: 'partner', label: 'source 203.0.113.25' },
+  ]}
+  boundaries={[{ id: 'vpc', label: 'VPC, 10.0.0.0/16', nodes: ['lb', 'pod', 'nat'] }]}
+/>
+
+The NAT gateway rewrites the private source address `10.0.12.40` to its own public one on the way out. The partner can only allowlist what it sees, so it needs the NAT gateway's address. It also needs that address to be static. An address that changes on the next node replacement would break the allowlist without warning.
+
+## Lessons behind this case
+
+- [IP allowlisting](/security/ip-allowlisting/) explains inbound and outbound allowlists and why the address must be static.
+- [NAT gateways and egress IPs](/cloud/nat-gateways-and-egress-ips/) shows how private machines reach the internet and how to fix the egress address.
+- [NAT](/network/nat/) covers source address translation and what the other side sees.
+- [Ingress and egress](/network/ingress-and-egress/) names the two directions of traffic.
+- [DNS](/network/dns/) explains what `dig` returned in step 1.
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'which-address',
+      question: 'A partner wants to allowlist the address your backend calls it from. Which command gives that address?',
+      options: [
+        '`dig +short shop.example.com` on your laptop',
+        '`curl -s https://checkip.amazonaws.com` on your laptop',
+        '`curl -s https://checkip.amazonaws.com` inside the pod that makes the call',
+        '`kubectl get pods -o wide`',
+      ],
+      answer: 2,
+      explanation: 'Only the workload that makes the call leaves through the same egress path. `dig` gives the inbound address, your laptop has its own exit, and `-o wide` shows private pod addresses.',
+    },
+    {
+      id: 'two-gateways',
+      question: 'Calls to the partner work from some pods and get 403 from others. What is the most likely reason?',
+      options: [
+        'The partner rate limits by pod',
+        'Each zone has its own NAT gateway, and the partner allowlisted only one of their addresses',
+        'Some pods have the wrong DNS settings',
+        'The CDN is caching the partner\'s answers',
+      ],
+      answer: 1,
+      explanation: 'Each NAT gateway has its own public address. Pods leave through the gateway in their zone, so the partner needs every address.',
+    },
+    {
+      id: 'node-address',
+      question: 'Your pods leave the cluster from their node\'s public address. Why is that a poor address to send a partner?',
+      options: [
+        'Node addresses are private',
+        'The address changes whenever the cluster replaces the node',
+        'Partners cannot allowlist single addresses',
+        'Node addresses do not appear in the source field',
+      ],
+      answer: 1,
+      explanation: 'Nodes come and go during upgrades and scaling. An allowlist needs an address you reserve and keep, such as a NAT gateway\'s Elastic IP.',
+    },
+  ]}
+/>

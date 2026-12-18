@@ -47,7 +47,7 @@ Clients connect to the load balancer's address. The load balancer picks a health
 
 Load balancers come in two kinds, named after the network layer they read, as the [layers lesson](/network/layers/) explains.
 
-A layer 4 load balancer reads only addresses and ports. It forwards whole TCP or UDP connections and never looks inside them, so it works for any protocol, including databases and raw TLS. Every request on one connection goes to the same backend.
+A layer 4 load balancer reads only addresses and ports. It forwards whole TCP or UDP connections and never looks inside them. TCP and UDP, the Transmission Control Protocol and the User Datagram Protocol, carry almost all traffic. So a layer 4 load balancer works for any protocol on top of them, including databases and raw TLS, the encryption behind HTTPS. Every request on one connection goes to the same backend.
 
 A layer 7 load balancer speaks HTTP. It ends the client's connection, reads each request, and can route on the host, the path, a header or a cookie. It can send `/api` to one group of servers and `/` to another. It is a reverse proxy, as covered in the [proxies lesson](/network/proxies/), so it adds `X-Forwarded-For` and can answer with its own error pages.
 
@@ -91,7 +91,7 @@ Each cloud names its two kinds differently.
 | Layer 4, TCP and UDP | Network Load Balancer | Network Load Balancer, proxy or passthrough | Azure Load Balancer |
 | The group of backends | Target group | Backend service | Backend pool |
 
-The [cloud load balancers lesson](/cloud/cloud-load-balancers/) covers listeners, target groups and where a WAF attaches.
+The [cloud load balancers lesson](/cloud/cloud-load-balancers/) covers listeners, target groups and where a WAF, a web application firewall, attaches.
 
 ## See it yourself
 

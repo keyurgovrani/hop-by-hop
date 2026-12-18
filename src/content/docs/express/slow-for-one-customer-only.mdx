@@ -1,0 +1,150 @@
+---
+title: Slow for one customer only
+description: A proxy in one customer's network forces HTTP/1.1, the browser queues requests six at a time, and every round trip adds to the wait.
+sidebar:
+  order: 9
+---
+
+import Flow from '@components/Flow.astro';
+import Term from '@components/Term.astro';
+import Quiz from '@components/Quiz.tsx';
+
+One customer says the order dashboard takes six seconds to load, while everyone else sees it in under one second. Your servers show nothing unusual, and the dashboard makes 60 API calls when it opens, one per widget.
+
+## What you see
+
+The customer sends a screenshot of the Network panel in DevTools. Every request returns `200`, and each one is fast once it starts. But the waterfall, the chart of when each request ran, looks like a staircase. Requests start in small groups, and each group waits for the one before it. Hovering over a late request shows most of its time spent in `Stalled`.
+
+## The first guess, and why it is wrong
+
+The first guess is the server. Perhaps this customer's account triggers a slow query. But your API logs show the same 40 milliseconds per request for this customer as for everyone else. The time is spent before the request reaches you. The requests are waiting in the customer's own browser.
+
+## How to find the real cause
+
+1. Ask the customer for a HAR file, a JSON record of every request the page made, exported from the Network panel. Then count which HTTP version each request used.
+
+   ```sh frame="terminal" title="Protocol per request"
+   jq -r '.log.entries[].response.httpVersion | ascii_downcase' customer.har | sort | uniq -c
+   ```
+
+   ```text
+     74 http/1.1
+   ```
+
+   Every request used HTTP/1.1. Your CDN, the content delivery network in front of the shop, and your load balancer speak <Term id="http-2">HTTP/2</Term>, and a HAR from your own laptop shows `http/2.0` on every request. Something between the customer and you speaks only HTTP/1.1.
+
+2. Measure the time the API calls spent waiting. In a HAR, `blocked` is the time a request sat in the queue waiting for a connection, and `wait` is the time from sending it to the first byte of the answer.
+
+   ```sh frame="terminal" title="Queue time against answer time"
+   jq '[.log.entries[] | select(.request.url | test("/api/widgets/"))]
+     | {count: length,
+        avg_blocked_ms: (map(.timings.blocked) | add / length | floor),
+        avg_wait_ms: (map(.timings.wait) | add / length | floor)}' customer.har
+   ```
+
+   ```json
+   {
+     "count": 60,
+     "avg_blocked_ms": 1810,
+     "avg_wait_ms": 402
+   }
+   ```
+
+   Each widget call waits almost two seconds in the queue and only 0.4 seconds for its answer. The time goes to waiting for a free connection.
+
+3. Ask the customer to run one `curl` from their network, and run the same one from yours. `-w` prints timings after the request.
+
+   ```sh frame="terminal" title="Run on the customer's network"
+   curl -so /dev/null -w 'http=%{http_version} connect=%{time_connect} ttfb=%{time_starttransfer}\n' \
+     https://shop.example.com/api/health
+   ```
+
+   ```text
+   http=1.1 connect=0.188 ttfb=0.401
+   ```
+
+   ```text title="The same command on your network"
+   http=2 connect=0.011 ttfb=0.052
+   ```
+
+   From the customer, one request takes 0.4 seconds to start answering, because their office is far from your servers and their traffic passes a proxy. Their IT team confirms the proxy: a <Term id="secure-web-gateway">secure web gateway</Term> that inspects TLS and speaks only HTTP/1.1 to browsers.
+
+## The fix
+
+Fix what you control first, because it helps every customer behind a slow path.
+
+- Replace the 60 widget calls with one call, such as `GET /api/dashboard`, that returns every widget's data. One request needs one round trip, whatever the protocol.
+- Load widgets below the fold only when the reader scrolls to them.
+- Serve static files from the CDN with long cache lifetimes, so return visits fetch only API data.
+
+Then ask the customer's IT team to let HTTP/2 through the gateway for `shop.example.com`, or to skip inspection for it. They may say no, which is why your own fix comes first.
+
+After the change, the customer's dashboard makes one API call. Even at 0.4 seconds per round trip it loads in about a second.
+
+## Why it happened
+
+Over HTTP/1.1, a connection carries one request at a time, and Chrome opens at most six connections to one host. The seventh request waits until one of the six finishes. Over HTTP/2, the browser sends all 60 requests at once on a single connection, which is called <Term id="multiplexing">multiplexing</Term>.
+
+<Flow
+  title="One customer's path to shop.example.com"
+  caption="The customer's gateway speaks HTTP/1.1 to the browser, so the browser runs six requests at a time. Each round trip from that network takes about 0.4 seconds."
+  nodes={[
+    { id: 'browser', label: 'Customer browser', detail: '6 connections, 1 request each', highlight: true },
+    { id: 'gateway', label: 'Customer gateway', detail: 'HTTP/1.1 only' },
+    { id: 'edge', label: 'CDN edge', detail: 'speaks HTTP/2' },
+    { id: 'api', label: 'shop-api', detail: '40 ms per request' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'gateway', label: 'HTTP/1.1' },
+    { from: 'gateway', to: 'edge', label: 'about 0.4 s per round trip' },
+    { from: 'edge', to: 'api' },
+  ]}
+  boundaries={[{ id: 'customer', label: 'Customer network', nodes: ['browser', 'gateway'] }]}
+/>
+
+The numbers multiply. 60 requests in groups of six make ten rounds. Each round costs one round trip, about 0.4 seconds, so the widgets alone need four seconds. On your network the round trip is 0.05 seconds, and the same ten rounds would take half a second, so nobody on your team noticed. A long round-trip time turns a request count that seems fine into a slow page.
+
+## Lessons behind this case
+
+- [HTTP](/network/http/) covers HTTP/1.1 connection limits and HTTP/2 multiplexing.
+- [Performance and latency](/operations/performance-and-latency/) explains round trips, request queueing and reading a waterfall.
+- [Routing and gateways](/network/routing-and-gateways/) explains round-trip time and latency by distance.
+- [Zero trust and secure web gateways](/security/secure-web-gateways/) explains the gateways that sit in customer networks.
+- [CDNs and the edge](/network/cdn/) covers caching static files close to readers.
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'stalled-meaning',
+      question: 'Most of a request\'s time shows as `Stalled` in DevTools, and the protocol is HTTP/1.1. What is the likely reason?',
+      options: [
+        'The server is slow to answer',
+        'Six connections to the host are already busy, so the request waits for one',
+        'DNS failed and was retried',
+        'The certificate is invalid',
+      ],
+      answer: 1,
+      explanation: 'On HTTP/1.1 Chrome opens at most six connections per host, and each carries one request at a time. Extra requests queue in the browser.',
+    },
+    {
+      id: 'round-trip-math',
+      question: 'A page makes 30 requests over HTTP/1.1, six at a time, and each round trip takes 0.3 seconds. About how long do the requests take?',
+      options: ['0.3 seconds', '1.5 seconds', '9 seconds', '30 seconds'],
+      answer: 1,
+      explanation: '30 requests in groups of six make five rounds. Five rounds of 0.3 seconds is about 1.5 seconds.',
+    },
+    {
+      id: 'best-fix',
+      question: 'Which change helps this customer even if their gateway never allows HTTP/2?',
+      options: [
+        'Adding more servers behind the load balancer',
+        'Combining the 60 widget calls into one API call',
+        'Raising the server\'s timeout',
+        'Turning off the CDN',
+      ],
+      answer: 1,
+      explanation: 'The server is not the bottleneck. Fewer requests means fewer rounds, and each round costs a full round trip.',
+    },
+  ]}
+/>

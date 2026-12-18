@@ -1,0 +1,182 @@
+---
+title: API keys and access tokens
+description: Personal access tokens, broad versus fine-grained scopes, Basic auth, and how an app turns its private key into a one-hour token.
+sidebar:
+  order: 6
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+Scripts, CI jobs and integrations cannot click through a login page, so they prove who they are with a string sent on every call, such as an <Term id="api-key">API key</Term> or a token. You create these strings yourself, paste them into config and forget them, which is why they are behind so many leaks. This lesson is about choosing the narrowest one that does the job.
+
+<FrontendTerms to="the npm token in your .npmrc">
+  An `.npmrc` line like `//registry.npmjs.org/:_authToken=...` lets npm publish as you without a password prompt. That is a personal access token. Anyone who copies the line can publish as you too.
+
+  **Where it stops being true.** An npm token is usually scoped to one registry. A broad code-host token can reach every repository you can reach, in every organisation you belong to.
+</FrontendTerms>
+
+## How it works
+
+A <Term id="personal-access-token">personal access token</Term> is a token a person creates to act as themselves from a script. It carries your access, cut down by whatever limits you set when you create it. GitHub has two kinds, and the difference between them is what to get right.
+
+| | Classic token, prefix `ghp_` | Fine-grained token, prefix `github_pat_` |
+|---|---|---|
+| Owner | You, across every organisation you belong to | One resource owner, a user or one organisation |
+| Repositories | Every repository you can reach | A chosen list, or all repositories of that one owner |
+| Permissions | Broad scopes. `repo` grants full access to all public and private repositories | Named permissions per area, such as contents read and pull requests write |
+| Expiry | Optional | Optional, and an organisation can set a maximum lifetime |
+
+A <Term id="fine-grained-token">fine-grained token</Term> answers four questions. Who owns what it touches, which repositories, which permissions, and until when. A token that a release script uses to read one repository's contents can then do nothing else if it leaks. A classic token with `repo` scope for the same job can read and push to every private repository in every organisation you belong to. Prefer fine-grained tokens, and give every token an expiry date.
+
+The prefix tells you what a leaked string is. GitHub marks each kind. `ghp_` is a classic personal token, `github_pat_` a fine-grained one, `gho_` an OAuth token and `ghs_` an app installation token. Other providers do the same, which is how secret scanners spot them.
+
+### Basic auth
+
+<Term id="basic-auth">Basic auth</Term> is the oldest HTTP scheme. The client joins a username and a password with a colon, base64 encodes the result and sends it as `Authorization: Basic` followed by that value. Many APIs and git over HTTPS accept a token in the password slot. Base64 is an encoding, so anyone who sees the header can decode the token. Send Basic auth only over HTTPS, and never log the header.
+
+### App installation tokens
+
+A personal token acts as a person, so it breaks when that person leaves. An app acts as itself. On GitHub, an app is registered once and installed on an organisation or on chosen repositories. Each installation has an id. The app holds three things: its app id or client id, the installation id, and a private key that only it has. Together they produce an <Term id="installation-access-token">installation access token</Term> that lives one hour.
+
+<Sequence
+  client:visible
+  title="An app turns its private key into a one-hour token"
+  caption="The private key never leaves the app. It only signs a ten-minute JWT, which buys a one-hour token limited to the installation."
+  actors={[
+    { id: 'app', label: 'deploy-bot server' },
+    { id: 'github', label: 'GitHub API' },
+  ]}
+  messages={[
+    { from: 'app', to: 'app', label: 'Sign a JWT', note: 'The JWT holds iss, the app client id or app id, plus iat and an exp at most 10 minutes ahead. It is signed with the private key using RS256, an RSA signature over a SHA-256 hash.' },
+    { from: 'app', to: 'github', label: 'POST installation token', note: 'POST /app/installations/INSTALLATION_ID/access_tokens with the JWT as a bearer token. The body can narrow repositories and permissions.' },
+    { from: 'github', to: 'app', label: 'ghs_ token, 1 hour', note: 'GitHub checks the signature with the public key it stored when the key was made, then issues a token for that installation only.' },
+    { from: 'app', to: 'github', label: 'API call with token', note: 'The token works for the next hour and only on what the installation was granted.' },
+  ]}
+/>
+
+The token can never have more than the app's own permissions. If it leaks, it is dead within the hour. The private key is the long-lived part, and the lesson on [rotation and revocation](/identity/rotation-and-revocation/) explains why that key needs its own plan.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Long-lived key a program can hold | IAM user access key | Service account key | Client secret on an app registration |
+| Short-lived token it should use instead | Temporary credentials from assuming a role | Short-lived service account token | Access token from Microsoft Entra ID |
+
+## See it yourself
+
+Ask the GitHub API what a classic token can do. The `x-oauth-scopes` header lists its scopes.
+
+```sh frame="terminal" title="Read a classic token's scopes"
+curl -sI https://api.github.com/user -H "Authorization: Bearer $GITHUB_TOKEN" | grep -i '^x-oauth-scopes'
+```
+
+```text
+x-oauth-scopes: read:org, repo, workflow
+```
+
+`repo` and `workflow` mean this token can push code and change CI in every private repository you can reach. Fine-grained tokens and apps have permissions instead of scopes. On any response, the `x-accepted-github-permissions` header lists the permissions that endpoint needs.
+
+Ask for an installation token limited to one repository and one permission.
+
+```sh frame="terminal" title="Request an installation token"
+curl -s -X POST https://api.github.com/app/installations/12345678/access_tokens \
+  -H "Authorization: Bearer $APP_JWT" \
+  -d '{"repositories":["shop-web"],"permissions":{"contents":"read"}}'
+```
+
+```json
+{
+  "token": "ghs_EXAMPLEEXAMPLEEXAMPLEEXAMPLE",
+  "expires_at": "2026-12-19T10:20:00Z",
+  "permissions": { "contents": "read" },
+  "repository_selection": "selected"
+}
+```
+
+`expires_at` is one hour away, and `repository_selection` is `selected`, so the token reaches only `shop-web`. Last, see how little Basic auth hides.
+
+```sh frame="terminal" title="Decode a Basic auth header"
+echo 'Y2ktYm90OmdocF9FWEFNUExFRVhBTVBMRUVYQU1QTEU=' | base64 --decode
+```
+
+```text
+ci-bot:ghp_EXAMPLEEXAMPLEEXAMPLE
+```
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| 404 for a private repository the token should reach | The API hides what the token cannot see. A fine-grained token may not list this repository | The token's repository list and resource owner |
+| 403 with "Resource not accessible by integration" | The app installation token lacks a permission this call needs | The `x-accepted-github-permissions` header on the response |
+| A script fails on a fixed date with 401 | The token expired | The expiry date, then replace it with one that has an expiry and a calendar reminder |
+| An app's calls start failing after exactly an hour | It fetched one installation token and kept it | Request a new token before `expires_at` |
+| A token works for your repositories but not your company's | The organisation requires SSO authorization or blocks classic tokens | The organisation's token policy and the token's SSO status |
+
+## Words to know
+
+<Terms ids={['api-key', 'personal-access-token', 'fine-grained-token', 'basic-auth', 'installation-access-token', 'bearer-token', 'least-privilege']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'release-script-token',
+      question: 'A release script only reads tags from one repository. Which token fits best?',
+      options: [
+        'A classic token with `repo` scope and no expiry',
+        'A fine-grained token for that one repository with contents read and a 90-day expiry',
+        'Your password in Basic auth',
+        'A classic token with `admin:org` scope',
+      ],
+      answer: 1,
+      explanation: 'A fine-grained token names the owner, the repository, the permission and the expiry. If it leaks, it reads one repository until it expires.',
+    },
+    {
+      id: 'installation-token-parts',
+      question: 'What does an app need to get an installation access token?',
+      options: [
+        'A user\'s password and the app id',
+        'The app id or client id, the installation id, and a JWT signed with the app\'s private key',
+        'Only the installation id',
+        'A classic token with the `app` scope',
+      ],
+      answer: 1,
+      explanation: 'The private key signs a short JWT naming the app. The JWT plus the installation id buys a one-hour token.',
+    },
+    {
+      id: 'basic-auth-safe',
+      question: 'Is a token sent with Basic auth protected by the base64 encoding?',
+      options: [
+        'Yes, base64 is encryption',
+        'Only if the token is longer than 40 characters',
+        'No, anyone who sees the header can decode it. HTTPS is what protects it in transit',
+        'Yes, if the username is empty',
+      ],
+      answer: 2,
+      explanation: 'Base64 is reversible by anyone. Only TLS keeps the header private on the wire.',
+    },
+    {
+      id: 'leaked-ghs',
+      question: 'A string starting with `ghs_` shows up in a public build log. How worried should you be about that string alone?',
+      options: [
+        'Very, it never expires',
+        'It is an installation token and expires within an hour of being issued, but check what made it',
+        'Not at all, `ghs_` strings are public',
+        'It is a classic token, so revoke your account',
+      ],
+      answer: 1,
+      explanation: 'Installation tokens die after an hour. The bigger question is whether the private key that mints them is safe.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Managing your personal access tokens, GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) compares classic and fine-grained tokens.
+- [Generating an installation access token for a GitHub App](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app) shows the request and the one-hour lifetime.
+- [Generating a JSON Web Token for a GitHub App](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app) lists the JWT claims and the ten-minute limit.
+- [About authentication to GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-authentication-to-github) lists the token prefixes.

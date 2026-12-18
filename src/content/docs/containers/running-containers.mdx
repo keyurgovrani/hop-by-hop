@@ -13,7 +13,7 @@ import Quiz from '@components/Quiz.tsx';
 
 `docker run` turns an image into a running container. A handful of other commands let you watch it, step inside it and find out why it stopped. These are the commands you reach for when "it works locally" and the container on the server does not.
 
-<FrontendTerms to="npm run start and the browser console">
+<FrontendTerms to="npm run start and .env">
   `npm run start` starts your app in a terminal, `.env` gives it settings, and the terminal shows what it prints. `docker run` does all three for a container. The `-e` flag replaces `.env`, and `docker logs` replaces the terminal output.
 
   **Where it stops being true.** When you close the terminal, `npm run start` stops. A container started with `-d` keeps running in the background, and Docker can start it again after a crash or a reboot, which your terminal never does.

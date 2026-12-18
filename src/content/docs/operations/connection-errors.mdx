@@ -1,0 +1,212 @@
+---
+title: Connection errors
+description: Refused, timed out, reset, name not resolved and certificate errors, what each one proves and what it rules out.
+sidebar:
+  order: 8
+interchange: [network]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Figure from '@components/Figure.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Some requests fail before any HTTP status code exists. The connection itself fails, and you get a short error such as `ECONNREFUSED` or `ERR_CONNECTION_TIMED_OUT`. Each of these names one step that failed, and each one also proves that every earlier step worked. Read them that way and they tell you where to look.
+
+<FrontendTerms to="TypeError: Failed to fetch">
+  In the browser, every one of these errors reaches your code as the same `TypeError: Failed to fetch`. The real reason is printed in the DevTools Console and Network tab, such as `net::ERR_CONNECTION_REFUSED`. Node.js gives you the reason on `error.code`.
+
+  **Where it stops being true.** A CORS block also shows up as "Failed to fetch", but there the connection worked and the browser threw away the response. Check the Console message before you assume a network problem.
+</FrontendTerms>
+
+## How it works
+
+A request goes through steps in a fixed order. First the client looks up the name in <Term id="dns">DNS</Term>. Then it opens a TCP connection with the <Term id="three-way-handshake">three-way handshake</Term>. For HTTPS it runs the <Term id="tls-handshake">TLS handshake</Term>. Only then does it send the HTTP request. Each error below belongs to one step.
+
+<Figure title="Three ways a TCP connection fails" caption="Refused: the host answers with a reset because nothing listens. Timed out: no answer ever comes back. Reset: the connection opened, then one side killed it.">
+  <svg viewBox="0 0 600 310" width="600" height="310">
+    <g>
+      <text class="hbh-text" x="10" y="18">Refused</text>
+      <rect class="hbh-box" x="10" y="28" width="100" height="56" rx="4" />
+      <text class="hbh-text" x="60" y="61" text-anchor="middle">Client</text>
+      <rect class="hbh-box hbh-box--accent" x="490" y="28" width="100" height="56" rx="4" />
+      <text class="hbh-text" x="540" y="61" text-anchor="middle">Server</text>
+      <path class="hbh-edge" d="M110 45H482" />
+      <polygon class="hbh-arrowhead" points="490,45 480,40 480,50" />
+      <text class="hbh-edge-label" x="300" y="40" text-anchor="middle">SYN to port 8080</text>
+      <path class="hbh-edge" d="M490 70H118" />
+      <polygon class="hbh-arrowhead" points="110,70 120,65 120,75" />
+      <text class="hbh-edge-label" x="300" y="65" text-anchor="middle">RST, nothing listens here</text>
+    </g>
+    <g>
+      <text class="hbh-text" x="10" y="118">Timed out</text>
+      <rect class="hbh-box" x="10" y="128" width="100" height="56" rx="4" />
+      <text class="hbh-text" x="60" y="161" text-anchor="middle">Client</text>
+      <rect class="hbh-box hbh-box--accent" x="260" y="128" width="80" height="56" rx="4" />
+      <text class="hbh-text" x="300" y="161" text-anchor="middle">Firewall</text>
+      <rect class="hbh-box" x="490" y="128" width="100" height="56" rx="4" />
+      <text class="hbh-text" x="540" y="161" text-anchor="middle">Server</text>
+      <path class="hbh-edge" d="M110 145H252" />
+      <polygon class="hbh-arrowhead" points="260,145 250,140 250,150" />
+      <text class="hbh-edge-label" x="185" y="140" text-anchor="middle">SYN, SYN, SYN</text>
+      <text class="hbh-text--muted" x="300" y="202" text-anchor="middle">dropped, no reply ever comes</text>
+    </g>
+    <g>
+      <text class="hbh-text" x="10" y="228">Reset</text>
+      <rect class="hbh-box" x="10" y="238" width="100" height="56" rx="4" />
+      <text class="hbh-text" x="60" y="271" text-anchor="middle">Client</text>
+      <rect class="hbh-box hbh-box--accent" x="490" y="238" width="100" height="56" rx="4" />
+      <text class="hbh-text" x="540" y="271" text-anchor="middle">Server</text>
+      <path class="hbh-edge" d="M110 255H482" />
+      <polygon class="hbh-arrowhead" points="490,255 480,250 480,260" />
+      <text class="hbh-edge-label" x="300" y="250" text-anchor="middle">request on an open connection</text>
+      <path class="hbh-edge" d="M490 280H118" />
+      <polygon class="hbh-arrowhead" points="110,280 120,275 120,285" />
+      <text class="hbh-edge-label" x="300" y="275" text-anchor="middle">RST, connection killed</text>
+    </g>
+  </svg>
+</Figure>
+
+### The five errors
+
+**Name not resolved.** DNS had no address for the name. No packet was sent to the server at all, so the server, the firewall and the port are all ruled out. Check the spelling, the DNS record, and which resolver the machine uses. Inside a cluster, check that the short name matches a Service in the right namespace.
+
+**Connection refused.** The client sent a SYN, the first handshake packet, and the host answered with a <Term id="tcp-reset">TCP reset</Term> straight away. That reply proves DNS worked and that packets reach the host and come back. What is left: usually nothing listens on that port. The app is down, it listens on another port, or it listens only on `127.0.0.1` inside its container. A firewall rule set to reject, instead of silently drop, also produces a refusal.
+
+**Connection timed out.** The client sent SYNs and nothing ever came back. This proves only that DNS worked. Something on the path silently drops the packets, usually a <Term id="firewall">firewall</Term> or <Term id="security-group">security group</Term>. A private address that is not reachable from where you are looks the same. Timeouts take long because the client keeps retrying before it gives up.
+
+**Connection reset.** The connection opened and then one side, or a box in the middle, sent a reset. That rules out DNS, routing and a closed port. Look at the server crashing mid-request, a proxy or load balancer closing idle connections, or a connection kept open longer than the server's keep-alive timeout.
+
+**Certificate error.** TCP worked and the TLS handshake failed because the client does not trust the server's certificate. The network is ruled out. The certificate is expired, issued for another name, or signed by an authority the client's <Term id="trust-store">trust store</Term> does not know. A corporate proxy doing <Term id="tls-inspection">TLS inspection</Term> causes the last one often.
+
+### The same errors under different names
+
+| Step that failed | Chrome | curl | Node.js `error.code` |
+|---|---|---|---|
+| Name not resolved | `ERR_NAME_NOT_RESOLVED` | `(6) Could not resolve host` | `ENOTFOUND` |
+| Refused | `ERR_CONNECTION_REFUSED` | `(7) Failed to connect ... Couldn't connect to server` | `ECONNREFUSED` |
+| Timed out | `ERR_CONNECTION_TIMED_OUT` | `(28) ... Timeout was reached` | `ETIMEDOUT` |
+| Reset | `ERR_CONNECTION_RESET` | `(56) Recv failure: Connection reset by peer` | `ECONNRESET` |
+| Certificate | `NET::ERR_CERT_DATE_INVALID`, `NET::ERR_CERT_AUTHORITY_INVALID` | `(60) SSL certificate problem` | `CERT_HAS_EXPIRED`, `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` |
+
+## See it yourself
+
+Reproduce three of them on your own machine with `curl`.
+
+```sh frame="terminal" title="Refused: a port where nothing listens"
+curl -sS http://127.0.0.1:3999/
+```
+
+```text
+curl: (7) Failed to connect to 127.0.0.1 port 3999 after 0 ms: Couldn't connect to server
+```
+
+`after 0 ms` is the signature of a refusal. The answer came back at once.
+
+```sh frame="terminal" title="Not resolved: a name that does not exist"
+curl -sS https://no-such-host.example/
+```
+
+```text
+curl: (6) Could not resolve host: no-such-host.example
+```
+
+No address, so curl never tried to connect.
+
+```sh frame="terminal" title="Timed out: an address that never answers"
+curl -sS --connect-timeout 3 https://10.255.255.1/
+```
+
+```text
+curl: (28) Failed to connect to 10.255.255.1 port 443 after 3004 ms: Timeout was reached
+```
+
+The time matches the `--connect-timeout` value. Without that flag, the wait would be much longer.
+
+Node.js puts the same answer on `error.code`.
+
+```sh frame="terminal" title="The same refusal in Node.js"
+node -e "fetch('http://127.0.0.1:3999/').catch((error) => console.log(error.cause.code))"
+```
+
+```text
+ECONNREFUSED
+```
+
+Node's `fetch()` wraps the network error, so the code sits on `error.cause`.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `ECONNREFUSED 127.0.0.1:5432` from an app in a container | The app calls `localhost`, which inside a container is the container itself | Use the database's Service or Compose service name instead of `localhost` |
+| `ECONNREFUSED` to a pod address | The process listens on another port or only on `127.0.0.1` | The container's listen address and port, and the Service's `targetPort` |
+| `ETIMEDOUT` from a pod to a partner API, while it works from your laptop | An egress rule or network policy drops the traffic, or the partner's allowlist drops your cluster's address | `nc -vz -w 3` from inside the pod, then the egress rules |
+| `ECONNRESET` every few minutes on idle connections | A proxy closes idle connections before the client does | The idle timeout of each proxy, compared with the client's keep-alive |
+| `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` only on the office network | A TLS inspection proxy re-signs traffic with a company authority | The issuer shown by `openssl s_client`, then the trust store |
+| `ENOTFOUND` for a cluster Service name | Wrong namespace, or a typo in the name | `nslookup <service>.<namespace>.svc.cluster.local` from a pod |
+
+## Words to know
+
+<Terms ids={['tcp-reset', 'three-way-handshake', 'tls-handshake', 'firewall', 'trust-store', 'tls-inspection']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'refused-proves',
+      question: 'A call fails with `ECONNREFUSED` in 2 ms. Which cause is ruled out?',
+      options: [
+        'The app is not running',
+        'The app listens on another port',
+        'A firewall silently drops the traffic',
+        'The app listens only on 127.0.0.1',
+      ],
+      answer: 2,
+      explanation: 'A refusal is a reply from the host. A silent drop sends no reply, which would end in a timeout.',
+    },
+    {
+      id: 'timeout-proves',
+      question: 'A call times out after 30 seconds. What has it proven?',
+      options: [
+        'The DNS lookup worked',
+        'The port is closed',
+        'The certificate expired',
+        'The server crashed mid-request',
+      ],
+      answer: 0,
+      explanation: 'The client had an address to send SYNs to, so DNS worked. Nothing after that is proven.',
+    },
+    {
+      id: 'container-localhost',
+      question: 'An API in a container calls `localhost:5432` for its database, which runs in another container, and gets `ECONNREFUSED`. Why?',
+      options: [
+        'The database password is wrong',
+        'localhost inside a container is that container, where nothing listens on 5432',
+        'Port 5432 is blocked by the browser',
+        'DNS is down',
+      ],
+      answer: 1,
+      explanation: "Each container has its own loopback. The database is in another container, reached by its service name.",
+    },
+    {
+      id: 'cert-office',
+      question: 'An HTTPS call fails with a certificate error on the office network but works at home. What is the likely cause?',
+      options: [
+        'The server certificate expired',
+        'The office network drops port 443',
+        'A proxy in the office inspects TLS and re-signs with a company authority',
+        'DNS returns a private address',
+      ],
+      answer: 2,
+      explanation: 'The certificate is fine from home, so the difference is on the office path. Inspection proxies swap in their own certificates.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Common system errors, Node.js](https://nodejs.org/api/errors.html#common-system-errors) describes `ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND` and `ETIMEDOUT`.
+- [curl man page](https://curl.se/docs/manpage.html) explains `--connect-timeout` and the other options used here.
+- [Troubleshoot your Application Load Balancers, AWS](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html) shows how connection resets and timeouts behind a load balancer turn into 502 and 504.

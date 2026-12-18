@@ -32,7 +32,7 @@
   lesson: /containers/images-and-layers/
 - id: image-digest
   term: Image digest
-  short: A sha256 hash of an image's contents. It names exactly one image and never changes.
+  short: A sha256 hash of an image's manifest, the file that lists its layers by their own hashes. It names exactly one image and never changes.
   lesson: /containers/images-and-layers/
 - id: build-cache
   term: Build cache
@@ -104,7 +104,7 @@
   lesson: /containers/compose/
 - id: compose-service
   term: Compose service
-  short: One entry under services in compose.yaml. It describes one container, and its name is also its name on the network.
+  short: One entry under services in compose.yaml. It describes one kind of container, and its name is also its name on the network.
   lesson: /containers/compose/
 - id: healthcheck
   term: Healthcheck

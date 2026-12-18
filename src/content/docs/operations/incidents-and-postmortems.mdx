@@ -1,0 +1,213 @@
+---
+title: Incidents and postmortems
+description: What to do when production breaks, the roles people take, how to keep a timeline, and how a blameless review turns an outage into fixes.
+sidebar:
+  order: 10
+interchange: [security]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+An <Term id="incident">incident</Term> is an unplanned event that hurts users or puts data at risk, such as checkout failing or a leaked token. How a team behaves in the first hour decides how long it lasts. Sooner or later your release will be the suspect, so it helps to know how a well-run incident works before you are in one.
+
+<FrontendTerms to="a broken main branch">
+  When main breaks, one person says "I'm on it", others stop merging, someone posts in the team channel, and later someone asks how the bad commit got through review. That is an incident in small: an owner, a freeze, communication and a review.
+
+  **Where it stops being true.** A broken main branch hurts only the team. A production incident hurts customers right now, often involves several teams at once, and every minute has a cost. That is why the roles are fixed in advance and not worked out in the moment.
+</FrontendTerms>
+
+## How it works
+
+### Declare early
+
+Someone, often the on-call engineer paged by an alert, declares the incident and opens one channel for it. Declaring early is cheap. If it turns out to be nothing, you close it. Waiting to be sure costs minutes that customers feel.
+
+Teams usually give each incident a severity, such as SEV1 for a full outage of a core feature down to SEV3 for a small part of the product degraded. The severity decides who gets paged and how often updates go out.
+
+### Roles
+
+Google's Site Reliability Engineering book and PagerDuty's public incident response guide both split the work into roles. One person can hold several in a small incident, but each role has exactly one owner.
+
+| Role | What they do | What they do not do |
+|---|---|---|
+| <Term id="incident-commander">Incident commander</Term> | Owns the incident. Sets priorities, hands out work, decides | Debug the system themselves |
+| Operations lead | Investigates and changes the system. Only this group makes changes | Talk to customers |
+| Communications lead | Posts regular updates to stakeholders and the status page | Make changes |
+| Scribe | Writes the timeline as things happen | Make decisions |
+
+The commander's main job is to keep people from working on the same thing twice, or changing the system at the same time without knowing it.
+
+<Sequence
+  client:visible
+  title="The first minutes of an incident"
+  caption="An alert pages the on-call engineer, who declares the incident. The commander assigns roles, the team mitigates, and updates go out on a fixed schedule."
+  actors={[
+    { id: 'alerts', label: 'Alertmanager' },
+    { id: 'oncall', label: 'On-call engineer' },
+    { id: 'ic', label: 'Incident commander' },
+    { id: 'status', label: 'Status page' },
+  ]}
+  messages={[
+    { from: 'alerts', to: 'oncall', label: 'Page: checkout error budget burning fast', note: 'The alert fires on a symptom users feel. The on-call engineer acknowledges it so it stops paging others.' },
+    { from: 'oncall', to: 'ic', label: 'Declare SEV1, open incident channel', note: 'The on-call engineer confirms the problem is real and declares it. A commander takes the lead, or the on-call engineer becomes one.' },
+    { from: 'ic', to: 'oncall', label: 'You lead operations. Roll back the 14:00 release', note: 'The commander assigns roles and picks the fastest safe way to stop the harm, which is often undoing the latest change.' },
+    { from: 'ic', to: 'status', label: 'Investigating checkout errors. Next update in 30 minutes', note: 'Customers and support see that the team knows. Each update names the time of the next one.' },
+    { from: 'oncall', to: 'ic', label: 'Rollback done, error rate back to normal', note: 'The incident is mitigated. The root cause is still unknown, and that is fine for now.' },
+  ]}
+/>
+
+### Mitigate first, fix later
+
+<Term id="mitigation">Mitigation</Term> stops the harm. A fix removes the cause. During an incident, mitigation comes first: roll back, turn off a feature flag, scale up, or send traffic elsewhere. Finding the true cause can wait until users are no longer hurting.
+
+### The timeline
+
+The scribe writes every event with a time in UTC, Coordinated Universal Time, so people in different time zones read the same clock: when the problem started, when it was detected, each action and its result, when it was mitigated and when it was resolved. Four gaps in the timeline matter most. Start to detection shows whether monitoring works. Detection to response shows whether paging works. Response to mitigation shows whether rollback works. Mitigation to resolution shows how long the real fix took.
+
+### The blameless review
+
+After the incident, the team writes a <Term id="postmortem">postmortem</Term>, a written review of what happened and what will change. A blameless postmortem looks for the conditions that allowed the failure, not for a person to blame. "The engineer ran the wrong command" ends the inquiry. "The tool let a production command run with no confirmation" leads to a fix. People who fear blame hide details, and those details are what prevent the next incident.
+
+The same Google book lists common triggers for writing one: users saw downtime or slowness past a threshold, data was lost, an engineer had to step in by hand such as with a rollback, resolution took longer than a set limit, or a person found the problem before the monitoring did.
+
+Each postmortem ends with <Term id="action-item">action items</Term>. Each one has a single owner, a due date and a ticket. "Improve monitoring" is not an action item. "Add a burn-rate alert on checkout errors, owner shop-api team, due 21 March" is.
+
+For a breach, a leaked secret or other security incident, the same roles apply with extra steps to contain the attacker and keep evidence. See [Incident response](/security/incident-response/).
+
+## See it yourself
+
+During an incident on Kubernetes, the most common mitigation is undoing the last release.
+
+```sh frame="terminal" title="See recent releases and roll back"
+kubectl rollout history deployment/shop-api
+kubectl rollout undo deployment/shop-api
+kubectl rollout status deployment/shop-api
+```
+
+```text
+deployment.apps/shop-api
+REVISION  CHANGE-CAUSE
+13        <none>
+14        <none>
+
+deployment.apps/shop-api rolled back
+deployment "shop-api" successfully rolled out
+```
+
+`rollout undo` goes back to the previous revision, here 13. Recording the time of each command is the scribe's job, because it becomes a timeline entry.
+
+Events from the cluster help rebuild the timeline afterwards.
+
+```sh frame="terminal" title="Cluster events in time order"
+kubectl get events -n shop --sort-by=.lastTimestamp
+```
+
+```text
+LAST SEEN   TYPE      REASON              OBJECT                         MESSAGE
+14m         Normal    ScalingReplicaSet   deployment/shop-api            Scaled up replica set shop-api-7c9d6f5b8 from 0 to 1
+12m         Warning   Unhealthy           pod/shop-api-7c9d6f5b8-q2w9x   Readiness probe failed: HTTP probe failed with statuscode: 500
+3m          Normal    ScalingReplicaSet   deployment/shop-api            Scaled up replica set shop-api-5f8b7d9c6 from 0 to 1
+```
+
+The events show the new release started 14 minutes ago and its pods failed their readiness probe. Kubernetes keeps events for a short time only, about an hour by default, so copy them into the incident channel early.
+
+A postmortem fits on one page.
+
+```markdown title="postmortem-checkout-errors.md"
+# Checkout errors after release 2026.03.04
+
+Impact: 18% of checkout requests failed for 23 minutes. No data lost.
+
+## Timeline (UTC)
+- 14:02 Release 2026.03.04 of shop-api starts rolling out
+- 14:05 Error rate on POST /orders rises to 18%
+- 14:09 Burn-rate alert pages on-call. SEV1 declared
+- 14:21 Rollback started
+- 14:28 Error rate back to normal. Mitigated
+
+## Contributing causes
+- A new config key was required, but only staging had it set
+- The readiness probe does not check config, so bad pods took traffic
+
+## Action items
+- Fail startup when a required config key is missing (shop-api team, 2026-03-11)
+- Compare config keys across environments in CI (platform team, 2026-03-18)
+```
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| Three people restart the same service at once | No one is commanding | Name a commander and route every change through the operations lead |
+| Customers learn about the outage from social media | No one owns communication | Name a communications lead and post an update with the next update time |
+| The team debugs for an hour before rolling back | The team is fixing before mitigating | Whether a recent change lines up with the start time, and undo it |
+| The postmortem names a person as the cause | The review is not blameless | Ask what let the mistake reach production |
+| The same incident happens again | Action items had no owner or date | The open tickets from the last postmortem |
+
+## Words to know
+
+<Terms ids={['incident', 'incident-commander', 'mitigation', 'postmortem', 'action-item', 'burn-rate']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'mitigate-first',
+      question: 'Errors started right after a release, and the cause is not yet known. What should happen first?',
+      options: [
+        'Find the bug and ship a fix',
+        'Roll back the release to stop the harm',
+        'Write the postmortem',
+        'Wait to see if it recovers',
+      ],
+      answer: 1,
+      explanation: 'Mitigation comes before diagnosis. Undoing the change that lines up with the start is the fastest safe step.',
+    },
+    {
+      id: 'ic-role',
+      question: 'What is the incident commander mainly responsible for?',
+      options: [
+        'Typing the commands that fix the system',
+        'Coordinating the response and making decisions',
+        'Writing the code fix',
+        'Updating the status page',
+      ],
+      answer: 1,
+      explanation: 'The commander holds the overall picture and hands out work. Others do the hands-on changes and the communication.',
+    },
+    {
+      id: 'blameless',
+      question: 'Which postmortem finding is written in a blameless way?',
+      options: [
+        'The engineer deployed without testing',
+        'The deploy pipeline allowed a release with no staging run',
+        'The on-call engineer was too slow',
+        'The testers missed the bug',
+      ],
+      answer: 1,
+      explanation: 'It names the condition that let the failure through, which is something the team can change.',
+    },
+    {
+      id: 'good-action',
+      question: 'Which is a good action item?',
+      options: [
+        'Be more careful with config',
+        'Improve monitoring',
+        'Add a startup check for required config keys, owner shop-api team, due 11 March',
+        'Discuss testing at the next retro',
+      ],
+      answer: 2,
+      explanation: 'It is specific, it has one owner and it has a date. The others cannot be checked off.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Managing incidents, Google SRE book](https://sre.google/sre-book/managing-incidents/) describes the roles and a worked example of a badly run and a well run incident.
+- [Postmortem culture, Google SRE book](https://sre.google/sre-book/postmortem-culture/) explains blameless reviews and when to write one.
+- [Incident response guide, PagerDuty](https://docs.pagerduty.com/ops-guides/incident-response-guide) is a public playbook with roles, severity levels and checklists.

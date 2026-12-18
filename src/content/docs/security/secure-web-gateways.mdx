@@ -53,7 +53,7 @@ A certificate authority, or CA, is an organisation whose signature a client trus
 
 ### Traffic steering
 
-<Term id="traffic-steering">Traffic steering</Term> decides which connections go through the gateway. An agent on the laptop does this, using a proxy configuration file or a local tunnel. It usually steers only web traffic on ports 80 and 443. SSH on port 22, database clients and other protocols often go straight out through your local network. Some destinations are also exempt on purpose, such as video calls.
+<Term id="traffic-steering">Traffic steering</Term> decides which connections go through the gateway. An agent on the laptop does this, using a proxy configuration file or a local tunnel. It usually steers only web traffic on ports 80 and 443. SSH, the remote login protocol on port 22, database clients and other protocols often go straight out through your local network. Some destinations are also exempt on purpose, such as video calls.
 
 So two tools on one laptop can leave from two different public addresses.
 
@@ -102,7 +102,7 @@ export NODE_EXTRA_CA_CERTS="$HOME/certs/example-corp-ca.pem"
 npm config set cafile "$HOME/certs/example-corp-ca.pem"
 ```
 
-`NODE_EXTRA_CA_CERTS` adds to Node's built-in list and is read once when Node starts. Node only uses the `HTTP_PROXY` and `HTTPS_PROXY` variables when `NODE_USE_ENV_PROXY=1` is set, which needs Node 24 or later, or Node 22.21 or later.
+`NODE_EXTRA_CA_CERTS` adds to Node's built-in list and is read once when Node starts. npm's `cafile` replaces npm's list instead, so npm then trusts only that file. If some hosts skip inspection, leave `cafile` unset, because npm runs on Node and also reads `NODE_EXTRA_CA_CERTS`. Node only uses the `HTTP_PROXY` and `HTTPS_PROXY` variables when `NODE_USE_ENV_PROXY=1` is set, which needs Node 24 or later, or Node 22.21 or later.
 
 Last, compare exit addresses. `curl` does not read the browser's proxy settings, so it may go straight out.
 

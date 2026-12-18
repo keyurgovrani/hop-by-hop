@@ -44,7 +44,7 @@ When you create a VPC you give it an address range in <Term id="cidr">CIDR</Term
 
 - Use a <Term id="private-address">private address</Term> range: `10.0.0.0/8`, `172.16.0.0/12` or `192.168.0.0/16`.
 - Make it big enough. A `/16` holds 65,536 addresses. You split it into subnets later, the provider keeps a few addresses in each subnet, and Kubernetes can give every pod its own address, so a small range fills up quickly. On AWS a VPC range can be no larger than a `/16`.
-- Do not overlap with any network you may ever connect to: other VPCs, the office network, a partner's VPN. Two networks that use the same addresses cannot be joined by [peering](/cloud/private-connectivity/), because a packet for `10.0.2.20` would have two possible homes.
+- Do not overlap with any network you may ever connect to: other VPCs, the office network, a partner's network over a virtual private network, or VPN. Two networks that use the same addresses cannot be joined by [peering](/cloud/private-connectivity/), because a packet for `10.0.2.20` would have two possible homes.
 
 The last rule is the one teams regret. AWS lets you add a second range to a VPC later, but it never lets you resize or renumber the first one, so an overlap you pick on day one stays.
 

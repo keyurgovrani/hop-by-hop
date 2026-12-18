@@ -28,7 +28,7 @@ An <Term id="allowlist">allowlist</Term> is a list of addresses a server accepts
 
 An allowlist works in two directions.
 
-- **Inbound.** Your server accepts calls only from listed addresses. An admin API that only your office and your VPN may reach is the usual case.
+- **Inbound.** Your server accepts calls only from listed addresses. An admin API that only your office and your VPN, or virtual private network, may reach is the usual case.
 - **Outbound.** A partner accepts calls only from your addresses. You hand over the address your traffic leaves from, and the partner adds it to their firewall.
 
 The outbound case trips teams up, because the address the partner sees is not the address your server has. Your pods have private addresses. They reach the internet through a NAT gateway, which swaps the private source address for its own public one. The partner sees that public address and nothing else. The [NAT gateways lesson](/cloud/nat-gateways-and-egress-ips/) covers this in full.
@@ -47,7 +47,7 @@ The outbound case trips teams up, because the address the partner sees is not th
     { from: 'nat', to: 'fw', label: 'public source' },
     { from: 'fw', to: 'api' },
   ]}
-  boundaries={[{ id: 'vpc', label: 'Your VPC, 10.0.0.0/16', nodes: ['pod', 'nat'] }]}
+  boundaries={[{ id: 'vpc', label: 'Your virtual private cloud, 10.0.0.0/16', nodes: ['pod', 'nat'] }]}
 />
 
 ### The address must be static
@@ -67,7 +67,7 @@ Your laptop at home leaves through your router's public address, which your inte
 
 ### Shared ranges weaken the list
 
-An allowlist is only as narrow as its entries. Some services publish a <Term id="shared-ip-range">shared address range</Term>, such as the range a hosted CI service runs its jobs from. Thousands of other customers send traffic from the same range. If you allowlist it, any of them can reach your server, and the list keeps out almost nobody. Prefer a range only you use, such as a self-hosted runner behind your own NAT gateway. Check every entry in the explorer. Type the range and ask how many addresses it holds and whether an address you do not own falls inside.
+An allowlist is only as narrow as its entries. Some services publish a <Term id="shared-ip-range">shared address range</Term>, such as the range that a hosted CI service, or continuous integration service, runs its build jobs from. Thousands of other customers send traffic from the same range. If you allowlist it, any of them can reach your server, and the list keeps out almost nobody. Prefer a range only you use, such as a self-hosted runner behind your own NAT gateway. Check every entry in the explorer. Type the range and ask how many addresses it holds and whether an address you do not own falls inside.
 
 <CidrExplorer client:visible />
 

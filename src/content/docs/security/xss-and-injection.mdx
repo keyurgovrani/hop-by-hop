@@ -72,7 +72,7 @@ const compareSafe = (left: Record<string, number>, right: Record<string, number>
   left[sortKey] - right[sortKey];
 ```
 
-<Term id="template-injection">Template injection</Term> is the same bug inside a template engine. A template is source code with holes in it. If user text becomes part of the source, it can fill the holes with its own code. lodash's own docs warn that `_.template` is unsafe with untrusted input.
+<Term id="template-injection">Template injection</Term> is the same bug inside a template engine. A template is source code with holes in it. If user text becomes part of the source, it can fill the holes with its own code. lodash's own docs now call `_.template` insecure and plan to remove it, so new code should use your framework's escaping templates. The example below still shows the rule that holds for every template engine.
 
 ```ts title="email.ts"
 import _template from 'lodash/template';
@@ -190,7 +190,7 @@ it('shows markup in a name as text', () => {
     },
     {
       id: 'template-source',
-      question: 'Why is `_template(\x27Hi \x27 + name)` unsafe while `_template(\x27Hi <%- name %>\x27)({ name })` is safe?',
+      question: 'Why is `_template(\x27Hi \x27 + name)` unsafe while `_template(\x27Hi <%- name %>\x27)({ name })` is far safer?',
       options: [
         'The second one runs faster',
         'In the first, name becomes template source and is compiled. In the second, it is data that gets escaped',

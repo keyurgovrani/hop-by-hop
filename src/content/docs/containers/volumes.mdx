@@ -71,7 +71,7 @@ Docker also has tmpfs mounts, which live in memory and vanish when the container
 Most lost data comes from one of four moves:
 
 - The app wrote to a path with nothing mounted on it, so the files sat in the writable layer.
-- The volume is mounted at a different path from the one the app writes to. Images can move their data folder between versions. The official `postgres` image moved it to `/var/lib/postgresql` in version 18.
+- The volume is mounted at a different path from the one the app writes to. Images can move their data folder between versions. In version 18, the official `postgres` image moved its volume path from `/var/lib/postgresql/data` to `/var/lib/postgresql`.
 - Someone ran `docker compose down -v` or `docker volume rm`, which delete volumes on purpose.
 - The container ran with `--rm` and an anonymous volume, a volume with no name, which `--rm` deletes with the container.
 
@@ -96,7 +96,7 @@ docker exec shop-db psql -U postgres -c "\dt"
 (1 row)
 ```
 
-The second container found the `orders` table, because it lived in the volume. Run the same steps without `-v` and the last command prints `Did not find any relations.`
+The second container found the `orders` table, because it lived in the volume. Run the same steps without `-v` and the last command prints `Did not find any tables.`
 
 ```sh frame="terminal" title="List and inspect volumes"
 docker volume ls

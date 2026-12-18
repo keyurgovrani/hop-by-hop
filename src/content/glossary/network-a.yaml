@@ -4,7 +4,7 @@
   lesson: /network/ip-addresses/
 - id: static-address
   term: Static address
-  short: An IP address that stays the same until you release it. The opposite is a dynamic address, which a DHCP server can change.
+  short: An IP address that does not change on its own, because someone set it by hand or reserved it. The opposite is a dynamic address, which a DHCP server can change.
   lesson: /network/ip-addresses/
 - id: prefix-length
   term: Prefix length
@@ -36,7 +36,7 @@
   lesson: /network/ports-and-sockets/
 - id: osi-model
   term: OSI model
-  short: A reference model that splits networking into seven numbered layers. Engineers use its numbers, as in layer 4 and layer 7.
+  short: Open Systems Interconnection model. A reference model that splits networking into seven numbered layers. Engineers use its numbers, as in layer 4 and layer 7.
   lesson: /network/layers/
 - id: tcp-ip-model
   term: TCP/IP model
@@ -120,7 +120,7 @@
   lesson: /network/routing-and-gateways/
 - id: default-gateway
   term: Default gateway
-  short: The router a machine sends every packet to when no more specific route matches. It is the 0.0.0.0/0 route.
+  short: The router a machine sends every packet to when no more specific route matches. It is the next hop of the 0.0.0.0/0 route.
   lesson: /network/routing-and-gateways/
 - id: hop
   term: Hop
@@ -148,9 +148,9 @@
   lesson: /network/nat/
 - id: port-translation
   term: Port translation
-  short: NAT that also rewrites the source port, so thousands of connections can share one public address. Also called NAPT or PAT.
+  short: NAT that also rewrites the source port, so thousands of connections can share one public address. Also called NAPT, network address and port translation, or PAT, port address translation.
   lesson: /network/nat/
 - id: cgnat
   term: Carrier-grade NAT
-  short: NAT run by an internet provider, which puts many customers behind one public address. It uses the range 100.64.0.0/10.
+  short: NAT run by an internet provider, which puts many customers behind one public address. It often uses 100.64.0.0/10, the range RFC 6598 sets aside for it.
   lesson: /network/nat/

@@ -16,7 +16,7 @@ import Quiz from '@components/Quiz.tsx';
 <FrontendTerms to="a Map in JavaScript">
   A bucket behaves like a `Map` of strings to files. The key `avatars/42.png` maps to the bytes of an image. `put`, `get`, `delete` and `list` are the whole API, and there is no real folder, only keys that share a prefix.
 
-  **Where it stops being true.** A `Map` lives in your process. A bucket lives behind HTTPS with its own permissions. Every `get` is a network request that IAM has to allow, and a bucket with the wrong setting answers anyone on the internet.
+  **Where it stops being true.** A `Map` lives in your process. A bucket lives behind HTTPS with its own permissions. Every `get` is a network request that IAM, the cloud's permission system, has to allow, and a bucket with the wrong setting answers anyone on the internet.
 </FrontendTerms>
 
 ## How it works
@@ -29,13 +29,13 @@ Each object can be read at a URL such as `https://example-shop-assets.s3.us-east
 
 A bucket policy with `"Principal": "*"` and `s3:GetObject` lets anyone on the internet read every object. That is right for a public website and a disaster for invoices.
 
-<Term id="block-public-access">Block Public Access</Term> is a set of four switches that overrule any policy or access list that would make data public. On AWS they are `BlockPublicAcls`, `IgnorePublicAcls`, `BlockPublicPolicy` and `RestrictPublicBuckets`. New buckets do not allow public access by default. Keep the switches on, and serve public files through a CDN instead of opening the bucket.
+<Term id="block-public-access">Block Public Access</Term> is a set of four switches that overrule any policy or access list that would make data public. On AWS they are `BlockPublicAcls`, `IgnorePublicAcls`, `BlockPublicPolicy` and `RestrictPublicBuckets`. New buckets do not allow public access by default. Keep the switches on, and serve public files through a CDN, a content delivery network, instead of opening the bucket.
 
 ### Presigned URLs
 
 A browser often needs one private file, or needs to upload one, without holding any cloud credentials. Your server makes a <Term id="presigned-url">presigned URL</Term> for it. The server signs a URL for one object, one action and a time window, using its own credentials. Whoever holds that URL can perform that action until it expires.
 
-Treat a presigned URL as a credential. It acts as the principal who signed it, so it can do anything that principal may do to that object. It works for anyone who has it, so it should never land in logs, analytics or a chat message. The AWS CLI and SDKs allow up to seven days. If the signer used temporary credentials, the URL also dies when those credentials expire.
+Treat a presigned URL as a credential. It acts as the principal who signed it, for the one action it was signed for. It works for anyone who has it, so it should never land in logs, analytics or a chat message. The AWS CLI and SDKs allow up to seven days. If the signer used temporary credentials, the URL also dies when those credentials expire.
 
 <Sequence
   client:visible
@@ -112,7 +112,7 @@ Read the query string. `X-Amz-Credential` names the access key that signed it, `
 
 | What you see | What it usually means | What to check first |
 |---|---|---|
-| A presigned link that worked earlier now returns `403` | The presigned URL passed its time window, or the credentials that signed it expired | `X-Amz-Date` plus `X-Amz-Expires` in the URL, and whether the signer used temporary credentials |
+| A presigned link that worked earlier now fails with `AccessDenied` and `Request has expired`, or with `ExpiredToken` | The presigned URL passed its time window, or the temporary credentials that signed it expired | `X-Amz-Date` plus `X-Amz-Expires` in the URL, and whether the signer used temporary credentials |
 | The browser console shows a CORS error on an upload | The bucket has no CORS rule for your site's origin and method | The bucket's CORS configuration |
 | `403` with `SignatureDoesNotMatch` | Something changed the URL or the request after signing, such as an extra header | Send exactly the method, headers and key that were signed |
 | A security tool reports a public bucket | A bucket policy grants `"Principal": "*"` and Block Public Access is off | `aws s3api get-public-access-block`, then the bucket policy |
@@ -135,7 +135,7 @@ Read the query string. `X-Amz-Credential` names the access key that signed it, `
         'It breaks the CORS rule',
       ],
       answer: 1,
-      explanation: 'A presigned URL is a credential for one object. Anyone holding it acts as the signer for that object until it expires.',
+      explanation: 'A presigned URL is a credential for one object. Anyone holding it can perform the signed action on that object until it expires.',
     },
     {
       id: 'folders',
@@ -156,7 +156,7 @@ Read the query string. `X-Amz-Credential` names the access key that signed it, `
         'Block Public Access settings on the bucket',
         'The CDN',
         'The browser',
-        'IMDSv2',
+        'The region',
       ],
       answer: 0,
       explanation: '`BlockPublicPolicy` and `RestrictPublicBuckets` exist to overrule exactly this kind of policy.',

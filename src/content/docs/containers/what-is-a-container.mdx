@@ -81,7 +81,7 @@ The trade is isolation. A VM is separated from its neighbours by the hardware. C
 
 ### Who builds the walls
 
-You do not call the kernel yourself. A <Term id="container-runtime">container runtime</Term> does it. When you type `docker run`, the Docker command line sends the request to the Docker Engine. The engine hands it to containerd, which manages containers on the machine, and containerd calls runc, which sets up the namespaces and cgroups and starts your process. Kubernetes talks to containerd too, which is why the same image runs in both.
+You do not call the kernel yourself. A <Term id="container-runtime">container runtime</Term> does it. When you type `docker run`, the Docker command line sends the request to the Docker Engine. The engine hands it to containerd, which manages containers on the machine, and containerd calls runc, which sets up the namespaces and cgroups and starts your process. Many Kubernetes clusters use containerd too, and every runtime reads the same standard image format, which is why the same image runs in both.
 
 <Flow
   title="What happens when you type docker run"
@@ -151,7 +151,7 @@ docker run --rm -m 256m alpine:3.22 cat /sys/fs/cgroup/memory.max
 |---|---|---|
 | `Cannot connect to the Docker daemon at unix:///var/run/docker.sock` | The Docker Engine is not running, or your user cannot reach its socket | Start Docker Desktop, or run `systemctl status docker` on Linux |
 | The container stops at once with exit code 137 | The kernel killed the process, often because it hit the cgroup memory limit | `docker inspect --format '{{.State.OOMKilled}}' <name>` prints `true` for an out-of-memory kill |
-| `exec format error` when the container starts | The image was built for a different CPU, such as amd64 on an arm64 machine | `docker image inspect --format '{{.Architecture}}' <image>` and compare with `uname -m` |
+| `exec format error` when the container starts | The image was built for a different CPU, such as amd64 on an arm64 machine | `docker image inspect --format '{{.Architecture}}' <image>` and compare with `uname -m`, which prints `x86_64` for amd64 and `aarch64` or `arm64` for arm64 |
 | A Windows or macOS program will not run in a container | Containers share the host kernel, and these are Linux containers | Use a Linux build of the program |
 
 ## Words to know

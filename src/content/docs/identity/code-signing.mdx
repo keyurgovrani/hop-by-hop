@@ -1,0 +1,190 @@
+---
+title: Code signing
+description: What a signature on a commit, package or image proves, how certificates tie a key to a name, and why the signing key is the thing to protect.
+sidebar:
+  order: 12
+interchange: [delivery]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="code-signing">Code signing</Term> attaches a signature to something you publish, such as a commit, a release, an npm package, a container image or a desktop app. Anyone can then check who published it and that no byte changed on the way. You meet it as the "Verified" badge on a commit, as a cluster refusing an unsigned image, and as an operating system warning that an app "cannot be verified".
+
+<FrontendTerms to="Subresource Integrity on a script tag">
+  `<script src="..." integrity="sha384-...">` makes the browser refuse a file whose hash differs from the one you wrote down. That proves the file is the exact one you expected.
+
+  **Where it stops being true.** An integrity hash says nothing about who made the file. You had to get the hash from somewhere you trust. A signature adds the who, because only the holder of one private key could have made it.
+</FrontendTerms>
+
+## How it works
+
+A <Term id="digital-signature">digital signature</Term> uses a key pair. The publisher computes a <Term id="hash-function">hash</Term> of the file and signs the hash with a private key, the <Term id="signing-key">signing key</Term>. Anyone with the matching public key can check the signature. Change one byte of the file and the hash changes, so the check fails.
+
+<Sequence
+  client:visible
+  title="Signing a release and checking it"
+  caption="The private key signs once at build time. Every user checks with the public key, and a changed file or a different key fails the check."
+  actors={[
+    { id: 'ci', label: 'Release job' },
+    { id: 'registry', label: 'Registry' },
+    { id: 'user', label: 'User or cluster' },
+  ]}
+  messages={[
+    { from: 'ci', to: 'ci', label: 'Hash and sign', note: 'The job hashes the build output and signs the hash with the signing key, which never leaves its key store.' },
+    { from: 'ci', to: 'registry', label: 'Upload file and signature', note: 'The signature travels next to the artifact, or inside it for apps and some packages.' },
+    { from: 'user', to: 'registry', label: 'Download both', note: 'The user, or a cluster admission check, fetches the artifact and its signature.' },
+    { from: 'user', to: 'user', label: 'Verify', note: 'Hash the file again and check the signature with the publisher public key. A match proves the key holder signed these exact bytes.' },
+  ]}
+/>
+
+### What a signature proves
+
+A valid signature proves two things. The holder of the private key signed it, and the bytes have not changed since. It does not prove the code is safe. It does not prove the key was not stolen. It does not even name a person unless something ties the public key to a name.
+
+### Tying a key to a name
+
+A bare public key is just numbers. Something has to say whose it is.
+
+| Way | How the key is tied to a name |
+|---|---|
+| Account key | You upload the public key to your git host, and the host shows commits signed by it as Verified |
+| <Term id="certificate">Certificate</Term> | A certificate authority signs a statement that this public key belongs to this publisher. Operating systems use this for apps |
+| Keyless signing | A service such as Sigstore issues a short-lived certificate tied to an OpenID Connect identity, such as a CI workflow, and records the signature in a <Term id="transparency-log">transparency log</Term> |
+
+Keyless signing removes the long-lived signing key. The signer proves who it is with an [OpenID Connect token](/identity/workload-identity/), gets a certificate that soon expires, and the public log lets anyone see what that identity signed and when.
+
+### Signing commits
+
+Git can sign commits and tags with GPG, SSH or S/MIME keys. GitHub then shows each commit as Verified, Unverified or without a status. Unsigned commits show no status by default, so a forged author name looks like any other commit. Vigilant mode, an account setting, marks your unsigned commits as Unverified, so a commit that claims to be yours but is not signed stands out.
+
+### Protecting the key
+
+The signing key is the whole point. Whoever holds it can sign anything as you, and every user will trust it.
+
+- Keep it in a hardware key or a cloud <Term id="kms">key management service</Term>, which signs for you so the key cannot be copied out.
+- Let only the release job sign, and give that job its cloud access through [workload identity](/identity/workload-identity/), not a stored key.
+- If the key leaks, revoke its certificate or remove it from your account, sign with a new key, and treat everything signed after the leak as suspect.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Keep a signing key where it cannot be exported | AWS KMS asymmetric key | Cloud KMS asymmetric key | Azure Key Vault key |
+
+## See it yourself
+
+Sign commits with the SSH key you already have. Git also needs a file of allowed signers to check signatures locally.
+
+```sh frame="terminal" title="Turn on SSH commit signing"
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/id_ed25519.pub
+git config --global commit.gpgsign true
+echo "you@example.com $(cat ~/.ssh/id_ed25519.pub)" >> ~/.ssh/allowed_signers
+git config --global gpg.ssh.allowedSignersFile ~/.ssh/allowed_signers
+```
+
+Make a commit, then check it.
+
+```sh frame="terminal" title="Verify the last commit"
+git log --show-signature -1
+```
+
+```text
+commit 9da6eb82cf67c9e0687e01f3a1aa3e4637710b9a
+Good "git" signature for you@example.com with ED25519 key SHA256:xR+UVkKZkjfQHFVJmzburLFaPkyhieXQi6yxBhIPGX0
+Author: You <you@example.com>
+Date:   Fri Dec 18 22:01:00 2026 +0000
+
+    Add release notes
+```
+
+`Good "git" signature` means the signature matches the commit. The fingerprint names the key, so you can compare it with the [key you uploaded](/identity/ssh-keys/). Run the same check with an allowed signers file that does not list this key.
+
+```sh frame="terminal" title="Verify against a file that lacks the key"
+git verify-commit HEAD; echo "exit $?"
+```
+
+```text
+Good "git" signature with ED25519 key SHA256:xR+UVkKZkjfQHFVJmzburLFaPkyhieXQi6yxBhIPGX0
+No principal matched.
+exit 1
+```
+
+The first line still says "Good", because the signature matches the commit. "No principal matched" means no trusted person owns that key, and the exit code 1 is the real answer. A good signature from an unknown key proves nothing about who signed.
+
+To get the Verified badge on GitHub, upload the same public key as a signing key in your account settings. It is a separate list from authentication keys.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| Commits show Unverified on the git host | The key is not uploaded as a signing key, or the commit email is not verified on your account | Your account's signing keys and verified emails |
+| `No principal matched.` from `git verify-commit` | The signer's key is not in your allowed signers file | `gpg.ssh.allowedSignersFile` and its contents |
+| A cluster refuses to run an image | An admission policy requires a signature from a trusted identity | Who signed the image, and which identities the policy trusts |
+| A signed release turns out to contain malware | The signing key or the build job was compromised | Where the key lives, and who could run the release job |
+
+## Words to know
+
+<Terms ids={['code-signing', 'digital-signature', 'signing-key', 'certificate', 'transparency-log', 'hash-function', 'kms']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'signature-proves',
+      question: 'A package has a valid signature from its publisher\'s key. What does that prove?',
+      options: [
+        'The code has no vulnerabilities',
+        'The key holder signed these exact bytes, and nothing changed since',
+        'The publisher wrote every line',
+        'The package was scanned for malware',
+      ],
+      answer: 1,
+      explanation: 'A signature proves origin and integrity. Whether the code is safe is a separate question.',
+    },
+    {
+      id: 'stolen-signing-key',
+      question: 'An attacker steals a company\'s signing key. Why is that worse than a stolen deploy token?',
+      options: [
+        'Signing keys are longer',
+        'The attacker can sign malware that every user\'s check will accept as genuine',
+        'Signing keys expire faster',
+        'Tokens cannot be revoked',
+      ],
+      answer: 1,
+      explanation: 'Users trust whatever the key signs. That is why the key belongs in a key store that never exports it.',
+    },
+    {
+      id: 'keyless',
+      question: 'What does keyless signing replace?',
+      options: [
+        'The signature',
+        'The long-lived signing key, with a short-lived certificate tied to an OpenID Connect identity',
+        'The hash',
+        'The registry',
+      ],
+      answer: 1,
+      explanation: 'The signer proves its identity with OpenID Connect, gets a short-lived certificate, and a public log records the signature.',
+    },
+    {
+      id: 'sri-vs-signature',
+      question: 'How does an integrity hash differ from a signature?',
+      options: [
+        'It does not. Both name the publisher',
+        'A hash proves the file matches what you expected. A signature also proves who made it',
+        'A hash is encrypted',
+        'A signature works without a public key',
+      ],
+      answer: 1,
+      explanation: 'Anyone can compute a hash. Only the private key holder can produce a signature that the public key accepts.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [About commit signature verification, GitHub](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification) covers GPG, SSH and S/MIME signing and vigilant mode.
+- [Verifying signatures, Sigstore](https://docs.sigstore.dev/cosign/verifying/verify/) shows how to check a keyless or key-based signature on a container image.
+- [ssh-keygen manual, OpenBSD](https://man.openbsd.org/ssh-keygen) documents signing and checking files with SSH keys.

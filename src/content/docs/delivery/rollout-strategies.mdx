@@ -1,0 +1,174 @@
+---
+title: Rollout strategies
+description: Rolling, blue-green and canary releases, how each one moves traffic to a new version, and when each fits.
+sidebar:
+  order: 7
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+import RolloutStrategies from '@components/widgets/RolloutStrategies.tsx';
+
+A rollout strategy is the plan for replacing the running version of an app with a new one while users keep using it. The plan decides how many users see the new version at first and how fast you can back out. You meet it when a release causes a burst of errors for a minute, or when someone asks to try the new version on five percent of users first.
+
+<FrontendTerms to="a service worker update">
+  When you ship a new service worker, open tabs keep the old one until they close, and new tabs get the new one. For a while, two versions of your app run side by side, and both have to work with the same server.
+
+  **Where it stops being true.** The browser decides when a tab switches. In a rollout you decide, for every request, which version answers it, and you can move that split up or down.
+</FrontendTerms>
+
+## How it works
+
+Three strategies cover almost every case. Each one is a different answer to the question of where the next request goes.
+
+A <Term id="rolling-update">rolling update</Term> replaces the pods a few at a time. Kubernetes starts some new pods, waits until their <Term id="readiness-probe">readiness probe</Term> passes, then stops some old ones, and repeats. This is the default for a [Deployment](/kubernetes/deployments/). Two settings control the pace. `maxSurge` is how many extra pods may run above the target count, and `maxUnavailable` is how many may be missing. Both default to 25%. A rolling update needs no extra servers, but for a few minutes both versions answer real users, and you cannot choose who gets which.
+
+A <Term id="blue-green-deployment">blue-green deployment</Term> runs two full copies. Blue is the version users have now. You start green, the new version, next to it, and test it while no user reaches it. Then you switch all traffic to green in one step, for example by changing which pods a Service selects. If green misbehaves, you switch back in one step. The price is running twice the pods during the release, and the switch moves every user at once.
+
+A <Term id="canary-release">canary release</Term> sends a small share of real traffic to the new version, such as 5%, and watches error rates and latency. If the numbers hold, the share grows, perhaps to 25%, then 50%, then all. If they do not, the share drops to zero and only a few users ever saw the problem. Canaries need a way to split traffic by percentage, which a plain Deployment cannot do. Tools such as Argo Rollouts, a service mesh or a load balancer with weighted targets provide it.
+
+<Flow
+  title="A canary release at 10 percent"
+  caption="The router sends one request in ten to the new version. The other nine still go to the version users trust."
+  nodes={[
+    { id: 'users', label: 'Users' },
+    { id: 'router', label: 'Weighted router', detail: 'ingress or mesh' },
+    { id: 'stable', label: 'shop-web v41', detail: '9 pods' },
+    { id: 'canary', label: 'shop-web v42', detail: '1 pod', highlight: true },
+  ]}
+  edges={[
+    { from: 'users', to: 'router' },
+    { from: 'router', to: 'stable', label: '90%' },
+    { from: 'router', to: 'canary', label: '10%' },
+  ]}
+  boundaries={[{ id: 'ns', label: 'Namespace shop', nodes: ['router', 'stable', 'canary'] }]}
+/>
+
+Try each strategy below. Play a rolling, blue-green and canary rollout, and watch how many pods of each version run and where the traffic goes at every step.
+
+<RolloutStrategies client:visible />
+
+| Strategy | Extra capacity | Users on the new version at first | Undo | Fits when |
+|---|---|---|---|---|
+| Rolling | A few pods | A growing share you do not pick | Another rolling update | Most releases of a stateless service |
+| Blue-green | A full second copy | Everyone, at the switch | One switch back | You need to test the exact release first, or both versions cannot run at once |
+| Canary | A few pods | A small share you pick | Set the share to zero | You have good metrics and want to limit who sees a bad release |
+
+Rolling and canary both run two versions at the same time, so both versions must work with the same database and the same API. Frontend apps hit this in a specific way. A user loads `index.html` from a new pod, then the browser asks for `/assets/index-B7kq2LmD.js`, and that request lands on an old pod that has never heard of the file. The result is a 404 and a blank page. The usual fix is to serve hashed assets from a CDN or a bucket that keeps old and new files, so every version can find its own.
+
+There is also Recreate, which stops all old pods before starting new ones. It causes downtime, and it only fits when two versions must never run together.
+
+## See it yourself
+
+A Deployment sets its rolling update pace in `strategy`. This one never drops below three ready pods.
+
+```yaml title="deployment.yaml"
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop-web
+  namespace: shop
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: shop-web
+  template:
+    metadata:
+      labels:
+        app: shop-web
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/example-org/shop-web:8c41d2e
+```
+
+During a rollout, each version has its own <Term id="replicaset">ReplicaSet</Term>, so you can watch the old one shrink as the new one grows.
+
+```sh frame="terminal" title="Watch a rolling update"
+kubectl get replicasets -n shop -l app=shop-web
+```
+
+```text
+NAME                  DESIRED   CURRENT   READY   AGE
+shop-web-5d8f7c9b6d   2         2         1       40s
+shop-web-7b4c6f8d9a   2         2         2       3d
+```
+
+The new ReplicaSet, `5d8f7c9b6d`, has two pods and one is ready. The old one is down to two. When the rollout ends, the old one shows `0`.
+
+A simple blue-green switch with plain Kubernetes is a change to the Service's selector.
+
+```sh frame="terminal" title="Switch all traffic from blue to green"
+kubectl patch service shop-web -n shop \
+  -p '{"spec":{"selector":{"app":"shop-web","track":"green"}}}'
+```
+
+```text
+service/shop-web patched
+```
+
+Every new connection now goes to pods labelled `track: green`. Patch it back to `blue` to undo.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A burst of 404s for `.js` files during each release | The page came from a new pod and its assets were requested from an old one | Whether assets are served from a store that keeps both versions |
+| A rollout hangs halfway | New pods never pass their readiness probe | `kubectl describe pod` on a new pod, then its probe settings |
+| Errors spike only after the blue-green switch | Green was never tested under real load, or it needs a database change blue lacks | Green's logs from the moment of the switch |
+| The canary looks fine but the full release fails | The canary's share was too small or too short to show the problem | How long the canary ran and how many requests it served |
+
+## Words to know
+
+<Terms ids={['rolling-update', 'blue-green-deployment', 'canary-release', 'readiness-probe', 'replicaset']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'limit-blast',
+      question: 'You want a bad release to reach as few users as possible, and you have good error-rate dashboards. Which strategy fits?',
+      options: ['Recreate', 'Rolling update', 'Blue-green', 'Canary'],
+      answer: 3,
+      explanation: 'A canary sends a small share you choose to the new version and grows it only while the numbers stay healthy.',
+    },
+    {
+      id: 'asset-404',
+      question: 'During a rolling update some users get a blank page with a 404 for `/assets/index-B7kq2LmD.js`. What is going on?',
+      options: [
+        'The CDN is down',
+        'Both versions are serving, and an old pod got a request for a file only the new version has',
+        'The readiness probe is too strict',
+        'The browser cache is full',
+      ],
+      answer: 1,
+      explanation: 'Each build has its own hashed file names. When pods from two builds share traffic, the page and its assets can come from different builds.',
+    },
+    {
+      id: 'blue-green-cost',
+      question: 'What does a blue-green deployment cost that a rolling update does not?',
+      options: [
+        'A full second copy of the app during the release',
+        'A service mesh',
+        'Downtime during the switch',
+        'A new container registry',
+      ],
+      answer: 0,
+      explanation: 'Green runs at full size next to blue so that the switch, and the switch back, are instant.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Deployments, Kubernetes documentation](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) explains rolling updates, `maxSurge` and `maxUnavailable`.
+- [Argo Rollouts concepts](https://argo-rollouts.readthedocs.io/en/stable/concepts/) compares rolling, blue-green and canary releases and their limits.

@@ -13,7 +13,7 @@ import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 import CidrExplorer from '@components/widgets/CidrExplorer.tsx';
 
-<Term id="cidr">CIDR</Term>, Classless Inter-Domain Routing, is the way to write a whole range of IP addresses as one address, a slash and a number, such as `10.0.0.0/16`. You meet it when a partner asks which range to allowlist, when you create a cloud network, and when a firewall rule says `0.0.0.0/0`.
+<Term id="cidr">CIDR</Term>, Classless Inter-Domain Routing, is the way to write a whole range of IP addresses, the Internet Protocol numbers that name machines, as one address, a slash and a number, such as `10.0.0.0/16`. You meet it when a partner asks which range to allowlist, or let through. You also meet it when you create a cloud network, and when a firewall rule, which decides what traffic gets in, says `0.0.0.0/0`.
 
 <FrontendTerms to="a glob pattern such as src/**/*.ts">
   A glob is one short pattern that matches many file paths. A CIDR block is one short pattern that matches many addresses. `10.0.0.0/16` matches every address that starts with `10.0`, the way `src/**` matches every file under `src`.
@@ -25,7 +25,7 @@ import CidrExplorer from '@components/widgets/CidrExplorer.tsx';
 
 An IPv4 address is 32 bits, as the [IP addresses](/network/ip-addresses/) lesson showed. The number after the slash is the <Term id="prefix-length">prefix length</Term>. It says how many bits, counted from the left, are fixed. Every address in the range shares those bits. The bits that are left over are free, and each free bit doubles the number of addresses.
 
-So the size of a range is 2 raised to the number of free bits. `10.0.0.0/16` fixes 16 bits and leaves 16 free, which gives 2<sup>16</sup>, or 65,536 addresses, from `10.0.0.0` to `10.0.255.255`.
+So the size of a range is 2 raised to the number of free bits. `10.0.0.0/16` fixes 16 bits and leaves 16 free, which gives 2<sup>16</sup>, or 65,536 addresses, from `10.0.0.0` to `10.0.255.255`. In the table, a subnet is a smaller range cut out of a larger one, which the next section covers.
 
 | Prefix | Free bits | Addresses | Typical use |
 |---|---|---|---|
@@ -36,9 +36,9 @@ So the size of a range is 2 raised to the number of free bits. `10.0.0.0/16` fix
 | `/16` | 16 | 65,536 | A whole cloud network |
 | `/0` | 32 | 4,294,967,296 | Every IPv4 address there is |
 
-Two rows deserve a second look. A `/32` is one address. A partner who wants to allow exactly one server writes `198.51.100.20/32`. A `/0` fixes no bits at all, so it matches everything. In a route table it means "anywhere else", and in a firewall rule it means "anyone on the internet".
+Two rows deserve a second look. A `/32` is one address. A partner who wants to allow exactly one server writes `198.51.100.20/32`. A `/0` fixes no bits at all, so it matches everything. In a route table, the list that tells a machine where to send each packet, it means "anywhere else", and in a firewall rule it means "anyone on the internet".
 
-Older tools show the same idea as a <Term id="subnet-mask">subnet mask</Term>. The mask writes the fixed bits as 1s and the free bits as 0s, in the usual dotted form. A `/24` is `255.255.255.0` and a `/16` is `255.255.0.0`. On macOS, `ifconfig` prints the mask in hexadecimal, so `/24` appears as `0xffffff00`.
+Older tools show the same idea as a <Term id="subnet-mask">subnet mask</Term>. The mask writes the fixed bits as 1s and the free bits as 0s, in the usual dotted form. A `/24` is `255.255.255.0` and a `/16` is `255.255.0.0`. On macOS, `ifconfig` prints the mask in hexadecimal, base 16 like a CSS colour, so `/24` appears as `0xffffff00`.
 
 ### Cutting a range into subnets
 
@@ -64,9 +64,9 @@ A <Term id="subnet">subnet</Term> is a smaller range cut out of a larger one. Ea
   ]}
 />
 
-Subnets inside one network must not overlap, and neither may two networks you plan to join with a VPN or a peering link. If both sides use `10.0.0.0/16`, a packet for `10.0.4.7` has two possible homes, and the machine picks the wrong one.
+Subnets inside one network must not overlap, and neither may two networks you plan to join with a VPN, an encrypted tunnel between networks, or a peering link, a private connection between two cloud networks. If both sides use `10.0.0.0/16`, a packet for `10.0.4.7` has two possible homes, and the machine picks the wrong one.
 
-Not every address in a subnet is yours to use. On a classic network the first address names the network and the last is the broadcast address. Cloud providers keep a few more.
+Not every address in a subnet is yours to use. On a classic network the first address names the network and the last is the broadcast address, which reaches every machine in the subnet at once. Cloud providers keep a few more.
 
 | Provider | Addresses kept in each IPv4 subnet | Smallest IPv4 subnet |
 |---|---|---|
@@ -128,7 +128,7 @@ en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
 |---|---|---|
 | After you join a VPN, private addresses at work or printers at home stop answering | The home network and the work network use overlapping ranges, so one route hides the other | Compare the two ranges in `ip route` or `netstat -rn`. Look for the same range listed twice |
 | The cloud console refuses a new subnet and says the range conflicts or overlaps | Another subnet in the network already holds part of that range | List the existing subnets and pick a range that sits outside all of them |
-| New machines or pods fail to start with a message about no free IP addresses | The subnet is full. Small subnets fill fast once the provider keeps its share | Count the usable addresses for the prefix, then plan a larger subnet |
+| New machines or pods, the units Kubernetes runs containers in, fail to start with a message about no free IP addresses | The subnet is full. Small subnets fill fast once the provider keeps its share | Count the usable addresses for the prefix, then plan a larger subnet |
 | A rule meant for one server lets in a whole range | The rule says `/24` where it should say `/32`, or a tool rounded `203.0.113.7/24` down to `203.0.113.0/24` | Read the stored rule back and check the prefix. One machine is always `/32` |
 
 ## Words to know

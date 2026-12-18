@@ -1,0 +1,190 @@
+---
+title: GitHub Actions
+description: Workflows, jobs and runners, where the machine that runs your pipeline lives, and what its token may do.
+sidebar:
+  order: 3
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+GitHub Actions is the CI and CD system built into GitHub. You describe a pipeline in a YAML file in your repository, and GitHub runs it on a machine when something happens, such as a push. GitLab CI and Jenkins do the same job. This lesson uses GitHub Actions because most frontend repositories already live on GitHub.
+
+<FrontendTerms to="package.json scripts">
+  A workflow file is a list of commands, like the `scripts` block in `package.json`. Each step is a shell command or a ready-made action, which is a packaged step someone else wrote, much like an npm package.
+
+  **Where it stops being true.** Your scripts run on your laptop, from your home network, with your logins. A workflow runs on a machine you may never see, from a network address you do not choose, with only the credentials the workflow hands it.
+</FrontendTerms>
+
+## How it works
+
+A <Term id="workflow">workflow</Term> is one YAML file under `.github/workflows/`. Its `on` key names the events that start it, such as `push`, `pull_request` or `workflow_dispatch`, which is a manual button. A workflow holds one or more <Term id="workflow-job">jobs</Term>. Each job runs on a machine of its own and has a list of steps. Jobs run at the same time unless one names another in `needs`.
+
+The machine that runs a job is a <Term id="runner">runner</Term>. The `runs-on` key picks it, and the choice decides where your job's network traffic comes from.
+
+A <Term id="github-hosted-runner">GitHub-hosted runner</Term> is a virtual machine that GitHub creates for one job and deletes afterwards. It comes with Node, Docker, the GitHub CLI and many other tools already installed. Its public address comes from a large pool that GitHub shares between all customers. GitHub publishes the pool, updates the list weekly, and says not to use it in an allowlist that guards internal resources.
+
+So a hosted runner has no fixed address. If your API or database only accepts calls from addresses on an <Term id="allowlist">allowlist</Term>, a job on a hosted runner cannot pass it. Adding the whole pool would let in every other GitHub customer too.
+
+A <Term id="self-hosted-runner">self-hosted runner</Term> is a machine you run, with GitHub's runner program installed. It sits in your network, so its traffic leaves from your address, and an allowlist can name that address. It only makes outbound HTTPS calls to GitHub on port 443 to ask for work, so no inbound port needs opening. The cost is that you own the machine. You install Node, Docker, `kubectl` and every other tool your jobs call, and you keep them updated.
+
+<Flow
+  title="Why only one runner gets past an IP allowlist"
+  caption="Both runners take jobs from GitHub. Only the self-hosted runner calls from an address the partner allows."
+  nodes={[
+    { id: 'github', label: 'GitHub', detail: 'queues the job' },
+    { id: 'hosted', label: 'GitHub-hosted runner', detail: 'address from a shared pool' },
+    { id: 'self', label: 'Self-hosted runner', detail: '203.0.113.40', highlight: true },
+    { id: 'api', label: 'payments-partner API', detail: 'allows 203.0.113.40 only' },
+  ]}
+  edges={[
+    { from: 'github', to: 'hosted', label: 'job' },
+    { from: 'github', to: 'self', label: 'job' },
+    { from: 'hosted', to: 'api', label: 'rejected' },
+    { from: 'self', to: 'api', label: 'allowed' },
+  ]}
+  boundaries={[
+    { id: 'cloud', label: "GitHub's network", nodes: ['github', 'hosted'] },
+    { id: 'yours', label: 'Your network', nodes: ['self'] },
+  ]}
+/>
+
+| | GitHub-hosted runner | Self-hosted runner |
+|---|---|---|
+| Who runs the machine | GitHub | You |
+| Tools installed | Many, kept current by GitHub | Only what you install |
+| Public address | Changes, shared with other customers | Your network's address, which you can keep fixed |
+| Passes an IP allowlist | No | Yes |
+| Clean machine for every job | Yes | No, files can stay between jobs |
+
+GitHub Enterprise Cloud customers can also give larger hosted runners a static address range. Check whether your plan has them before you build your own runners.
+
+A job often needs credentials, such as a registry token. You store each one as a <Term id="actions-secret">secret</Term> in the repository, organisation or environment settings, and read it with `secrets.NAME` inside a `${{ }}` expression. GitHub replaces secret values with stars when a step prints them, though a secret that a step encodes or reshapes can slip past. Apart from `GITHUB_TOKEN`, secrets are not handed to workflows that run for a pull request from a fork, because anyone can open one.
+
+Every job also gets a <Term id="github-token">GITHUB_TOKEN</Term>, a token GitHub creates when the job starts and that expires when it ends. It can act only on the workflow's own repository. The <Term id="permissions-block">`permissions` block</Term> sets what it may do. Once you name any permission, every permission you leave out becomes `none`. Write `permissions: {}` to give the token nothing.
+
+## See it yourself
+
+This workflow tests on a hosted runner, then runs a database migration on a self-hosted runner, because the database only accepts the office network's address.
+
+```yaml title=".github/workflows/ci.yml"
+name: CI
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: npm test
+
+  migrate:
+    needs: test
+    runs-on: [self-hosted, linux]
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: npm run migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+```
+
+The `permissions` block lets the token read the code and nothing else. `runs-on: [self-hosted, linux]` picks any of your runners with both labels. The `migrate` step only works if Node is already installed on that machine.
+
+To see the hosted runner's address problem, add a step that prints the public address the job calls from, and run it twice.
+
+```sh frame="terminal" title="A step that prints the runner's public address"
+curl -s https://checkip.amazonaws.com
+```
+
+```text
+198.51.100.23
+```
+
+```text
+203.0.113.141
+```
+
+Two runs, two addresses. Now count the ranges GitHub publishes for hosted runners.
+
+```sh frame="terminal" title="Count the hosted runner address ranges"
+curl -s https://api.github.com/meta | jq '.actions | length'
+```
+
+```text
+7475
+```
+
+Thousands of ranges, shared with every GitHub customer. No partner should allow all of them.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A step times out calling an internal API that works from the office | The API allowlists addresses, and the hosted runner's address is not on it | Print the runner's public address, then compare it with the allowlist |
+| `npm: command not found` on a self-hosted runner | Nobody installed Node on that machine | Install it on the runner, or add `actions/setup-node` to the job |
+| `Resource not accessible by integration` | The `GITHUB_TOKEN` lacks a permission the step needs | The `permissions` block. Naming one scope set all others to `none` |
+| A secret is empty in a pull request run | The pull request came from a fork, so secrets were withheld | The run's event and the head repository |
+
+## Words to know
+
+<Terms ids={['workflow', 'workflow-job', 'runner', 'github-hosted-runner', 'self-hosted-runner', 'actions-secret', 'github-token', 'permissions-block', 'allowlist']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'hosted-allowlist',
+      question: 'A partner allowlists your office address. Your deploy job runs on `ubuntu-latest` and gets rejected. What is the fix that keeps the allowlist?',
+      options: [
+        'Add the job a longer timeout',
+        'Run the job on a self-hosted runner whose traffic leaves from an allowlisted address',
+        'Store the office address as a secret',
+        'Give the `GITHUB_TOKEN` write permission',
+      ],
+      answer: 1,
+      explanation: 'A hosted runner calls from a shared, changing pool. A self-hosted runner in your network calls from an address you control.',
+    },
+    {
+      id: 'permissions-none',
+      question: 'A workflow sets `permissions: { packages: write }`. A later step comments on a pull request and fails. Why?',
+      options: [
+        'Comments need a self-hosted runner',
+        'Naming one permission set every unnamed permission to `none`',
+        'The token expired',
+        'Secrets are hidden in pull requests',
+      ],
+      answer: 1,
+      explanation: 'Once any permission is named, the rest are `none`. Add `pull-requests: write` if the step needs it.',
+    },
+    {
+      id: 'self-hosted-cost',
+      question: 'You move a job to a self-hosted runner and it fails at `docker build`. What did you take on when you moved it?',
+      options: [
+        'Installing and updating every tool the job uses',
+        'Opening an inbound port for GitHub',
+        'Paying for GitHub-hosted minutes',
+        'Rewriting the workflow in another format',
+      ],
+      answer: 0,
+      explanation: 'A hosted runner ships with tools installed. On your own machine, Docker is there only if you installed it.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [GitHub-hosted runners reference, GitHub Docs](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) lists the runner images and explains why the address ranges do not suit an allowlist.
+- [Self-hosted runners reference, GitHub Docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners) covers requirements and how the runner talks to GitHub.
+- [Workflow syntax for GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) documents every key, including `permissions`.
+- [GITHUB_TOKEN, GitHub Docs](https://docs.github.com/en/actions/concepts/security/github_token) explains the token each job receives.

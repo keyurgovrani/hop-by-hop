@@ -50,7 +50,7 @@ Set-Cookie: __Host-sid=9f2c41d07b6e4a1c; Path=/; Secure; HttpOnly; SameSite=Lax;
 
 The weak one goes to every subdomain of `example.com`, including an old marketing site nobody patches. Any script can read it, and it travels over plain HTTP. The strong one stays on one host, hides from scripts, needs HTTPS and expires after eight hours.
 
-None of these attributes help once the value itself leaks. Using someone else's session id is <Term id="session-hijacking">session hijacking</Term>, and the server cannot tell the copy from the original. The value leaks in more places than people expect: logs that print request headers, HAR files exported from DevTools, screenshots of the Network panel, and copied commands.
+None of these attributes help once the value itself leaks. Using someone else's session id is <Term id="session-hijacking">session hijacking</Term>, and the server cannot tell the copy from the original. The value leaks in more places than people expect: logs that print request headers, HAR files, the network recordings you export from DevTools, screenshots of the Network panel, and copied commands.
 
 The copied command is the one engineers get wrong. In Chrome, you right-click a request in the Network panel and pick Copy, then Copy as cURL. The command on your clipboard repeats the headers the browser sent. That includes your session cookie, as a `-b` flag or a `Cookie` header, and any `Authorization` header. Paste it into a team chat and everyone who reads the chat can act as you until the session ends.
 
@@ -74,7 +74,7 @@ The copied command is the one engineers get wrong. In Chrome, you right-click a 
 
 Before you share a copied request, replace the `-b` value and any `Authorization` value with `<redacted>`. If one slipped out already, deleting the message is not enough. Log out, so the server ends that session, and tell whoever runs the service.
 
-The server has its part to play too. The OWASP session guidance asks for four things. Create a new session id at login, so an id planted before login is useless. End sessions after a period of no use and after a fixed maximum age. Invalidate the session on the server at logout, because deleting the browser's cookie does nothing to a stolen copy.
+The server has its part to play too. The session guidance from OWASP, the Open Worldwide Application Security Project, asks for four things. Create a new session id at login, so an id planted before login is useless. End sessions after a period of no use and after a fixed maximum age. Invalidate the session on the server at logout, because deleting the browser's cookie does nothing to a stolen copy.
 
 ## See it yourself
 

@@ -52,7 +52,7 @@ Because every call passes through a proxy, the mesh can add three things.
 - **Traffic metrics.** Each proxy counts requests, errors and latency for each pair of services, with no code in the app. That answers "which caller gets the 5xx errors" in one dashboard.
 - **Traffic rules.** Retries, timeouts, and splitting traffic between versions, such as 5% to a canary, written as config instead of code.
 
-Istio also offers <Term id="ambient-mode">ambient mode</Term>, which drops the sidecars. A proxy on each node handles encryption and basic metrics for all pods there, and an optional proxy per namespace adds the HTTP features. Kubernetes itself now has native sidecar containers, declared in `initContainers` with `restartPolicy: Always`, which start before the app and stop after it.
+Istio also offers <Term id="ambient-mode">ambient mode</Term>, which drops the sidecars. A proxy on each node handles encryption and basic metrics for all pods there, and an optional proxy, usually one per namespace, adds the HTTP features. Kubernetes itself now has native sidecar containers, declared in `initContainers` with `restartPolicy: Always`, which start before the app and stop after it.
 
 ### When it is worth it
 
@@ -91,7 +91,7 @@ To see which containers a pod runs, use `kubectl describe pod <pod-name> -n shop
 | Calls fail with a connection reset after the mesh enforces mutual TLS | The caller has no sidecar, so it sends plain text the server's proxy refuses | Whether the calling pod is in the mesh |
 | A Job never finishes and its pod stays `Running` | The old-style sidecar keeps running after the app container exits | Use native sidecars, or a mesh setting that stops the proxy when the app exits |
 | The app fails at startup when it calls another service | The app started before its proxy was ready | The mesh option that holds the app until the proxy is ready, or native sidecars |
-| Latency rose a few milliseconds per call after adding the mesh | Each call now passes through two extra proxies | Compare per-hop latency in the mesh metrics before tuning anything |
+| Latency per call rose after adding the mesh | Each call now passes through two extra proxies | Compare per-hop latency in the mesh metrics before tuning anything |
 
 ## Words to know
 

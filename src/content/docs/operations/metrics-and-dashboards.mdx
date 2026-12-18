@@ -1,0 +1,229 @@
+---
+title: Metrics and dashboards
+description: How Prometheus scrapes numbers from your services, four PromQL queries worth knowing, and how a Grafana dashboard and Alertmanager turn them into charts and alerts.
+sidebar:
+  order: 3
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A <Term id="metric">metric</Term> is a number a service reports again and again, such as how many requests it has served or how long they took. Metrics are cheap to keep, so they are what dashboards and alerts are built from. You meet them when someone shares a Grafana link and asks why the error line jumped after your release.
+
+<FrontendTerms to="Web Vitals in your analytics tool">
+  You may already send Core Web Vitals, such as Largest Contentful Paint, to an analytics tool and look at the 75th percentile per page. That is a metric with a label, the page, read as a percentile on a chart.
+
+  **Where it stops being true.** Browser analytics push each measurement to a collector. <Term id="prometheus">Prometheus</Term>, the usual backend metrics tool, does the opposite. It calls each service on a timer and pulls the current numbers.
+</FrontendTerms>
+
+## How it works
+
+### Scraping
+
+Your service serves a plain-text page, usually at `/metrics`, that lists its current numbers. Prometheus fetches that page on a fixed interval. This fetch is a <Term id="scrape">scrape</Term>. Each scraped value is stored with its timestamp, which builds up a time series.
+
+```yaml title="prometheus.yml"
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: shop-api
+    static_configs:
+      - targets: ['10.0.1.15:8080', '10.0.1.16:8080']
+```
+
+`job_name` names the group of targets. `metrics_path` defaults to `/metrics`, so it is left out. Prometheus adds two labels to every series it scrapes: `job` and `instance`, the host and port. It also records a series called `up`, which is 1 when a scrape worked and 0 when it failed. In Kubernetes the target list usually comes from service discovery instead of fixed addresses.
+
+<Flow
+  title="Prometheus pulls numbers, Grafana and Alertmanager read them"
+  caption="Prometheus calls each pod's /metrics page. Grafana queries Prometheus to draw charts. Prometheus sends firing alerts to Alertmanager, which notifies people."
+  nodes={[
+    { id: 'grafana', label: 'Grafana', detail: 'dashboards' },
+    { id: 'prom', label: 'Prometheus', detail: 'scrapes and stores', highlight: true },
+    { id: 'pods', label: 'shop-api pods', detail: 'GET /metrics' },
+    { id: 'am', label: 'Alertmanager', detail: 'groups and routes' },
+    { id: 'chat', label: 'On-call', detail: 'chat, pager, email' },
+  ]}
+  edges={[
+    { from: 'grafana', to: 'prom', label: 'PromQL' },
+    { from: 'prom', to: 'pods', label: 'scrape' },
+    { from: 'prom', to: 'am', label: 'firing alerts' },
+    { from: 'am', to: 'chat', label: 'notify' },
+  ]}
+/>
+
+### Metric types
+
+| Type | What it is | Example |
+|---|---|---|
+| <Term id="counter">Counter</Term> | A total that only goes up, and resets to zero when the process restarts | `http_requests_total` |
+| <Term id="gauge">Gauge</Term> | A value that goes up and down | memory in use, open connections |
+| <Term id="histogram">Histogram</Term> | Counts of observations in buckets, plus their sum and count | `http_request_duration_seconds` |
+
+A counter on its own is not useful, because the total only grows. What you want is how fast it grows, which PromQL's `rate()` gives you.
+
+A histogram exposes three kinds of series. `_bucket` series count how many requests took at most a given time, set by the `le` label, which means "less than or equal". `_sum` adds up all the durations and `_count` counts the requests.
+
+### Percentiles
+
+A <Term id="percentile">percentile</Term> is the value a given share of requests stay under. The 95th percentile, written p95, is the time 95 out of 100 requests beat. Averages hide slow requests. If 98 requests take 50 ms and 2 take 5 seconds, the average is about 150 ms, and it looks healthy. The p99 shows the 5 seconds that two users waited.
+
+### Four PromQL queries
+
+<Term id="promql">PromQL</Term> is Prometheus's query language. A name with label matchers in braces picks series. `[5m]` takes the last five minutes of samples.
+
+```text title="Requests per second, per pod"
+rate(http_requests_total{job="shop-api"}[5m])
+```
+
+```text title="Share of requests that failed with a 5xx"
+sum(rate(http_requests_total{job="shop-api", status=~"5.."}[5m]))
+  /
+sum(rate(http_requests_total{job="shop-api"}[5m]))
+```
+
+```text title="p95 latency from a histogram"
+histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="shop-api"}[5m])))
+```
+
+```text title="Targets Prometheus failed to scrape"
+up{job="shop-api"} == 0
+```
+
+The first gives one line per pod. The second adds the pods together with `sum` and divides errors by all requests, so 0.02 means 2 percent failed. `=~` matches a regular expression, here any status starting with 5. The third keeps the `le` label while summing, because `histogram_quantile` needs the buckets. The fourth lists pods that did not answer the last scrape.
+
+### Grafana dashboards
+
+<Term id="grafana">Grafana</Term> draws charts from stores it does not own. You build a dashboard in three layers.
+
+1. A <Term id="grafana-data-source">data source</Term> tells Grafana where a store is, such as a Prometheus URL. An admin sets it up once.
+2. A <Term id="grafana-dashboard">dashboard</Term> is a page of panels. Open **Dashboards**, choose **New** then **New dashboard**, then **Add visualization**.
+3. A <Term id="grafana-panel">panel</Term> is one chart. Pick the data source, type a query such as the error-share query above, pick a visualization such as a time series, and give the panel a title. Save the dashboard.
+
+One dashboard can mix sources, such as a Prometheus error chart next to a Loki panel of error log lines.
+
+### Alertmanager
+
+Prometheus checks alert rules on a timer. When a rule's condition holds for long enough, the alert fires and Prometheus sends it to <Term id="alertmanager">Alertmanager</Term>. Alertmanager groups related alerts into one message, mutes alerts during a planned silence, holds back alerts when a related bigger alert already fires, and routes each one to the right chat channel or pager.
+
+```yaml title="alert-rules.yml"
+groups:
+  - name: shop-api
+    rules:
+      - alert: ShopApiHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="shop-api", status=~"5.."}[5m]))
+            / sum(rate(http_requests_total{job="shop-api"}[5m])) > 0.05
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: More than 5% of shop-api requests failed for 10 minutes
+```
+
+`for: 10m` stops a short blip from waking anyone. The [SLOs and alerting lesson](/operations/slos-and-alerting/) covers how to pick the numbers.
+
+## See it yourself
+
+Read a service's metrics page directly.
+
+```sh frame="terminal" title="One histogram from a metrics page"
+curl -s http://10.0.1.15:8080/metrics | grep http_request_duration_seconds
+```
+
+```text
+# TYPE http_request_duration_seconds histogram
+http_request_duration_seconds_bucket{le="0.1"} 9120
+http_request_duration_seconds_bucket{le="0.5"} 9870
+http_request_duration_seconds_bucket{le="1"} 9952
+http_request_duration_seconds_bucket{le="+Inf"} 10000
+http_request_duration_seconds_sum 812.4
+http_request_duration_seconds_count 10000
+```
+
+Read the buckets as running totals. 9120 of 10,000 requests took 0.1 seconds or less, and 48 took more than 1 second. The average is 812.4 divided by 10,000, about 81 ms.
+
+Ask Prometheus itself through its HTTP API.
+
+```sh frame="terminal" title="Run a PromQL query from the terminal"
+curl -s 'http://prometheus.example.com:9090/api/v1/query' --data-urlencode 'query=up{job="shop-api"}'
+```
+
+```text
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{"__name__":"up","instance":"10.0.1.15:8080","job":"shop-api"},"value":[1772632931.0,"1"]},{"metric":{"__name__":"up","instance":"10.0.1.16:8080","job":"shop-api"},"value":[1772632931.0,"0"]}]}}
+```
+
+The second instance reports `"0"`. Prometheus could not scrape it, so its numbers are missing from every chart.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A panel says "No data" | The query matches no series, often a wrong label value | Run the bare metric name in Grafana's Explore view and read the real labels |
+| A counter chart drops to zero and climbs again | The pod restarted and its counter reset | Wrap counters in `rate()`, which handles resets |
+| The average latency looks fine but users complain | A small share of slow requests hides in the average | Chart p95 and p99 with `histogram_quantile` |
+| One pod's numbers are missing | Prometheus cannot reach that pod's `/metrics` | `up` for that instance, then the network path to the pod |
+| The same outage sends 40 alerts | Alerts are not grouped | The `group_by` labels in Alertmanager's route |
+
+## Words to know
+
+<Terms ids={['metric', 'prometheus', 'scrape', 'counter', 'gauge', 'histogram', 'percentile', 'promql', 'grafana', 'grafana-data-source', 'grafana-dashboard', 'grafana-panel', 'alertmanager']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'raw-counter',
+      question: 'A panel plots `http_requests_total` with no function around it. What does the line show?',
+      options: [
+        'Requests per second',
+        'The total since each pod started, which only climbs and drops on restart',
+        'The error rate',
+        'The p95 latency',
+      ],
+      answer: 1,
+      explanation: 'A counter is a running total. Wrap it in `rate()` to get a per-second speed.',
+    },
+    {
+      id: 'average-hides',
+      question: '95 requests take 40 ms and 5 take 8 seconds. Which number shows the slow ones best?',
+      options: ['The average', 'The p50', 'The p99', 'The request count'],
+      answer: 2,
+      explanation: 'The median is 40 ms and the average, about 440 ms, blends both groups into a time nobody saw. The p99 is 8 seconds, which is what the slow users waited.',
+    },
+    {
+      id: 'up-zero',
+      question: '`up{instance="10.0.1.16:8080"}` is 0. What is true?',
+      options: [
+        'The pod served zero requests',
+        'Prometheus failed to scrape that target',
+        'The pod is healthy but idle',
+        'Grafana lost its data source',
+      ],
+      answer: 1,
+      explanation: '`up` records whether the scrape worked. A 0 means Prometheus got no metrics from that target, for whatever reason.',
+    },
+    {
+      id: 'for-clause',
+      question: 'Why does the alert rule have `for: 10m`?',
+      options: [
+        'It sets how long Alertmanager waits before deleting the alert',
+        'The condition must hold for 10 minutes before the alert fires',
+        'It scrapes every 10 minutes',
+        'It keeps 10 minutes of history',
+      ],
+      answer: 1,
+      explanation: 'The `for` field makes a brief spike pass without paging anyone.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Querying basics, Prometheus](https://prometheus.io/docs/prometheus/latest/querying/basics/) explains selectors, label matchers and range vectors.
+- [Histograms and summaries, Prometheus](https://prometheus.io/docs/practices/histograms/) shows how `histogram_quantile` computes percentiles.
+- [Create dashboards, Grafana](https://grafana.com/docs/grafana/latest/dashboards/build-dashboards/create-dashboard/) walks through a dashboard and its first panel.
+- [Alertmanager, Prometheus](https://prometheus.io/docs/alerting/latest/alertmanager/) covers grouping, inhibition and silences.

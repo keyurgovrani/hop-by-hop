@@ -164,7 +164,7 @@
   lesson: /kubernetes/service-mesh/
 - id: ambient-mode
   term: Ambient mode
-  short: An Istio mode with no sidecars. A proxy on each node handles encryption, and an optional proxy per namespace adds HTTP features.
+  short: An Istio mode with no sidecars. A proxy on each node handles encryption, and an optional proxy, usually one per namespace, adds HTTP features.
   lesson: /kubernetes/service-mesh/
 - id: crashloopbackoff
   term: CrashLoopBackOff

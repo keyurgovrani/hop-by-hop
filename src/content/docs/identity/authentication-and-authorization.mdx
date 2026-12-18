@@ -1,0 +1,179 @@
+---
+title: Authentication and authorization
+description: Proving who you are and deciding what you may do, and why a 401 and a 403 mean different things.
+sidebar:
+  order: 1
+interchange: [security]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Every protected request answers two questions, who is calling and may they do this. The first is <Term id="authentication">authentication</Term> and the second is <Term id="authorization">authorization</Term>. You meet both whenever an API answers 401 or 403 and you have to work out which one failed.
+
+<FrontendTerms to="a login form and a hidden admin button">
+  The login form is authentication. It turns a password into a signed-in user. Hiding the "Delete order" button unless `user.role === 'admin'` is authorization, because it decides what that user may do.
+
+  **Where it stops being true.** Hiding a button in React protects nothing. Anyone can send the request with `curl`. The real authorization check runs on the server, on every request, whatever the UI shows.
+</FrontendTerms>
+
+## How it works
+
+A server checks the two questions in order. First it reads a <Term id="credential">credential</Term>, which is anything that proves an identity, such as a session cookie, a token or an API key. If the credential is missing or invalid, the server stops there. If it is valid, the server now knows who is calling and looks up what that caller may do.
+
+<Flow
+  title="The two checks on one API request"
+  caption="Authentication runs first and names the caller. Authorization runs second and decides whether that caller may do this one action."
+  nodes={[
+    { id: 'browser', label: 'Your browser', detail: 'DELETE /orders/42' },
+    { id: 'authn', label: 'Authentication', detail: 'Who is calling?', highlight: true },
+    { id: 'authz', label: 'Authorization', detail: 'May they delete orders?', highlight: true },
+    { id: 'handler', label: 'shop-api handler', detail: 'deletes order 42' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'authn', label: 'token' },
+    { from: 'authn', to: 'authz', label: 'user 8a41' },
+    { from: 'authz', to: 'handler', label: 'allowed' },
+  ]}
+  boundaries={[{ id: 'api', label: 'Inside shop-api', nodes: ['authn', 'authz', 'handler'] }]}
+/>
+
+Each check has its own status code, and the codes are named badly. 401 is called "Unauthorized" but it means the server does not know who you are. 403 is called "Forbidden" and means the server knows who you are and says no.
+
+| Status | Which check failed | What fixes it |
+|---|---|---|
+| 401 Unauthorized | Authentication. No credential, or an expired or invalid one | Sign in again, or send a fresh token |
+| 403 Forbidden | Authorization. The server knows you and refuses this action | Get the permission added. Signing in again does not help |
+
+The HTTP standard says a 401 response must carry a `WWW-Authenticate` header that tells the client how to authenticate. Some APIs answer 404 instead of 403 for private things, so a stranger cannot even learn that the resource exists. GitHub does this for private repositories.
+
+### Factors
+
+An <Term id="authentication-factor">authentication factor</Term> is one kind of proof. There are three kinds.
+
+| Factor | Examples |
+|---|---|
+| Something you know | A password, a PIN |
+| Something you have | A phone with an authenticator app, a hardware security key |
+| Something you are | A fingerprint, a face scan |
+
+<Term id="mfa">Multi-factor authentication</Term>, or MFA, asks for two different kinds. A stolen password alone then gets an attacker nowhere. Two passwords are still one factor.
+
+Not all second factors resist the same attacks. A six-digit code from an app can be typed into a fake login page, and the attacker can replay it within seconds. A <Term id="passkey">passkey</Term> or a hardware key signs a challenge that the browser ties to the real site's domain, so a look-alike domain gets nothing it can use.
+
+Authorization starts after all of this. Once the server knows the caller, it checks roles and permissions, ideally with <Term id="least-privilege">least privilege</Term>, so each caller can do only what its job needs. The lesson on [roles and least privilege](/identity/rbac-and-least-privilege/) covers that side.
+
+The three large clouds split the two questions the same way, under their own names.
+
+| Job | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Sign people in, with MFA | IAM Identity Center | Cloud Identity | Microsoft Entra ID |
+| Decide what they may do | IAM policies | IAM roles and allow policies | Azure role-based access control |
+
+## See it yourself
+
+Call an API without a credential and read the response headers.
+
+```sh frame="terminal" title="No credential"
+curl -si https://api.example.com/orders/42 | head -n 4
+```
+
+```text
+HTTP/2 401
+content-type: application/json
+www-authenticate: Bearer realm="shop-api"
+content-length: 39
+```
+
+The 401 and the `www-authenticate` header say the server does not know who you are, and that it expects a bearer token.
+
+Now send a valid token that belongs to a user without delete rights.
+
+```sh frame="terminal" title="Valid credential, missing permission"
+curl -si -X DELETE https://api.example.com/orders/42 \
+  -H "Authorization: Bearer $SHOP_TOKEN" | sed -n '1p;$p'
+```
+
+```text
+HTTP/2 403
+{"error":"forbidden","detail":"role viewer cannot delete orders"}
+```
+
+Authentication passed this time. The 403 body names the role, so the fix is a permission change, not a new token.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| 401 on every request after an hour of working fine | The access token expired | The token's `exp` claim, and whether the app refreshes it |
+| 401 from one tool, 200 from the browser | The tool sends no credential, or sends it in the wrong header | Run the tool with verbose output and look for the `Authorization` header |
+| 403 right after you changed someone's role | The role change has not reached the token or session yet | Sign out and in again, then compare the roles the token carries |
+| 404 for a resource you know exists | The API hides things you may not see | Check your access to it before you debug the URL |
+| Sign-in works with a password but MFA codes keep failing | The phone's clock has drifted, so the time-based code is wrong | Turn on automatic time on the phone |
+
+## Words to know
+
+<Terms ids={['authentication', 'authorization', 'credential', 'authentication-factor', 'mfa', 'passkey', 'least-privilege']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'status-after-role-change',
+      question: 'Your token is valid, and the API answers 403 when you delete an order. What will fix it?',
+      options: [
+        'Signing in again to get a fresh token',
+        'Getting a role or permission that allows deleting orders',
+        'Sending the token in a query parameter instead',
+        'Waiting for the token to expire',
+      ],
+      answer: 1,
+      explanation: 'A 403 means authentication passed and authorization refused. A new token for the same user still carries the same permissions.',
+    },
+    {
+      id: 'hidden-button',
+      question: 'The admin page hides the "Delete" button from normal users. Is the delete action protected?',
+      options: [
+        'Yes, because users cannot click a button they cannot see',
+        'Yes, if the page is served over HTTPS',
+        'No, the API must check the caller on every delete request',
+        'No, because buttons cannot be hidden in React',
+      ],
+      answer: 2,
+      explanation: 'Anyone can send the request with `curl` or DevTools. Only the server can enforce authorization.',
+    },
+    {
+      id: 'two-factors',
+      question: 'A login asks for a password and then a security question. How many factors is that?',
+      options: [
+        'One, because both are something you know',
+        'Two, because there are two prompts',
+        'Three, counting the username',
+        'Two, if the answer is long enough',
+      ],
+      answer: 0,
+      explanation: 'MFA needs proofs of different kinds. A password and a security answer are both something you know.',
+    },
+    {
+      id: 'phishing-code',
+      question: 'Why does a passkey resist phishing better than a six-digit app code?',
+      options: [
+        'It is longer',
+        'The browser ties its signature to the real site, so a look-alike domain gets nothing usable',
+        'It expires faster',
+        'It is sent over SMS',
+      ],
+      answer: 1,
+      explanation: 'A person can type a code into a fake site, and the attacker replays it. A passkey signature is bound to the domain it was made for.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [401 Unauthorized, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/401) explains the status and how it differs from 403.
+- [RFC 9110, HTTP semantics](https://www.rfc-editor.org/rfc/rfc9110) defines 401 in section 15.5.2 and 403 in section 15.5.4.
+- [RFC 6750, Bearer token usage](https://www.rfc-editor.org/rfc/rfc6750) shows the `WWW-Authenticate` errors for an invalid token and for a token without enough scope.

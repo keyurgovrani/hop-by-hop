@@ -1,0 +1,199 @@
+---
+title: Deploying to Kubernetes
+description: The two ways a new version reaches a cluster, push from the pipeline or pull from inside, and why security teams care which one you pick.
+sidebar:
+  order: 5
+interchange: [kubernetes]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Once an image is in a registry, something has to tell the cluster to run it. That something either sits in your pipeline and pushes the change into the cluster, or sits inside the cluster and pulls the change in. You meet this choice the day a deploy job fails with a connection timeout, or when a security review asks why your CI system holds a key to production.
+
+<FrontendTerms to="a Vercel or Netlify deploy">
+  On a hosting platform, `git push` is the whole deploy. The platform watches your repository, builds, and swaps the new version in. Kubernetes can work the same way, with a program in the cluster that watches a repository.
+
+  **Where it stops being true.** The platform owns its servers, so the question of who holds the keys never reaches you. With your own cluster, whatever starts the deploy needs permission to change the cluster, and you decide where that permission lives.
+</FrontendTerms>
+
+## How it works
+
+Every change to a cluster goes through its <Term id="api-server">API server</Term>, the front door that accepts manifests and stores the new <Term id="desired-state">desired state</Term>. The two ways to deploy differ in who calls the API server and from where.
+
+In a <Term id="push-deploy">push deploy</Term>, a pipeline job runs `kubectl apply` or `helm upgrade` against the cluster. For that call to work, the job needs two things.
+
+1. **Credentials.** A <Term id="kubeconfig">kubeconfig</Term> or token that lets it change the cluster. It is usually stored as a CI secret.
+2. **Network reach.** A route to the API server. Many clusters expose the API server only on a private network, or only to allowlisted addresses.
+
+The second need is where hosted runners fail. A [GitHub-hosted runner](/delivery/github-actions/) calls from a shared pool of addresses that changes, so it cannot pass an allowlist on the API server and cannot reach a private one at all. Teams then run a self-hosted runner inside the network, or open the API server wider, which security teams dislike.
+
+<Flow
+  title="A push deploy"
+  caption="The runner holds cluster credentials and must reach the API server from outside the cluster."
+  nodes={[
+    { id: 'runner', label: 'CI runner', detail: 'holds a kubeconfig secret', highlight: true },
+    { id: 'api', label: 'API server', detail: 'allowlist: 203.0.113.40' },
+    { id: 'pods', label: 'shop-web pods' },
+  ]}
+  edges={[
+    { from: 'runner', to: 'api', label: 'helm upgrade' },
+    { from: 'api', to: 'pods', label: 'rollout' },
+  ]}
+  boundaries={[{ id: 'cluster', label: 'Cluster', nodes: ['api', 'pods'] }]}
+/>
+
+In a <Term id="pull-deploy">pull deploy</Term>, an agent runs inside the cluster, such as Argo CD or Flux. It reads the desired state from a git repository every few minutes and applies any change itself. The pipeline's last step is a commit that changes the image tag in that repository. It never talks to the cluster.
+
+<Flow
+  title="A pull deploy"
+  caption="The agent inside the cluster fetches the desired state and applies it. Nothing outside holds cluster credentials."
+  nodes={[
+    { id: 'pipeline', label: 'CI pipeline', detail: 'commits the new tag' },
+    { id: 'agent', label: 'Argo CD', detail: 'runs in the cluster', highlight: true },
+    { id: 'repo', label: 'Deploy repository', detail: 'example-org/shop-deploy' },
+    { id: 'api', label: 'API server' },
+  ]}
+  edges={[
+    { from: 'pipeline', to: 'repo', label: 'git push' },
+    { from: 'agent', to: 'repo', label: 'fetch' },
+    { from: 'agent', to: 'api', label: 'apply' },
+  ]}
+  boundaries={[{ id: 'cluster', label: 'Cluster', nodes: ['agent', 'api'] }]}
+/>
+
+The agent's calls all go outward, to git and to the registry. It needs no inbound port, and nothing outside the cluster holds a credential that can change it. That is why security teams prefer pull deploys. If an attacker takes over your CI system, a push setup hands them production. A pull setup hands them only the right to propose a commit, which branch protection and review can still stop.
+
+| | Push deploy | Pull deploy |
+|---|---|---|
+| Who calls the API server | A CI job, from outside | An agent, from inside |
+| Cluster credentials stored outside the cluster | Yes, in CI secrets | None |
+| Network path needed | CI to the API server, inbound | Cluster to git, outbound |
+| Where a failed deploy shows up | The pipeline log | The agent's status page |
+
+Push deploys can be made safer. A pipeline can swap the stored kubeconfig for a short-lived token from the cloud, using [workload identity](/identity/workload-identity/), and run on a self-hosted runner inside the network. That removes the long-lived key but still gives CI the power to change production.
+
+## See it yourself
+
+A push deploy job stores a kubeconfig as a secret, runs Helm, and waits for the rollout.
+
+```yaml title=".github/workflows/deploy.yml"
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux]
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "$KUBECONFIG_DATA" > "$RUNNER_TEMP/kubeconfig"
+        env:
+          KUBECONFIG_DATA: ${{ secrets.KUBECONFIG_DATA }}
+      - run: |
+          helm upgrade --install shop-web ./chart \
+            --namespace shop \
+            --set image.tag=${{ github.sha }} \
+            --rollback-on-failure --timeout 5m
+        env:
+          KUBECONFIG: ${{ runner.temp }}/kubeconfig
+```
+
+`--install` creates the release if it does not exist yet. `--rollback-on-failure` waits for the pods and returns to the last good release if they do not become ready within the timeout. The `KUBECONFIG_DATA` secret is the production key this lesson warns about.
+
+On the runner, or your laptop, the rollout status shows the new pods coming up.
+
+```sh frame="terminal" title="Watch a rollout"
+kubectl rollout status deployment/shop-web -n shop
+```
+
+```text
+Waiting for rollout to finish: 2 of 3 updated replicas are available...
+deployment "shop-web" successfully rolled out
+```
+
+With a pull deploy, you ask the agent instead.
+
+```sh frame="terminal" title="Ask Argo CD about an app"
+argocd app get shop-web
+```
+
+```text
+Name:               shop-web
+Server:             https://kubernetes.default.svc
+Namespace:          shop
+Repo:               https://github.com/example-org/shop-deploy.git
+Path:               apps/shop-web
+Sync Status:        Synced to main (8c41d2e)
+Health Status:      Healthy
+
+GROUP  KIND        NAMESPACE  NAME      STATUS  HEALTH
+       Service     shop       shop-web  Synced  Healthy
+apps   Deployment  shop       shop-web  Synced  Healthy
+```
+
+`Synced` means the cluster matches the commit `8c41d2e` in the deploy repository. `Healthy` means the pods passed their checks.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `dial tcp 198.51.100.10:443: i/o timeout` from a deploy job | The runner cannot reach the API server, often because of an allowlist or a private endpoint | The runner's public address and the API server's allowed ranges |
+| `error: You must be logged in to the server (Unauthorized)` | The stored kubeconfig expired or its credential was removed | When the credential was created and whether it was revoked |
+| The pipeline passed, and the cluster still runs the old version | In a pull setup, the agent has not synced yet or failed to apply | `argocd app get` and the sync status |
+| `Forbidden` on one resource kind during `helm upgrade` | The deploy identity's role does not allow that kind | `kubectl auth can-i create <kind> -n shop` as that identity |
+
+## Words to know
+
+<Terms ids={['push-deploy', 'pull-deploy', 'api-server', 'kubeconfig', 'desired-state']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'ci-breach',
+      question: 'An attacker steals every secret from your CI system. In which setup can they change production directly?',
+      options: [
+        'Pull deploys, because the agent trusts git',
+        'Push deploys, because CI holds cluster credentials',
+        'Both equally',
+        'Neither, because Helm checks signatures',
+      ],
+      answer: 1,
+      explanation: 'With push deploys, a production kubeconfig sits among the CI secrets. With pull deploys, CI can only commit, and review still stands between a commit and the cluster.',
+    },
+    {
+      id: 'timeout-hosted',
+      question: 'A deploy job on `ubuntu-latest` times out connecting to the API server. From the office VPN, `kubectl` works. What is the likely cause?',
+      options: [
+        'The kubeconfig is wrong',
+        'The API server only accepts allowlisted or private addresses, and the hosted runner has neither',
+        'Helm needs a newer version',
+        'The image tag is missing',
+      ],
+      answer: 1,
+      explanation: 'A timeout means no network path, not a bad credential. Hosted runners call from a shared, changing pool that an allowlist cannot name.',
+    },
+    {
+      id: 'pull-network',
+      question: 'Which network connection does a pull agent such as Argo CD need?',
+      options: [
+        'Inbound from CI to the cluster',
+        'Outbound from the cluster to the git repository',
+        'Inbound from git to the cluster',
+        'None at all',
+      ],
+      answer: 1,
+      explanation: 'The agent fetches from git and from the registry. All its calls go outward, so no inbound port is opened for deploys.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Argo CD overview](https://argo-cd.readthedocs.io/en/stable/) describes an agent that pulls desired state from git into a cluster.
+- [Deployments, Kubernetes documentation](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) explains rollouts and `kubectl rollout status`.
+- [helm upgrade, Helm docs](https://helm.sh/docs/helm/helm_upgrade/) lists `--install`, `--rollback-on-failure` and the wait options.
+- [OpenID Connect, GitHub Docs](https://docs.github.com/en/actions/concepts/security/openid-connect) shows how a workflow can get short-lived cloud credentials instead of a stored key.

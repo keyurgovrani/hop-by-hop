@@ -1,0 +1,170 @@
+---
+title: Only the office may reach this
+description: Why adding your home address to an allowlist works for a day, and why a VPN with a fixed exit address is the real answer.
+sidebar:
+  order: 3
+---
+
+import Sequence from '@components/Sequence.tsx';
+import Term from '@components/Term.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Your team's order dashboard at `admin.example.com` only accepts requests from the office network. Working from home, you get an error page, a teammate adds your home address to the list, and it works. The next morning the error is back.
+
+## What you see
+
+The browser shows a plain page that says `403 Forbidden`. The headers tell you which program sent it.
+
+```sh frame="terminal" title="Ask for the page"
+curl -si https://admin.example.com/admin/ | head -n 4
+```
+
+```text
+HTTP/1.1 403 Forbidden
+Server: nginx
+Date: Fri, 18 Dec 2026 08:02:11 GMT
+Content-Type: text/html
+```
+
+## The first guess, and why it is wrong
+
+The first guess is that the teammate's change was lost, so you ask them to add your address again. It works again, until the next time it stops.
+
+Your home address is not yours to keep. Your internet provider lends it to your router, and the router gets a new one whenever it reconnects, restarts or reaches the end of its lease. Some providers also put many homes behind one shared address. Allowlisting that address would let in strangers who happen to share it. No home address is a good allowlist entry, however many times you add it.
+
+## How to find the real cause
+
+1. Find the address your requests carry today.
+
+   ```sh frame="terminal" title="Your public address now"
+   curl -s https://checkip.amazonaws.com
+   ```
+
+   ```text
+   198.51.100.143
+   ```
+
+   Yesterday the teammate added `198.51.100.77`. Your router reconnected overnight and got a new address.
+
+2. Confirm on the server that the <Term id="allowlist">allowlist</Term> refused you. nginx writes one line to its error log for each request a `deny` rule stops.
+
+   ```sh frame="terminal" title="On the dashboard server"
+   grep 'access forbidden' /var/log/nginx/error.log | tail -n 1
+   ```
+
+   ```text
+   2026/12/18 08:02:11 [error] 2190#2190: *8812 access forbidden by rule, client: 198.51.100.143, server: admin.example.com, request: "GET /admin/ HTTP/1.1", host: "admin.example.com"
+   ```
+
+   `client:` is the address nginx compared with its list. `access forbidden by rule` means an `allow` and `deny` list decided, not the app.
+
+3. Read the list itself. `nginx -T` prints the configuration nginx has loaded, comments included.
+
+   ```sh frame="terminal" title="On the dashboard server"
+   sudo nginx -T 2>/dev/null | grep -A4 'location /admin/'
+   ```
+
+   ```text
+       location /admin/ {
+           allow 192.0.2.0/24;      # office network
+           allow 198.51.100.77;     # added yesterday for one laptop
+           deny  all;
+       }
+   ```
+
+   The office range is fixed, because the office buys a static range from its provider. The second line was already stale the morning after someone wrote it.
+
+4. Connect to the company <Term id="vpn">VPN</Term>, the virtual private network, and check which way packets to the dashboard now go. The dashboard's address is `203.0.113.60`.
+
+   ```sh frame="terminal" title="Route to the dashboard over the VPN"
+   ip route get 203.0.113.60
+   ```
+
+   ```text
+   203.0.113.60 dev wg0 src 10.8.0.5 uid 1000
+       cache
+   ```
+
+   `dev wg0` is the VPN tunnel. Requests to the dashboard enter the tunnel and leave the company network from the VPN's exit address, `198.51.100.8`. If this line names your Wi-Fi interface instead, the VPN is a <Term id="split-tunnel">split tunnel</Term> that does not carry this address.
+
+## The fix
+
+Allow the office range and the VPN's exit address, and remove every home address.
+
+```nginx title="/etc/nginx/conf.d/admin.conf"
+location /admin/ {
+    allow 192.0.2.0/24;      # office network
+    allow 198.51.100.8;      # VPN exit address
+    deny  all;
+}
+```
+
+Anyone working from home connects to the VPN first. Their traffic leaves from `198.51.100.8` wherever they sit, and that address does not change because the company reserves it. If the VPN uses a split tunnel, add `203.0.113.60` to the list of addresses it carries. Otherwise the dashboard traffic still goes out through the home router.
+
+A second answer is an access gateway that checks who you are before it forwards your request, the zero trust approach. It also reaches the dashboard from one fixed address, and it adds a login check that an address list cannot give.
+
+## Why it happened
+
+An address list checks where a request comes from. A home connection has no fixed answer to that question.
+
+<Sequence
+  client:visible
+  title="A home address changes and the allowlist stops matching"
+  caption="The provider lends the router a new address after a reconnect, and the dashboard only knows the old one."
+  actors={[
+    { id: 'laptop', label: 'Your laptop' },
+    { id: 'router', label: 'Home router' },
+    { id: 'isp', label: 'Internet provider' },
+    { id: 'admin', label: 'admin.example.com' },
+  ]}
+  messages={[
+    { from: 'isp', to: 'router', label: 'Lease 198.51.100.77', note: 'The provider lends the router a public address for a limited time. A teammate adds this address to the dashboard\'s allowlist.' },
+    { from: 'laptop', to: 'admin', label: 'GET /admin/ from 198.51.100.77', note: 'The router swaps your laptop\'s private address for 198.51.100.77. nginx finds it on the list and lets the request through.' },
+    { from: 'router', to: 'isp', label: 'Reconnect overnight', note: 'The router restarts or the line drops. It asks the provider for an address again.' },
+    { from: 'isp', to: 'router', label: 'Lease 198.51.100.143', note: 'The provider hands out a different address. Nothing tells the dashboard.' },
+    { from: 'laptop', to: 'admin', label: 'GET /admin/ from 198.51.100.143', note: 'The new address matches no allow line, so deny all applies.' },
+    { from: 'admin', to: 'laptop', label: '403 Forbidden', note: 'nginx answers and logs access forbidden by rule. The app never sees the request.' },
+  ]}
+/>
+
+Some servers drop refused packets instead of answering, and then you see a timeout where this case shows a 403. The cause and the fix are the same.
+
+The same thing happens on a phone hotspot, in a hotel or in a café. Each network brings its own address, and none of them belongs to you. A VPN moves the decision to a better place. The allowlist checks one address the company owns, and the VPN decides who may use that address, by login and by device.
+
+## Lessons behind this case
+
+- [IP addresses](/network/ip-addresses/) explains leases and why a home address changes.
+- [IP allowlisting](/security/ip-allowlisting/) covers inbound allowlists, static addresses and shared ranges.
+- [VPNs and tunnels](/network/vpn-and-tunnels/) explains full and split tunnels and exit addresses.
+- [Zero trust and secure web gateways](/security/secure-web-gateways/) covers gateways that check identity.
+- [NAT](/network/nat/) shows how your router swaps your private address for its public one.
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'home-address',
+      question: 'Why is your home address a poor allowlist entry, even if you update it every time it changes?',
+      options: [
+        'Home addresses are always IPv6',
+        'It changes without warning, and the provider may share it with other homes',
+        'nginx cannot read home addresses',
+        'Allowlists only accept ranges, not single addresses',
+      ],
+      answer: 1,
+      explanation: 'The provider lends the address and can take it back at any reconnect. A shared address would also let in every stranger behind it.',
+    },
+    {
+      id: 'split-tunnel',
+      question: 'You connect to the VPN, but the dashboard still answers 403 and its log shows your home address. What is the likely cause?',
+      options: [
+        'The VPN is a split tunnel that does not carry the dashboard\'s address',
+        'The VPN exit address is not static',
+        'The browser cached the old 403',
+        'nginx needs a restart after every VPN connection',
+      ],
+      answer: 0,
+      explanation: 'A split tunnel only carries the addresses on its list. Traffic to anything else still leaves through your home router with your home address.',
+    },
+  ]}
+/>

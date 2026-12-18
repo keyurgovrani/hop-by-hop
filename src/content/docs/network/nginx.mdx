@@ -1,0 +1,301 @@
+---
+title: nginx as a reverse proxy
+description: One nginx config that serves a built frontend and passes /api/ to a backend, and how to read its logs when it fails.
+sidebar:
+  order: 17
+interchange: [kubernetes]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="nginx">nginx</Term> is a web server that also works as a <Term id="reverse-proxy">reverse proxy</Term>, a server that takes requests for a site and passes them to the right backend. It often sits in front of a frontend build and an API on the same machine. When a page shows a plain "502 Bad Gateway" with the word nginx under it, this is the hop that wrote it.
+
+<FrontendTerms to="your Vite config">
+  `vite build` writes static files to `dist/`, and `server.proxy` sends `/api` calls to a backend during development. nginx does both jobs in production. It serves the files from `dist/` and forwards `/api/` to the API servers.
+
+  **Where it stops being true.** Vite's proxy runs for one developer on `localhost`. nginx runs for every visitor. It also ends HTTPS, spreads calls across several backend servers, blocks addresses and writes a log line for every request.
+</FrontendTerms>
+
+## How it works
+
+nginx reads a config file at start. The file is made of directives, which are a name, some values and a semicolon. Some directives are blocks that hold other directives in braces.
+
+<Flow
+  title="nginx serves the frontend and proxies the API"
+  caption="TLS ends at nginx. Paths under /api/ go to one of two shop-api servers, and every other path is a file from the frontend build."
+  nodes={[
+    { id: 'browser', label: 'Browser', detail: 'shop.example.com' },
+    { id: 'nginx', label: 'nginx', detail: '203.0.113.50:443', highlight: true },
+    { id: 'files', label: 'shop-web build', detail: '/var/www/shop-web/dist' },
+    { id: 'api1', label: 'shop-api', detail: '10.0.2.15:8080' },
+    { id: 'api2', label: 'shop-api', detail: '10.0.2.16:8080' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'nginx', label: 'HTTPS' },
+    { from: 'nginx', to: 'files', label: '/' },
+    { from: 'nginx', to: 'api1', label: '/api/' },
+    { from: 'nginx', to: 'api2', label: '/api/' },
+  ]}
+  boundaries={[{ id: 'site', label: 'Site network, 10.0.0.0/16', nodes: ['nginx', 'files', 'api1', 'api2'] }]}
+/>
+
+Build the config for that picture one piece at a time.
+
+### A server block for the frontend
+
+A <Term id="nginx-server-block">server block</Term> is one site. nginx picks it by the port the request arrived on and the name in the `Host` header, which `server_name` lists.
+
+```nginx
+server {
+    listen 80;
+    server_name shop.example.com;
+    root /var/www/shop-web/dist;
+
+    location / {
+        try_files $uri /index.html;
+    }
+}
+```
+
+`root` is the folder nginx serves files from. A <Term id="nginx-location-block">location block</Term> holds the rules for a group of paths. `try_files` sends the file that matches the path if it exists, and `/index.html` otherwise. That fallback lets a single-page app's router handle a deep link such as `/orders/42`.
+
+### Pass /api/ to the backend
+
+```nginx
+location /api/ {
+    proxy_pass http://shop_api;
+}
+```
+
+<Term id="proxy-pass">`proxy_pass`</Term> forwards the request. For each request nginx first finds the location with the longest matching prefix, so `/api/cart` goes here and `/cart` stays with `location /`. A location written with a regular expression can still win after that check. An `=` before the path asks for an exact match.
+
+Watch the end of the `proxy_pass` value. With no path after the server name, as here, the backend gets the path unchanged, `/api/cart`. With a path, even a single `/`, nginx replaces the matched part. `proxy_pass http://shop_api/;` sends `/cart`. Pick one form on purpose.
+
+### An upstream with two servers
+
+`shop_api` is not a hostname. It names an <Term id="nginx-upstream">upstream</Term>, a group of backend servers that nginx spreads requests across.
+
+```nginx
+upstream shop_api {
+    least_conn;
+    server 10.0.2.15:8080 max_fails=3 fail_timeout=10s;
+    server 10.0.2.16:8080 max_fails=3 fail_timeout=10s;
+}
+```
+
+Without `least_conn`, nginx takes turns, weighted round robin. With it, the server with the fewest open connections gets the next request. If a server fails 3 times within 10 seconds, nginx stops sending to it for 10 seconds. That is a passive check, made from real requests. Open source nginx has no active health checks that probe a server on a timer. Those come with the paid version.
+
+When a connection fails, nginx tries the next server in the group by default. It does not retry a `POST` that already reached a backend, because sending it twice could, for example, charge a card twice.
+
+### Headers, TLS and an address rule
+
+Because nginx opens its own connection to `shop-api`, the backend loses facts about the caller. By default nginx even sets `Host` to `shop_api`. The [proxies lesson](/network/proxies/) explains the headers that carry those facts. Here nginx sets them, and adds HTTPS with <Term id="tls-termination">TLS termination</Term>, which means nginx decrypts the request and talks plain HTTP to the backend. The full file:
+
+```nginx title="/etc/nginx/conf.d/shop.conf"
+upstream shop_api {
+    least_conn;
+    server 10.0.2.15:8080 max_fails=3 fail_timeout=10s;
+    server 10.0.2.16:8080 max_fails=3 fail_timeout=10s;
+}
+
+# Plain HTTP only redirects to HTTPS.
+server {
+    listen 80;
+    server_name shop.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name shop.example.com;
+
+    ssl_certificate     /etc/nginx/tls/shop.example.com.crt;
+    ssl_certificate_key /etc/nginx/tls/shop.example.com.key;
+
+    root /var/www/shop-web/dist;
+
+    proxy_set_header Host              $host;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host  $host;
+
+    location / {
+        try_files $uri /index.html;
+    }
+
+    location /api/ {
+        proxy_pass http://shop_api;
+    }
+
+    location /api/admin/ {
+        allow 10.0.0.0/16;
+        deny  all;
+        proxy_pass http://shop_api;
+    }
+}
+```
+
+`$proxy_add_x_forwarded_for` takes the <Term id="x-forwarded-for">`X-Forwarded-For`</Term> header the client sent and appends the address that connected to nginx. The `proxy_set_header` lines sit in the server block, so every location inherits them. A location that sets even one `proxy_set_header` of its own inherits none of them.
+
+`/api/admin/` is a longer prefix than `/api/`, so admin calls land in their own block. `allow` and `deny` are read top to bottom, and the first match decides. A caller from inside `10.0.0.0/16` gets through. Anyone else gets `403 Forbidden`, and the backend never sees the request.
+
+### How ingress-nginx relates
+
+An [ingress controller](/kubernetes/ingress/) is a reverse proxy that runs inside a Kubernetes cluster. The community ingress-nginx controller ran plain nginx in a pod. It watched Ingress objects, Services, Secrets and ConfigMaps, and filled a template to write an `nginx.conf` much like the file above. An Ingress rule for `/api` became a location block that proxied to the pods behind its Service. It reloaded nginx when rules changed. When only the pod addresses behind a Service changed, it swapped them in without a reload.
+
+The project stopped best-effort maintenance in March 2026, and its repository was archived on 24 March 2026. It gets no more releases or security fixes. Existing installs keep running, and the Kubernetes project points new work to [Gateway API](/kubernetes/gateway-api/). nginx itself is still maintained, and this lesson's config works on a plain server.
+
+## See it yourself
+
+Test the config before you load it. `-t` checks the syntax and opens every file the config names, such as the certificate.
+
+```sh frame="terminal" title="Test the config"
+sudo nginx -t
+```
+
+```text
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+```
+
+Then reload. The main nginx process checks the new config again and starts new worker processes with it. The old workers finish the requests they hold and exit, so no connection drops. If the new config is broken, nginx keeps the old one.
+
+```sh frame="terminal" title="Reload without dropping connections"
+sudo nginx -s reload
+```
+
+Send a request through it.
+
+```sh frame="terminal" title="Call the API through nginx"
+curl -v https://shop.example.com/api/cart
+```
+
+```text
+* Connected to shop.example.com (203.0.113.50) port 443
+> GET /api/cart HTTP/1.1
+> Host: shop.example.com
+>
+< HTTP/1.1 200 OK
+< Server: nginx/1.28.0
+< Content-Type: application/json
+```
+
+The output is trimmed. `Server: nginx` shows which hop answered. The `200` came from `shop-api`, passed back by nginx.
+
+Most Linux packages write logs to `/var/log/nginx/`. The <Term id="access-log">access log</Term> has one line per request.
+
+```sh frame="terminal" title="The last request"
+sudo tail -n 1 /var/log/nginx/access.log
+```
+
+```text
+198.51.100.7 - - [19/Dec/2026:10:15:32 +0000] "GET /api/cart HTTP/1.1" 200 512 "https://shop.example.com/cart" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"
+```
+
+Read it left to right. The client address, two dashes for unused identity fields, the time, the request line, the status nginx sent, the body size in bytes, the page that made the call, and the browser.
+
+Now stop the app on `10.0.2.15` and `10.0.2.16` and call again. The browser gets a <Term id="bad-gateway">502 Bad Gateway</Term>. The access log only repeats the status. The <Term id="error-log">error log</Term> says why.
+
+```sh frame="terminal" title="Why nginx failed"
+sudo tail -n 1 /var/log/nginx/error.log
+```
+
+```text
+2026/12/19 10:16:05 [error] 31#31: *42 connect() failed (111: Connection refused) while connecting to upstream, client: 198.51.100.7, server: shop.example.com, request: "GET /api/cart HTTP/1.1", upstream: "http://10.0.2.16:8080/api/cart", host: "shop.example.com"
+```
+
+`connect() failed (111: Connection refused)` is the cause. The machine answered, but nothing listened on port 8080. `upstream` names the exact server and path nginx tried. A line above it shows the same failure for `10.0.2.15`.
+
+<Sequence
+  client:visible
+  title="How a refused connection becomes a 502"
+  caption="nginx answers the browser itself, because it got no answer from the backend to pass on."
+  actors={[
+    { id: 'browser', label: 'Browser' },
+    { id: 'nginx', label: 'nginx' },
+    { id: 'api1', label: '10.0.2.15:8080' },
+    { id: 'api2', label: '10.0.2.16:8080' },
+  ]}
+  messages={[
+    { from: 'browser', to: 'nginx', label: 'GET /api/cart', note: 'nginx ends TLS, matches location /api/ and picks a server from the shop_api upstream.' },
+    { from: 'nginx', to: 'api1', label: 'Open TCP to port 8080', note: 'The machine replies with a reset because no program listens on the port. nginx writes connect() failed to the error log.' },
+    { from: 'nginx', to: 'api2', label: 'Try the next server', note: 'A connection error makes nginx try the next server in the group. This one refuses too.' },
+    { from: 'nginx', to: 'browser', label: '502 Bad Gateway', note: 'No server gave an answer, so nginx writes the 502 page itself.' },
+  ]}
+/>
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `502 Bad Gateway` | nginx could not get a valid answer from the backend | The last lines of `error.log`. `Connection refused` means the app is down or on another port |
+| `504 Gateway Time-out` | The backend took longer than `proxy_read_timeout`, 60 seconds by default | `upstream timed out` in `error.log`, then the slow endpoint in the app |
+| A deep link such as `/orders/42` returns 404 after a refresh | nginx looked for a file at that path and found none | A `try_files` line that falls back to `/index.html` |
+| The API gets `/cart` when you expected `/api/cart`, or the reverse | A path after the server name in `proxy_pass` replaces the matched prefix | The value of `proxy_pass`, with and without the trailing `/` |
+| `403 Forbidden` from nginx | An `allow` and `deny` list refused the caller's address | `access forbidden by rule` in `error.log`, and the client address it names |
+| `413 Request Entity Too Large` on an upload | The body is over `client_max_body_size`, 1 MB by default | Raise `client_max_body_size` in the server or location block |
+
+## Words to know
+
+<Terms ids={['nginx', 'nginx-server-block', 'nginx-location-block', 'proxy-pass', 'nginx-upstream', 'access-log', 'error-log', 'bad-gateway', 'reverse-proxy', 'tls-termination', 'x-forwarded-for']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'longest-prefix',
+      question: 'A config has `location /`, `location /api/` and `location /api/admin/`. Which block handles `/api/admin/users`?',
+      options: [
+        '`location /`, because it comes first',
+        '`location /api/`, because it matches first',
+        '`location /api/admin/`, because it is the longest matching prefix',
+        'All three, in order',
+      ],
+      answer: 2,
+      explanation: 'For prefix locations, nginx picks the longest one that matches. Their order in the file does not matter.',
+    },
+    {
+      id: 'trailing-slash',
+      question: 'Inside `location /api/`, you change `proxy_pass http://shop_api;` to `proxy_pass http://shop_api/;`. What path does the backend get for `/api/cart`?',
+      options: ['`/api/cart`', '`/cart`', '`/api/api/cart`', '`/`'],
+      answer: 1,
+      explanation: 'With a path in `proxy_pass`, nginx replaces the matched `/api/` with that path, so `/api/cart` becomes `/cart`.',
+    },
+    {
+      id: 'refused-502',
+      question: 'Users see `502 Bad Gateway`. `error.log` says `connect() failed (111: Connection refused) while connecting to upstream`. What do you check next?',
+      options: [
+        'The TLS certificate',
+        'Whether the app is running and listening on the port in the `upstream` field',
+        'The browser cache',
+        'The DNS record for shop.example.com',
+      ],
+      answer: 1,
+      explanation: 'A refused connection means the backend machine answered but no program listens on that port. The `upstream` field names the address and port nginx tried.',
+    },
+    {
+      id: 'ingress-nginx',
+      question: 'How did the ingress-nginx controller relate to the nginx in this lesson?',
+      options: [
+        'It was a different server that only shared the name',
+        'It turned Ingress objects into an nginx config and ran plain nginx with it',
+        'It replaced nginx with Kubernetes Services',
+        'It only worked with Gateway API',
+      ],
+      answer: 1,
+      explanation: 'The controller watched the cluster, wrote location blocks from Ingress rules, and reloaded nginx when the rules changed.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Beginner's guide, nginx docs](https://nginx.org/en/docs/beginners_guide.html) covers config structure, location matching and how reload works.
+- [Module ngx_http_proxy_module, nginx docs](https://nginx.org/en/docs/http/ngx_http_proxy_module.html) documents `proxy_pass`, `proxy_set_header` and the timeouts.
+- [Module ngx_http_upstream_module, nginx docs](https://nginx.org/en/docs/http/ngx_http_upstream_module.html) covers upstream groups, balancing methods and `max_fails`.
+- [How it works, ingress-nginx docs](https://kubernetes.github.io/ingress-nginx/how-it-works/) explains how the controller built `nginx.conf` from cluster objects.

@@ -1,0 +1,224 @@
+- id: authentication
+  term: Authentication
+  short: Proving who you are, for example with a password, a passkey or a signed token. The server's question is "who is calling?"
+  lesson: /identity/authentication-and-authorization/
+- id: authorization
+  term: Authorization
+  short: Deciding what an already identified caller may do. The server's question is "may this caller do this?"
+  lesson: /identity/authentication-and-authorization/
+- id: credential
+  term: Credential
+  short: Anything that proves an identity to a system, such as a password, a token, an API key or a private key. Whoever holds it can act as that identity.
+  lesson: /identity/authentication-and-authorization/
+- id: authentication-factor
+  term: Authentication factor
+  short: One kind of proof of identity. The three kinds are something you know, something you have and something you are.
+  lesson: /identity/authentication-and-authorization/
+- id: mfa
+  term: MFA
+  short: Multi-factor authentication. Sign-in needs proofs of two or more different kinds, such as a password and a code from your phone.
+  lesson: /identity/authentication-and-authorization/
+- id: passkey
+  term: Passkey
+  short: A key pair that signs you in to one website in place of a password. The private key is never sent to the website, and a fake site cannot use the signature.
+  lesson: /identity/authentication-and-authorization/
+- id: session
+  term: Session
+  short: The server's memory that a browser has signed in. The browser holds only a random id for it, usually in a cookie.
+  lesson: /identity/sessions-and-tokens/
+- id: bearer-token
+  term: Bearer token
+  short: A token that grants access to whoever sends it, with no further proof. It travels in the header Authorization with the word Bearer.
+  lesson: /identity/sessions-and-tokens/
+- id: access-token
+  term: Access token
+  short: A short-lived token that lets a program call an API for a fixed set of actions. The API checks it on every request.
+  lesson: /identity/sessions-and-tokens/
+- id: jwt
+  term: JWT
+  short: JSON Web Token. A header, a payload of claims and a signature, each base64url encoded and joined by dots. Anyone can read it, and only the key holder can sign it.
+  lesson: /identity/sessions-and-tokens/
+- id: jwt-claim
+  term: Claim
+  short: One named value inside a token's payload, such as iss for who issued it, sub for who it is about and exp for when it expires.
+  lesson: /identity/sessions-and-tokens/
+- id: refresh-token
+  term: Refresh token
+  short: A longer-lived token that a client trades for a new access token when the old one expires, so the user does not sign in again.
+  lesson: /identity/sessions-and-tokens/
+- id: oauth
+  term: OAuth 2.0
+  short: A standard way for one app to get limited access to an account on another service, through an access token, without ever seeing the user's password.
+  lesson: /identity/oauth/
+- id: authorization-server
+  term: Authorization server
+  short: The OAuth server that signs the user in, asks for consent and issues access tokens.
+  lesson: /identity/oauth/
+- id: oauth-scope
+  term: Scope
+  short: A named permission that a client asks for and an access token carries, such as read:user. Scopes are separated by spaces.
+  lesson: /identity/oauth/
+- id: authorization-code-flow
+  term: Authorization code flow
+  short: The OAuth flow for apps with a user. The browser brings back a one-time code, and the app trades that code for tokens.
+  lesson: /identity/oauth/
+- id: pkce
+  term: PKCE
+  short: Proof Key for Code Exchange. The app sends a hash of a random secret at the start and the secret itself at the end, so a stolen code is useless.
+  lesson: /identity/oauth/
+- id: device-code-flow
+  term: Device code flow
+  short: The OAuth flow for a CLI or a TV. It shows a short code, you enter it in a browser on another device, and the CLI polls until you approve.
+  lesson: /identity/oauth/
+- id: client-credentials-flow
+  term: Client credentials flow
+  short: The OAuth flow for one server calling another with no user. The client proves its own identity and gets an access token.
+  lesson: /identity/oauth/
+- id: openid-connect
+  term: OpenID Connect
+  short: A layer on top of OAuth 2.0 that adds sign-in. The client asks for the openid scope and gets an ID token that says who the user is.
+  lesson: /identity/oidc/
+- id: oidc-id-token
+  term: ID token
+  short: A signed JWT from an OpenID Connect provider that tells the app who signed in. It is for the app to read, not for calling APIs.
+  lesson: /identity/oidc/
+- id: oidc-discovery
+  term: Discovery document
+  short: A JSON file at /.well-known/openid-configuration under the issuer URL that lists the provider's endpoints and the location of its signing keys.
+  lesson: /identity/oidc/
+- id: jwks
+  term: JWKS
+  short: JSON Web Key Set. The public keys a token issuer publishes so anyone can check its signatures. Each key has an id that matches the kid in a token header.
+  lesson: /identity/oidc/
+- id: sso
+  term: SSO
+  short: Single sign-on. You sign in once at your organisation's identity provider, and many apps accept that sign-in.
+  lesson: /identity/saml-and-sso/
+- id: identity-provider
+  term: Identity provider
+  short: The service that holds user accounts and signs them in, then tells other apps who the user is. Often shortened to IdP.
+  lesson: /identity/saml-and-sso/
+- id: service-provider
+  term: Service provider
+  short: In SAML, the app that trusts the identity provider and lets the user in based on its assertion. OpenID Connect calls it the relying party.
+  lesson: /identity/saml-and-sso/
+- id: saml
+  term: SAML
+  short: Security Assertion Markup Language. An XML standard for single sign-on in which the identity provider sends a signed assertion through the browser to the app.
+  lesson: /identity/saml-and-sso/
+- id: saml-assertion
+  term: SAML assertion
+  short: A signed XML document from the identity provider that says who the user is, when they signed in, which app it is for and how long it is valid.
+  lesson: /identity/saml-and-sso/
+- id: domain-verification
+  term: Domain verification
+  short: Proving to a service that you own a domain, usually by adding a DNS TXT record with a value the service gives you.
+  lesson: /identity/saml-and-sso/
+- id: api-key
+  term: API key
+  short: A long random string that identifies a calling program to an API. It has no expiry of its own and works for whoever holds it.
+  lesson: /identity/api-keys-and-access-tokens/
+- id: personal-access-token
+  term: Personal access token
+  short: A token a person creates to use an API or git as themselves from a script. It carries that person's access, cut down by its scopes.
+  lesson: /identity/api-keys-and-access-tokens/
+- id: fine-grained-token
+  term: Fine-grained token
+  short: A personal access token limited to one owner, a chosen list of repositories, named permissions and an expiry date.
+  lesson: /identity/api-keys-and-access-tokens/
+- id: basic-auth
+  term: Basic auth
+  short: An HTTP scheme that sends a username and a password joined by a colon and base64 encoded in the Authorization header. Base64 is not encryption.
+  lesson: /identity/api-keys-and-access-tokens/
+- id: installation-access-token
+  term: Installation access token
+  short: A token that lasts one hour, made by an app from its app id, the id of one installation and a JWT signed with the app's private key.
+  lesson: /identity/api-keys-and-access-tokens/
+- id: key-fingerprint
+  term: Key fingerprint
+  short: A short hash of a public key, such as SHA256 followed by 43 characters. Two people compare fingerprints to check they mean the same key.
+  lesson: /identity/ssh-keys/
+- id: ssh-agent
+  term: SSH agent
+  short: A background program that holds your unlocked private keys and signs for SSH, so you type the passphrase once and the key file stays closed.
+  lesson: /identity/ssh-keys/
+- id: authorized-keys
+  term: authorized_keys
+  short: The file on a server, at ~/.ssh/authorized_keys, that lists the public keys allowed to sign in as that user. One key per line.
+  lesson: /identity/ssh-keys/
+- id: rbac
+  term: RBAC
+  short: Role-based access control. Permissions are grouped into roles, and people or programs get roles instead of single permissions.
+  lesson: /identity/rbac-and-least-privilege/
+- id: abac
+  term: ABAC
+  short: Attribute-based access control. A rule compares attributes, such as a tag on the caller and a tag on the resource, to decide access.
+  lesson: /identity/rbac-and-least-privilege/
+- id: permission
+  term: Permission
+  short: The right to do one action on one kind of resource, such as reading a repository's contents or deleting a pod.
+  lesson: /identity/rbac-and-least-privilege/
+- id: wildcard-grant
+  term: Wildcard grant
+  short: A permission written with *, which matches every action or every resource, including ones that will be added later.
+  lesson: /identity/rbac-and-least-privilege/
+- id: tenant-isolation
+  term: Tenant isolation
+  short: Keeping each customer's data and actions apart in a shared system, so a user of one customer can never reach another's.
+  lesson: /identity/rbac-and-least-privilege/
+- id: secret-store
+  term: Secret store
+  short: A service that keeps credentials encrypted, controls who may read each one and logs every read. Programs fetch values from it at run time.
+  lesson: /identity/secrets-management/
+- id: secret-scanning
+  term: Secret scanning
+  short: A tool that searches code, git history and other text for strings shaped like known credentials, and raises an alert when it finds one.
+  lesson: /identity/secrets-management/
+- id: push-protection
+  term: Push protection
+  short: A check on a git host that blocks a push when the new commits contain something that looks like a credential.
+  lesson: /identity/secrets-management/
+- id: password-manager
+  term: Password manager
+  short: An app that stores people's passwords and shared credentials encrypted, and fills or shares them without pasting them into chats.
+  lesson: /identity/secrets-management/
+- id: credential-rotation
+  term: Rotation
+  short: Replacing a credential with a new value and retiring the old one, in an order that keeps every user of it working.
+  lesson: /identity/rotation-and-revocation/
+- id: credential-revocation
+  term: Revocation
+  short: Making a credential stop working at once. It issues nothing new, so whatever used it breaks until it gets a replacement.
+  lesson: /identity/rotation-and-revocation/
+- id: workload-identity
+  term: Workload identity
+  short: An identity for a program, such as a pipeline job or a pod, instead of a person. The platform running the program vouches for it.
+  lesson: /identity/workload-identity/
+- id: workload-identity-federation
+  term: Workload identity federation
+  short: A cloud trusting tokens from an outside issuer, such as a CI system, and swapping them for short-lived cloud credentials.
+  lesson: /identity/workload-identity/
+- id: short-lived-credential
+  term: Short-lived credential
+  short: A credential that expires on its own within minutes or hours, so a leaked copy soon stops working.
+  lesson: /identity/workload-identity/
+- id: long-lived-credential
+  term: Long-lived credential
+  short: A credential that works until someone revokes it, such as a cloud access key or a token with no expiry.
+  lesson: /identity/workload-identity/
+- id: code-signing
+  term: Code signing
+  short: Attaching a digital signature to a commit, package, image or app, so others can check who published it and that no byte changed.
+  lesson: /identity/code-signing/
+- id: digital-signature
+  term: Digital signature
+  short: A value made from a file's hash with a private key. Anyone with the matching public key can check it, and changing one byte breaks it.
+  lesson: /identity/code-signing/
+- id: signing-key
+  term: Signing key
+  short: The private key used to make signatures. Whoever holds it can sign anything as you.
+  lesson: /identity/code-signing/
+- id: transparency-log
+  term: Transparency log
+  short: A public, append-only record of signatures, so anyone can see what was signed with an identity and when.
+  lesson: /identity/code-signing/

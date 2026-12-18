@@ -40,7 +40,7 @@ The nodes are usually yours. They are virtual machines inside your [VPC](/cloud/
 | The service | Amazon EKS | Google Kubernetes Engine (GKE) | Azure Kubernetes Service (AKS) |
 | A group of identical nodes | Managed node group | Node pool | Node pool |
 | Mode where the provider runs the nodes | EKS Auto Mode | GKE Autopilot | AKS Automatic |
-| Identity you sign in with | IAM | IAM | Microsoft Entra ID |
+| Identity you sign in with | IAM, short for identity and access management | IAM | Microsoft Entra ID |
 
 ### How cluster access is granted
 
@@ -48,7 +48,7 @@ The API server asks two questions about every request. Who are you? What may you
 
 Managed clusters answer the first question with the cloud's own login, which the [Cloud IAM](/cloud/cloud-iam/) lesson covers. Your [kubeconfig](/kubernetes/kubectl/) file does not hold a password. It names a helper program. Before each request, `kubectl` runs the helper, which turns your current cloud login into a token that expires in minutes. The API server checks the token with the provider and learns which cloud identity sent it.
 
-The second question is answered inside the cluster. On EKS, an <Term id="eks-access-entry">access entry</Term> links one IAM role or user to the cluster and attaches access policies, such as `AmazonEKSClusterAdminPolicy` or `AmazonEKSViewPolicy`, for the whole cluster or for named namespaces. Older EKS clusters keep the same mapping in a ConfigMap called `aws-auth`. GKE combines Google Cloud IAM with Kubernetes [RBAC](/kubernetes/rbac/). AKS signs people in with Microsoft Entra ID and then checks either Kubernetes RBAC or Azure role assignments.
+The second question is answered inside the cluster. On EKS, an <Term id="eks-access-entry">access entry</Term> links one IAM role or user to the cluster and attaches access policies, such as `AmazonEKSClusterAdminPolicy` or `AmazonEKSViewPolicy`, for the whole cluster or for named namespaces. Older EKS clusters keep the same mapping in a ConfigMap called `aws-auth`. GKE combines Google Cloud IAM with Kubernetes [RBAC](/kubernetes/rbac/), role-based access control. AKS signs people in with Microsoft Entra ID and then checks either Kubernetes RBAC or Azure role assignments.
 
 Step through one request to an EKS cluster.
 
@@ -83,7 +83,7 @@ aws eks update-kubeconfig --region us-east-1 --name shop-cluster
 ```
 
 ```text
-Updated context arn:aws:eks:us-east-1:123456789012:cluster/shop-cluster in /home/dev/.kube/config
+Added new context arn:aws:eks:us-east-1:123456789012:cluster/shop-cluster to /home/dev/.kube/config
 ```
 
 The Google Cloud command is `gcloud container clusters get-credentials <cluster> --location=<region>`, and Azure's is `az aks get-credentials --resource-group <group> --name <cluster>`.

@@ -1,0 +1,202 @@
+---
+title: A 403 and nobody knows who sent it
+description: Reading the response to tell whether the app, the WAF or an allowlist refused a request, then exempting one rule for one caller.
+sidebar:
+  order: 5
+---
+
+import Flow from '@components/Flow.astro';
+import Term from '@components/Term.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Your payment partner sends webhooks, `POST` requests that report each payment, to `hooks.example.com/api/webhooks/payments`, a host that points straight at your load balancer. One week some deliveries start failing with 403. The app team, the network team and the security team each say the 403 is not theirs.
+
+## What you see
+
+The partner's delivery log shows the same answer for every failed webhook.
+
+```text title="Partner delivery log"
+POST https://hooks.example.com/api/webhooks/payments  403 Forbidden  4 ms
+<html>
+<head><title>403 Forbidden</title></head>
+```
+
+Payments with a plain receipt arrive. Payments whose receipt includes formatted HTML do not.
+
+## The first guess, and why it is wrong
+
+The first guess is the app, because the app checks a signature on every webhook and could refuse a bad one. But your app answers errors in JSON, and this body is HTML. Four milliseconds is also too fast for the app to read the body and check a signature. Something in front of the app answered.
+
+Three hops can send a 403 on this path: the <Term id="waf">WAF</Term>, the web application firewall on the load balancer, the IP <Term id="allowlist">allowlist</Term> on the ingress controller, and the app. Each one writes its answer in its own way, so the response itself tells you which hop sent it.
+
+## How to find the real cause
+
+1. Send the request yourself and read the headers and the body.
+
+   ```sh frame="terminal" title="Replay a failed webhook"
+   curl -si -X POST https://hooks.example.com/api/webhooks/payments \
+     -H 'content-type: application/json' --data @failed-webhook.json
+   ```
+
+   ```text
+   HTTP/2 403
+   server: awselb/2.0
+   date: Fri, 18 Dec 2026 10:41:07 GMT
+   content-type: text/html
+
+   <html>
+   <head><title>403 Forbidden</title></head>
+   <body>
+   <center><h1>403 Forbidden</h1></center>
+   </body>
+   </html>
+   ```
+
+   Compare it with the shape each hop uses.
+
+   | Hop | What its 403 looks like |
+   |---|---|
+   | shop-api | JSON body such as `{"error":"invalid_signature"}` and an `x-request-id` header |
+   | Allowlist on the ingress controller | HTML body that ends with an `nginx` line, and `server: nginx` |
+   | WAF on the load balancer | Short HTML body and `server: awselb/2.0` |
+
+   The `server` header names the load balancer, and the load balancer only refuses requests on its own when its WAF blocks them.
+
+2. Search the WAF logs for requests from the partner to that path. The partner's webhooks come from `198.51.100.60`.
+
+   ```sh frame="terminal" title="Blocked webhooks in the WAF logs"
+   aws logs filter-log-events \
+     --log-group-name aws-waf-logs-hooks \
+     --filter-pattern '{ $.action = "BLOCK" && $.httpRequest.clientIp = "198.51.100.60" }' \
+     --query 'events[0].message' --output text \
+     | jq '{uri: .httpRequest.uri, terminatingRuleId, rule: .ruleGroupList[0].terminatingRule.ruleId}'
+   ```
+
+   ```json
+   {
+     "uri": "/api/webhooks/payments",
+     "terminatingRuleId": "AWS-AWSManagedRulesCommonRuleSet",
+     "rule": "CrossSiteScripting_BODY"
+   }
+   ```
+
+   One rule inside the managed rule group, `CrossSiteScripting_BODY`, blocked the request. It looks for HTML and script patterns in the request body, the kind an attacker sends in a cross-site scripting attack.
+
+3. Find the part of the body that matched.
+
+   ```sh frame="terminal" title="Look at the receipt field"
+   jq -r '.receipt_html' failed-webhook.json | head -c 70
+   ```
+
+   ```text
+   <table class="receipt"><tr><td>Order 1042</td><td>49.00 EUR</td></tr>
+   ```
+
+   The partner added an HTML receipt to its payload. That is legitimate, and it looks like markup an attacker would send.
+
+## The fix
+
+The quick fix is a blanket allow, a rule at the top of the list that allows every request from `198.51.100.60`. Do not do it. Allow ends the WAF's checks, so the partner's traffic would skip the injection checks, the size limits and every other rule. If the partner's systems were ever compromised, their requests would reach your app with no inspection at all.
+
+Exempt the one rule, for the one caller, on the one path. In AWS WAF, first set that rule to count inside the managed group. It still matches and labels the request, but it no longer blocks.
+
+```json title="Web ACL, managed rule group statement"
+"RuleActionOverrides": [
+  { "Name": "CrossSiteScripting_BODY", "ActionToUse": { "Count": {} } }
+]
+```
+
+Then add a rule that runs after the group and blocks every request carrying that label, except a partner webhook.
+
+```json title="Web ACL, rule at priority 15"
+{
+  "Name": "block-xss-body-except-partner-webhook",
+  "Priority": 15,
+  "Action": { "Block": {} },
+  "Statement": { "AndStatement": { "Statements": [
+    { "LabelMatchStatement": { "Scope": "LABEL", "Key": "awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body" } },
+    { "NotStatement": { "Statement": { "AndStatement": { "Statements": [
+      { "IPSetReferenceStatement": { "ARN": "arn:aws:wafv2:eu-west-1:111122223333:regional/ipset/payments-partner/a1b2c3d4-5678-90ab-cdef-EXAMPLE11111" } },
+      { "ByteMatchStatement": {
+        "FieldToMatch": { "UriPath": {} },
+        "PositionalConstraint": "EXACTLY",
+        "SearchString": "/api/webhooks/payments",
+        "TextTransformations": [{ "Priority": 0, "Type": "NONE" }]
+      } }
+    ] } } } }
+  ] } },
+  "VisibilityConfig": { "SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "block-xss-body-except-partner-webhook" }
+}
+```
+
+A browser posting HTML to any other path is still blocked. The partner's webhooks still pass every other rule in the group. Your app still checks the webhook signature, because an address match is not proof of who sent a request.
+
+## Why it happened
+
+The WAF sits in front of everything else and answers blocked requests itself.
+
+<Flow
+  title="Where each 403 on the webhook path can come from"
+  caption="The WAF blocked the webhook at the load balancer. The ingress controller and shop-api never saw it, so neither logged anything."
+  nodes={[
+    { id: 'partner', label: 'payments-partner', detail: '198.51.100.60' },
+    { id: 'waf', label: 'Load balancer and WAF', detail: 'answered 403 here', highlight: true },
+    { id: 'ingress', label: 'Ingress controller', detail: 'IP allowlist' },
+    { id: 'api', label: 'shop-api', detail: 'signature check' },
+  ]}
+  edges={[
+    { from: 'partner', to: 'waf', label: 'POST with HTML receipt' },
+    { from: 'waf', to: 'ingress', label: 'only allowed requests' },
+    { from: 'ingress', to: 'api' },
+  ]}
+  boundaries={[{ id: 'cluster', label: 'Kubernetes cluster', nodes: ['ingress', 'api'] }]}
+/>
+
+A blocked request ends at the first hop that refuses it. The hops behind that one have no record of it, which is why every team could honestly say "not us". The response headers and body were the evidence all along.
+
+Managed rule groups also change over time. A vendor update, or a new field in a caller's payload as here, can start matching traffic that passed last week. When a caller reports a new 403 and nothing changed in your app, read the WAF log before anything else, and keep the exception as narrow as the one above.
+
+## Lessons behind this case
+
+- [Web application firewalls](/security/waf/) covers managed rule groups, rule order and exceptions.
+- [Reading HTTP errors](/operations/reading-http-errors/) shows how to tell which hop sent a status code.
+- [IP allowlisting](/security/ip-allowlisting/) explains why an address match is one layer and not proof of identity.
+- [Load balancers](/network/load-balancers/) shows where the WAF attaches.
+- [XSS and injection](/security/xss-and-injection/) explains what the blocked rule protects against.
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'which-hop',
+      question: 'A 403 arrives with an HTML body and `server: nginx`. Your API returns JSON errors. Which hop most likely answered?',
+      options: ['shop-api', 'The ingress controller', 'The browser', 'DNS'],
+      answer: 1,
+      explanation: 'The app writes JSON. An nginx-based ingress controller answers with its own HTML page and names itself in the `server` header.',
+    },
+    {
+      id: 'blanket-allow',
+      question: 'Why is a top-priority rule that allows every request from the partner\'s address a bad fix?',
+      options: [
+        'The partner\'s address changes every hour',
+        'Allow ends the checks, so the partner\'s requests skip every other rule',
+        'The WAF cannot match on addresses',
+        'It would block the partner\'s webhooks',
+      ],
+      answer: 1,
+      explanation: 'Allow is terminating. Requests that match it are never inspected for injection or anything else.',
+    },
+    {
+      id: 'exception-scope',
+      question: 'After the exception, a browser posts HTML to `/api/reviews`. What happens?',
+      options: [
+        'It passes, because the rule is set to count',
+        'It is blocked, because the exception covers only the partner on the webhook path',
+        'It is blocked by the app',
+        'It passes, because the partner IP set is allowed',
+      ],
+      answer: 1,
+      explanation: 'The rule still labels the request. The new rule blocks every labelled request unless both the address and the path match the partner\'s webhook.',
+    },
+  ]}
+/>

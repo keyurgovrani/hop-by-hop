@@ -29,10 +29,10 @@ An application attack, sometimes called a layer 7 attack, sends requests that lo
 
 <Flow
   title="Where each defence sits"
-  caption="The edge absorbs volume. The WAF limits each caller. The app only sees what is left."
+  caption="The edge absorbs volume. The WAF, the web application firewall, limits each caller. The app only sees what is left."
   nodes={[
     { id: 'callers', label: 'Users and bots', detail: 'many addresses' },
-    { id: 'edge', label: 'CDN edge', detail: 'absorbs volumetric floods' },
+    { id: 'edge', label: 'Content delivery network edge', detail: 'absorbs volumetric floods' },
     { id: 'waf', label: 'WAF', detail: 'rate limits, bot checks', highlight: true },
     { id: 'api', label: 'shop-api', detail: 'search, login, checkout' },
   ]}
@@ -47,7 +47,7 @@ An application attack, sometimes called a layer 7 attack, sends requests that lo
 
 A rate limit needs three choices.
 
-1. **The key.** What counts as one caller. The source address is the simplest. An API key or a user id is fairer, because many offices share one address behind NAT.
+1. **The key.** What counts as one caller. The source address is the simplest. An API key or a user id is fairer, because many offices share one address behind NAT, network address translation.
 2. **The window.** How many requests in how much time, such as 10 per second or 2,000 per 5 minutes.
 3. **The answer.** What happens to the extra requests. The usual answer is status `429 Too Many Requests` with a `Retry-After` header that says how many seconds to wait.
 
@@ -79,18 +79,18 @@ Some bots are welcome, such as search engine crawlers and uptime checks. Others 
 
 The `User-Agent` header is the weakest signal. It is a string the client writes, so a script sets it to whatever a real browser sends.
 
-A <Term id="tls-fingerprint">TLS fingerprint</Term> is harder to fake. When a client opens a TLS connection, its first message lists the versions, ciphers and extensions it supports, in a set order. Hashing that list gives a fingerprint, known as JA3 or the newer JA4. A Python script and Chrome produce different fingerprints, even when the script copies Chrome's `User-Agent`. A request that claims to be Chrome but has a script's fingerprint is a strong sign of a bot.
+A <Term id="tls-fingerprint">TLS fingerprint</Term> is harder to fake. When a client opens a TLS connection, the encrypted connection behind HTTPS, its first message lists the versions, ciphers and extensions it supports, in a set order. Hashing that list gives a fingerprint, known as JA3 or the newer JA4. A Python script and Chrome produce different fingerprints, even when the script copies Chrome's `User-Agent`. A request that claims to be Chrome but has a script's fingerprint is a strong sign of a bot.
 
 Other signals include how fast the client moves, whether it runs JavaScript, and whether it solves a silent challenge page. A provider combines them into a score, and you choose a score below which requests get blocked or challenged.
 
 ## See it yourself
 
-Send 30 requests in a row and count the status codes. `-w '%{http_code}\n'` prints only the status.
+Send 30 requests at the same moment and count the status codes. `xargs -P 30` runs 30 copies of `curl` at once, and `-w '%{http_code}\n'` prints only the status. Quote the URL, because zsh, the default shell on macOS, reads `?` as a file pattern.
 
 ```sh frame="terminal" title="Hit a rate limit"
-for attempt in $(seq 1 30); do
-  curl -s -o /dev/null -w '%{http_code}\n' https://shop.example.com/api/search?q=lamp
-done | sort | uniq -c
+seq 30 | xargs -P 30 -I {} \
+  curl -s -o /dev/null -w '%{http_code}\n' 'https://shop.example.com/api/search?q=lamp' \
+  | sort | uniq -c
 ```
 
 ```text
@@ -98,10 +98,12 @@ done | sort | uniq -c
       9 429
 ```
 
-The first requests fit in the burst. The rest got 429. Look at one of the refused responses.
+21 requests fit, one at the normal rate plus the burst of 20. The other 9 got 429. The requests must arrive together, because this limit frees a slot every 100 milliseconds, so a slow loop never trips it.
+
+That fast refill also means a request you type by hand a second later passes. The next two outputs come from requests sent while the limit is still tripped, such as during a load test. Here is one of the refused responses.
 
 ```sh frame="terminal" title="Read the 429"
-curl -si https://shop.example.com/api/search?q=lamp | head -n 4
+curl -si 'https://shop.example.com/api/search?q=lamp' | head -n 4
 ```
 
 ```text
@@ -118,7 +120,7 @@ Now change only the `User-Agent`. The status does not change, because the limit 
 ```sh frame="terminal" title="Pretend to be a browser"
 curl -s -o /dev/null -w '%{http_code}\n' \
   -A 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' \
-  https://shop.example.com/api/search?q=lamp
+  'https://shop.example.com/api/search?q=lamp'
 ```
 
 ```text

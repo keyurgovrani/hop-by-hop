@@ -1,0 +1,185 @@
+---
+title: Sessions and tokens
+description: How a server remembers that you signed in, what is inside a JWT, and why tokens expire.
+sidebar:
+  order: 2
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+You sign in once, and the next hundred requests still know who you are. Something has to travel with each of those requests to prove it. That something is either a session cookie or a token, and you handle one or the other in almost every frontend you build.
+
+<FrontendTerms to="saving a token in localStorage and adding it to fetch()">
+  Many apps store a token after login and send it with `fetch('/api/orders', { headers: { Authorization: 'Bearer ' + token } })`. That is a bearer token, and this lesson explains what is inside it.
+
+  **Where it stops being true.** `localStorage` is readable by every script on the page. One injected script can copy the token and use it from anywhere. A cookie marked `HttpOnly` cannot be read by JavaScript at all, which is why many apps keep the credential in a cookie instead.
+</FrontendTerms>
+
+## How it works
+
+There are two common designs.
+
+A <Term id="session">session</Term> keeps the state on the server. After you sign in, the server stores a record such as "user 8a41, signed in at 09:12" and gives the browser a long random id for it in a <Term id="cookie">cookie</Term>. The browser sends the cookie back on every request, and the server looks the id up. To end the session early, the server deletes the record. The lesson on [cookies and sessions](/security/cookies-and-sessions/) covers the cookie attributes that keep this safe.
+
+A <Term id="bearer-token">bearer token</Term> carries the state itself. The client sends it in a header, `Authorization: Bearer` followed by the token, and the API checks it. "Bearer" means whoever holds it can use it. No password or second proof comes with it. An <Term id="access-token">access token</Term> is the usual kind, a short-lived bearer token for calling an API.
+
+| | Session cookie | Bearer token |
+|---|---|---|
+| Where the state lives | In the server's session store | Inside the token, or at the issuer |
+| How it travels | `Cookie` header, sent by the browser on its own | `Authorization` header, added by your code |
+| Readable by page JavaScript | No, when the cookie is `HttpOnly` | Yes, if you keep it in `localStorage` |
+| Ending it early | Delete the session record | Wait for expiry, or keep a list of revoked tokens |
+
+### What a JWT holds
+
+Most access tokens you will decode are a <Term id="jwt">JWT</Term>, a JSON Web Token. It has three parts joined by dots. Each part is base64url encoded, which is base64 with `-` and `_` in place of `+` and `/`.
+
+1. The header names the signing algorithm, such as `RS256`, and the id of the key, `kid`.
+2. The payload holds the <Term id="jwt-claim">claims</Term>, which are named values about the token.
+3. The signature is made with the issuer's private key over the first two parts.
+
+| Claim | Meaning |
+|---|---|
+| `iss` | Who issued the token |
+| `sub` | Who the token is about, usually a user id |
+| `aud` | Who the token is for, such as `shop-api` |
+| `exp` | When it stops being valid, in seconds since 1970 |
+| `iat` | When it was issued |
+| `nbf` | Not valid before this time |
+| `jti` | A unique id for this one token |
+
+Base64url is an encoding, not encryption. Anyone who holds a JWT can read every claim in it, so a payload never holds a password or a secret. The signature only proves who made the token and that nobody changed it. An API must check the signature, `exp`, `iss` and `aud` before it trusts a single claim.
+
+### Expiry and refresh
+
+A stolen bearer token works for anyone until it expires, and an API that only checks the signature cannot recall it sooner. So access tokens live for minutes, often 5 to 60. A <Term id="refresh-token">refresh token</Term> lives longer and goes only to the issuer, which trades it for a new access token. The user does not sign in again.
+
+<Sequence
+  client:visible
+  title="An access token expires and the app refreshes it"
+  caption="The app keeps working past the access token's short life by trading the refresh token for a new pair."
+  actors={[
+    { id: 'app', label: 'Web app' },
+    { id: 'issuer', label: 'Token issuer' },
+    { id: 'api', label: 'shop-api' },
+  ]}
+  messages={[
+    { from: 'app', to: 'issuer', label: 'Sign in', note: 'The user signs in once. The issuer checks the password and any second factor.' },
+    { from: 'issuer', to: 'app', label: 'Access and refresh token', note: 'The access token goes to APIs. The refresh token goes only back to the issuer.' },
+    { from: 'app', to: 'api', label: 'GET /orders with the access token', note: 'The API checks the signature, the audience and the expiry, then answers.' },
+    { from: 'api', to: 'app', label: '401, token expired', note: 'Fifteen minutes later the same token fails the expiry check.' },
+    { from: 'app', to: 'issuer', label: 'Refresh token', note: 'The app sends the refresh token to get a new access token without asking the user.' },
+    { from: 'issuer', to: 'app', label: 'New token pair', note: 'With rotation, the old refresh token stops working now, so a stolen copy is worth nothing once used.' },
+  ]}
+/>
+
+The OAuth security best practice requires that refresh tokens for browser and mobile apps are either rotated like this or bound to the client that received them.
+
+## See it yourself
+
+Paste a token from DevTools into a variable and decode its first two parts with Node.js. Never paste a real token into a website to decode it.
+
+```sh frame="terminal" title="Decode a JWT locally"
+node -e 'const [header, payload] = process.argv[1].split("."); for (const part of [header, payload]) console.log(JSON.parse(Buffer.from(part, "base64url")))' "$TOKEN"
+```
+
+```text
+{ alg: 'RS256', typ: 'JWT', kid: 'key-2026-01' }
+{
+  iss: 'https://id.example.com',
+  sub: 'user-8a41',
+  aud: 'shop-api',
+  exp: 1798716000,
+  iat: 1798712400,
+  scope: 'orders:read profile'
+}
+```
+
+`exp` minus `iat` is 3600, so this token lives one hour. Turn `exp` into a date to see when it dies.
+
+```sh frame="terminal" title="Read the expiry"
+date -u -d @1798716000    # Linux
+date -u -r 1798716000     # macOS
+```
+
+```text
+Thu Dec 31 11:20:00 UTC 2026
+```
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| 401 with `error="invalid_token"` after a while | The access token expired and the app did not refresh it | `exp` in the decoded payload, and the refresh logic |
+| 401 from one API but not another with the same token | `aud` names a different API | Compare `aud` with what the failing API expects |
+| A token works on a laptop but fails on a server | The two clocks differ, so `exp` or `nbf` looks wrong | The server's time sync |
+| Users stay signed in after you disabled their account | The API trusts JWTs until `exp` and never asks the issuer | Shorter access token lifetimes, or a revocation check |
+| Signing out does nothing on other tabs | Only the local copy was deleted, and the session or refresh token is still valid | Whether sign-out calls the server to end the session |
+
+## Words to know
+
+<Terms ids={['session', 'cookie', 'bearer-token', 'access-token', 'jwt', 'jwt-claim', 'refresh-token', 'session-hijacking']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'jwt-secret',
+      question: 'A teammate wants to put a user\'s API key inside a JWT payload because "it is signed". What is the problem?',
+      options: [
+        'Signed tokens cannot hold strings',
+        'Anyone holding the token can decode the payload and read the key',
+        'The signature will be too long',
+        'The key will change the token\'s expiry',
+      ],
+      answer: 1,
+      explanation: 'The payload is base64url, which is an encoding. The signature stops changes, not reading.',
+    },
+    {
+      id: 'recall-jwt',
+      question: 'An API accepts any correctly signed JWT until `exp`. A token leaks. What limits the damage?',
+      options: [
+        'Deleting the user\'s cookie',
+        'Changing the user\'s password',
+        'The short lifetime of the token',
+        'Rotating the refresh token on the attacker\'s side',
+      ],
+      answer: 2,
+      explanation: 'Without a revocation check, nothing recalls a signed token early. A short `exp` is what bounds how long it works.',
+    },
+    {
+      id: 'session-vs-token',
+      question: 'Which design lets the server end one user\'s access on the next request?',
+      options: [
+        'A server-side session, by deleting its record',
+        'A JWT with a long `exp`',
+        'A token stored in `localStorage`',
+        'A JWT signed with a stronger algorithm',
+      ],
+      answer: 0,
+      explanation: 'The session id points at a record. Once the record is gone, the next request with that id fails.',
+    },
+    {
+      id: 'aud-mismatch',
+      question: 'A token decodes with `aud: "billing-api"` and `shop-api` rejects it. Why is that correct?',
+      options: [
+        'The token expired',
+        'The token was issued for a different API, and accepting it would let one API\'s tokens be replayed at another',
+        'Audiences must be URLs',
+        '`shop-api` cannot read base64url',
+      ],
+      answer: 1,
+      explanation: 'Checking `aud` stops a token meant for one service from being used at another.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [RFC 7519, JSON Web Token](https://www.rfc-editor.org/rfc/rfc7519) defines the format and the registered claims.
+- [RFC 6750, Bearer token usage](https://www.rfc-editor.org/rfc/rfc6750) covers how to send a bearer token and why the URL is the wrong place for it.
+- [RFC 9700, Best current practice for OAuth 2.0 security](https://www.rfc-editor.org/rfc/rfc9700) sets the rules for refresh tokens in public clients.

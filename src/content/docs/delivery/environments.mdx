@@ -1,0 +1,173 @@
+---
+title: Environments
+description: The separate copies of your app between your laptop and real users, and how one build moves through them.
+sidebar:
+  order: 1
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+An <Term id="environment">environment</Term> is one running copy of your app with its own servers, data and settings. Most teams run several, so a change can be tried somewhere safe before real users see it. You meet environments every time someone asks whether a fix is on staging yet, or a bug shows up in production and nowhere else.
+
+<FrontendTerms to="npm run dev and npm run build">
+  You already use two environments. `npm run dev` starts a development server with fast reloads and loud warnings. `npm run build` makes a small, quiet bundle for production. The code is the same and the settings differ.
+
+  **Where it stops being true.** Both of those run on your laptop against the same data. Real environments are separate machines with separate databases, separate secrets and separate addresses. Bugs hide in those differences.
+</FrontendTerms>
+
+## How it works
+
+Teams name environments by what they are for. The names vary, but this set is common.
+
+| Environment | Who uses it | What it is for |
+|---|---|---|
+| Development | Developers | Trying changes. Often a laptop, sometimes a shared server that breaks often |
+| QA | Testers | Quality assurance. Testers run planned checks against a build that has stopped changing |
+| UAT | Product owners or customers | User acceptance testing. The people who asked for a feature confirm it does what they wanted |
+| Staging | The team, just before a release | A copy of production that is as close as the budget allows. The last stop before real users |
+| Production | Real users | The copy that matters. Its data is real and its outages cost money |
+
+Small teams merge some of these. A team with no testers has no QA environment, and many teams skip UAT. Almost every team has staging and production.
+
+A change moves through the environments in order. Moving a tested build on to the next environment is called <Term id="promotion">promotion</Term>. Promotion only means something if you promote the same <Term id="build-artifact">build artifact</Term>, the exact files you tested, and change only the settings around it. If you rebuild for each environment, staging tested one build and production runs another.
+
+<Flow
+  title="One build promoted through four environments"
+  caption="The pipeline builds shop-web once. Each environment runs the same artifact with its own settings."
+  nodes={[
+    { id: 'build', label: 'Build', detail: 'shop-web:3f9c2a1', highlight: true },
+    { id: 'qa', label: 'QA', detail: 'qa.example.com' },
+    { id: 'staging', label: 'Staging', detail: 'staging.example.com' },
+    { id: 'production', label: 'Production', detail: 'shop.example.com' },
+  ]}
+  edges={[
+    { from: 'build', to: 'qa', label: 'deploy' },
+    { from: 'qa', to: 'staging', label: 'promote' },
+    { from: 'staging', to: 'production', label: 'promote' },
+  ]}
+/>
+
+Configuration is everything that changes between environments: the API address, the database, the log level, the secrets. The Twelve-Factor App guide gives a simple test. You could publish the code at any moment without leaking a single credential. So the settings live outside the code, usually in environment variables that the platform sets when the app starts.
+
+| Setting | Staging | Production |
+|---|---|---|
+| `API_URL` | `https://api.staging.example.com` | `https://api.example.com` |
+| `LOG_LEVEL` | `debug` | `info` |
+| Database | A small copy with fake data | The real one |
+| Payment provider | Test mode | Live mode |
+
+Frontend code has a catch. A browser cannot read the server's environment variables, so a bundler such as Vite replaces `import.meta.env.VITE_API_URL` with its value at build time. The value ends up inside the JavaScript file. That breaks the rule of building once, because a bundle built for staging calls the staging API forever. Two common fixes keep one bundle for every environment. The server can write a small config object into `index.html` as it serves the page, or the app can fetch `/config.json` when it starts.
+
+Anything baked into a bundle is public, so a frontend bundle must never hold a secret. Secrets belong to the server side of each environment.
+
+Each environment also gets its own access rules. A deploy to production usually needs someone to approve it, and only production deploy jobs can read production secrets. The [GitHub Actions](/delivery/github-actions/) lesson shows how a pipeline does this.
+
+## See it yourself
+
+GitHub stores environments per repository. List them with the GitHub CLI and count each one's protection rules.
+
+```sh frame="terminal" title="List a repository's environments"
+gh api repos/example-org/shop-web/environments \
+  --jq '.environments[] | [.name, (.protection_rules | length)] | @tsv'
+```
+
+```text
+development	0
+staging	0
+production	2
+```
+
+Production has two protection rules, such as a required reviewer and a wait timer. The others deploy without asking anyone.
+
+A workflow job names its environment. The job then reads that environment's variables and secrets, and waits for its approvals.
+
+```yaml title=".github/workflows/deploy.yml"
+jobs:
+  deploy-staging:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - run: ./scripts/deploy.sh
+        env:
+          API_URL: ${{ vars.API_URL }}
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+```
+
+Now watch a build-time value get baked into a bundle.
+
+```sh frame="terminal" title="Find the API address inside a built bundle"
+VITE_API_URL=https://api.staging.example.com npx vite build
+grep -o 'https://api[^"]*' dist/assets/*.js
+```
+
+```text
+dist/assets/index-B7kq2LmD.js:https://api.staging.example.com
+```
+
+The address sits in plain text inside the file. Promote this bundle to production and it still calls staging.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A feature works on staging and fails in production | A setting or the data differs between the two | Compare the environment variables of both, then the data the feature reads |
+| Production pages call the staging API | The bundle was built with staging values baked in | `grep` the built JavaScript for the API host, then check which build was promoted |
+| A deploy job sits at "Waiting for review" | The environment has required reviewers | The environment's protection rules in the repository settings |
+| A secret is empty inside a deploy job | The job does not name the environment that holds the secret | The job's `environment:` key |
+
+## Words to know
+
+<Terms ids={['environment', 'staging', 'uat', 'promotion', 'build-artifact']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'rebuild-per-env',
+      question: 'Your pipeline runs `npm run build` again before each deploy, once for staging and once for production. What does staging no longer prove?',
+      options: [
+        'That the production servers are healthy',
+        'That the exact files in production were tested',
+        'That the production secrets are correct',
+        'That users like the feature',
+      ],
+      answer: 1,
+      explanation: 'Each build can differ, for example through a new dependency release. Promotion only proves something when the tested artifact is the one that ships.',
+    },
+    {
+      id: 'baked-url',
+      question: 'Production pages send API calls to `api.staging.example.com`. The server variables in production are correct. What is the likely cause?',
+      options: [
+        'DNS for the production API is wrong',
+        'The browser cached an old response',
+        'The bundle was built with the staging address baked in',
+        'The production database is down',
+      ],
+      answer: 2,
+      explanation: 'Bundlers replace build-time variables with their values. The browser never reads the server variables, so fixing them does nothing to an existing bundle.',
+    },
+    {
+      id: 'bundle-secret',
+      question: 'Where can a frontend app keep a payment provider secret key?',
+      options: [
+        'In a `VITE_` environment variable',
+        'In `/config.json`',
+        'In a server-side environment variable that the browser never sees',
+        'In `localStorage`',
+      ],
+      answer: 2,
+      explanation: 'Anything the browser downloads is public. A secret stays on a server, which calls the payment provider for the browser.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [The Twelve-Factor App, Config](https://12factor.net/config) explains why settings live in the environment and not in the code.
+- [Deployments and environments, GitHub Docs](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) covers protection rules and environment secrets.
+- [Environments, GitLab Docs](https://docs.gitlab.com/ci/environments/) shows the same idea in GitLab, with its deployment tiers.
+- [Env variables and modes, Vite](https://vite.dev/guide/env-and-mode) shows how build-time variables end up in the bundle.

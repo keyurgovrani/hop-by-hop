@@ -17,9 +17,9 @@ import FirewallSimulator from '@components/widgets/FirewallSimulator.tsx';
 A <Term id="firewall">firewall</Term> is a program or device that checks each packet against an ordered list of rules, then lets the packet through or drops it. Firewalls sit in front of every server you deploy to. When a request hangs until it times out, a firewall that dropped it is one of the first suspects.
 
 <FrontendTerms to="a router's route list">
-  A React Router config is an ordered list. The router walks it top to bottom and the first route that matches the URL renders. A firewall walks its rules the same way, and the first rule that matches the packet decides what happens to it.
+  A React Router v5 `<Switch>` is an ordered list. It walks its routes top to bottom and renders the first one that matches the URL. A firewall walks its rules the same way, and the first rule that matches the packet decides what happens to it. Newer React Router versions rank routes by how specific they are instead, so the comparison holds only for `<Switch>`.
 
-  **Where it stops being true.** A router always renders something, even a 404 page. A firewall that drops a packet sends nothing back, so the caller waits until it gives up.
+  **Where it stops being true.** A router with a catch-all route always renders something, even a 404 page. A firewall that drops a packet sends nothing back, so the caller waits until it gives up.
 </FrontendTerms>
 
 ## How it works
@@ -40,7 +40,7 @@ Try it in the simulator. Put a broad allow rule above a narrow drop rule and sen
 
 ### Stateful and stateless
 
-A connection has two directions. Your laptop sends a request from a random high port, called an ephemeral port, to port 443. The reply comes back from 443 to that random port.
+A TCP connection, the kind HTTPS runs on, has two directions. Your laptop sends a request from a random high port, called an ephemeral port, to port 443. The reply comes back from 443 to that random port.
 
 A <Term id="stateful-firewall">stateful firewall</Term> remembers each connection it allowed. Replies on that connection pass with no rule of their own. A <Term id="stateless-firewall">stateless firewall</Term> judges each packet alone, so you must also write a rule for the replies, usually allowing the whole ephemeral range `1024-65535`.
 
@@ -54,9 +54,9 @@ A <Term id="stateful-firewall">stateful firewall</Term> remembers each connectio
     { id: 'partner', label: 'payments-partner 198.51.100.20' },
   ]}
   messages={[
-    { from: 'app', to: 'fw', label: 'SYN to :443 from :49152', note: 'shop-api opens a TCP connection. The firewall finds an outbound rule that allows port 443.' },
+    { from: 'app', to: 'fw', label: 'SYN to :443 from :49152', note: 'shop-api opens a TCP connection by sending a SYN, the first packet of the TCP handshake. The firewall finds an outbound rule that allows port 443.' },
     { from: 'fw', to: 'partner', label: 'SYN forwarded', note: 'The firewall writes the connection into its state table: 10.0.2.15:49152 to 198.51.100.20:443.' },
-    { from: 'partner', to: 'fw', label: 'SYN-ACK to :49152', note: 'The reply arrives on port 49152. There is no inbound rule for that port.' },
+    { from: 'partner', to: 'fw', label: 'SYN-ACK to :49152', note: 'The reply, a SYN-ACK that acknowledges the SYN, arrives on port 49152. There is no inbound rule for that port.' },
     { from: 'fw', to: 'app', label: 'Reply allowed', note: 'The packet belongs to a connection in the state table, so the firewall lets it in. A stateless firewall would drop it here.' },
   ]}
 />
@@ -73,7 +73,7 @@ They also sit in different places. A network firewall guards a whole network. A 
   nodes={[
     { id: 'client', label: 'Client', detail: '203.0.113.7' },
     { id: 'netfw', label: 'Network firewall', detail: 'allow tcp 443 from anywhere', highlight: true },
-    { id: 'hostfw', label: 'Host firewall', detail: 'iptables on the VM', highlight: true },
+    { id: 'hostfw', label: 'Host firewall', detail: 'iptables on the virtual machine', highlight: true },
     { id: 'api', label: 'shop-api', detail: '10.0.2.15:443' },
   ]}
   edges={[
@@ -88,8 +88,8 @@ Each cloud names its network firewalls differently. The [inbound and outbound ru
 
 | Idea | AWS | Google Cloud | Azure |
 |---|---|---|---|
-| Stateful firewall on one machine or interface | Security group | VPC firewall rule | Network security group |
-| Stateless firewall on a subnet | Network ACL | No direct match | No direct match |
+| Stateful firewall on one machine or interface | Security group | VPC firewall rule, where VPC means virtual private cloud | Network security group |
+| Stateless firewall on a subnet | Network ACL, short for access control list | No direct match | No direct match |
 
 ## See it yourself
 
@@ -108,7 +108,9 @@ num   pkts bytes target     prot opt in     out     source               destina
 4       12   720 ACCEPT     tcp  --  *      *       192.0.2.0/24         0.0.0.0/0            tcp dpt:22
 ```
 
-`policy DROP` is default deny. Rule 2 is the stateful part, which lets in replies to connections already open. Rule 4 allows SSH only from one office range. The `pkts` column tells you which rules traffic actually hits.
+`policy DROP` is default deny. Rule 2 is the stateful part, which lets in replies to connections already open. Rule 4 allows SSH, the remote login service on port 22, only from one office range. The `pkts` column tells you which rules traffic actually hits.
+
+iptables 1.8.9 and 1.8.10 print the `prot` column as a number when you pass `-n`. On those versions `all` shows as `0` and `tcp` shows as `6`.
 
 Next, tell a firewall drop from a closed port. `nc` tries a TCP connection. `-v` prints the result, `-z` sends no data and `-w 3` gives up after 3 seconds.
 
@@ -154,7 +156,7 @@ A timeout means nothing answered, which usually means a firewall dropped the pac
         'Network ACLs cannot allow port 443',
         'The network ACL is stateless and drops the replies on ephemeral ports',
         'Security groups encrypt traffic',
-        'The network ACL needs a WAF',
+        'The network ACL needs a web application firewall',
       ],
       answer: 1,
       explanation: 'A stateless firewall does not remember the connection. Replies arrive on a high port and need their own inbound rule.',

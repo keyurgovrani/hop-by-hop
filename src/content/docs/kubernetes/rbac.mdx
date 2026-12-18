@@ -37,7 +37,7 @@ Permissions only add. There is no deny rule. A caller can do something if any bi
 
 Subjects are users, groups or ServiceAccounts. A user is a person, and the cluster learns who they are from an outside login, such as a certificate or the cloud's sign-in. A <Term id="serviceaccount">ServiceAccount</Term> is an account for a program, and it lives in a namespace. Every namespace has one called `default`, and every pod runs as some ServiceAccount, `default` unless the pod names another.
 
-Kubernetes mounts a token for the pod's ServiceAccount at `/var/run/secrets/kubernetes.io/serviceaccount/token`. The kubelet fetches it, it expires after about an hour, and the kubelet replaces it before then. It stops working when the pod is deleted. Older clusters created a Secret with a token that never expired, and Kubernetes no longer creates those by itself. Most apps never call the API, so set `automountServiceAccountToken: false` on them and an attacker in the pod finds no token at all.
+Kubernetes mounts a token for the pod's ServiceAccount at `/var/run/secrets/kubernetes.io/serviceaccount/token`. The kubelet, the agent on each node, fetches it, it expires after about an hour, and the kubelet replaces it before then. It stops working when the pod is deleted. Older clusters created a Secret with a token that never expired, and Kubernetes no longer creates those by itself. Most apps never call the API, so set `automountServiceAccountToken: false` on them and an attacker in the pod finds no token at all.
 
 Here `shop-api` reads a ConfigMap of feature flags through the API, so it gets its own ServiceAccount and a Role that allows exactly that.
 
@@ -174,9 +174,9 @@ Read it left to right. It names the subject, the verb, the resource, the API gro
     },
     {
       id: 'create-pods-risk',
-      question: 'A CI account may create pods in `shop` but has no permission to read Secrets. Why is that still a risk?',
+      question: 'The build pipeline\'s account may create pods in `shop` but has no permission to read Secrets. Why is that still a risk?',
       options: [
-        'Pods can mount any Secret in their namespace, and the CI account controls what the pod runs',
+        'Pods can mount any Secret in their namespace, and the pipeline account controls what the pod runs',
         'Pods can read Secrets in every namespace',
         'Creating pods grants cluster admin',
         'There is no risk',

@@ -1,0 +1,182 @@
+---
+title: OpenID Connect
+description: The sign-in layer on top of OAuth, the ID token it adds, and the discovery document that tells apps where everything lives.
+sidebar:
+  order: 4
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+[OAuth](/identity/oauth/) gives an app an access token for an API, but it does not tell the app who signed in. <Term id="openid-connect">OpenID Connect</Term>, or OIDC, adds that missing piece on top of OAuth. Most "Sign in with" buttons use it, and so do CI systems that prove their identity to a cloud.
+
+<FrontendTerms to="calling /api/me after login">
+  After a login, many apps call `/api/me` to learn the user's id, name and email. An ID token is that answer, handed over at login time and signed by the identity provider, so the app can trust it without another call.
+
+  **Where it stops being true.** You can send a `/api/me` response anywhere. An ID token is addressed to one app, through its `aud` claim, and is not meant for calling APIs. APIs take access tokens.
+</FrontendTerms>
+
+## How it works
+
+OIDC reuses the authorization code flow. The app adds the scope `openid` to its request, and that one word turns an OAuth request into an OIDC request. The <Term id="identity-provider">identity provider</Term>, the service that holds the accounts, then returns an <Term id="oidc-id-token">ID token</Term> next to the access token. The app that receives it is called the relying party.
+
+<Sequence
+  client:visible
+  title="Sign-in with OpenID Connect"
+  caption="The same code flow as OAuth, plus the openid scope, a nonce and an ID token that the app checks before it trusts the user."
+  actors={[
+    { id: 'browser', label: 'Browser' },
+    { id: 'app', label: 'shop-web' },
+    { id: 'idp', label: 'Identity provider' },
+  ]}
+  messages={[
+    { from: 'app', to: 'browser', label: 'Redirect, scope=openid', note: 'The request also carries a random nonce, which will come back inside the ID token.' },
+    { from: 'browser', to: 'idp', label: 'GET /authorize', note: 'The identity provider signs the user in, with MFA if its policy says so.' },
+    { from: 'idp', to: 'browser', label: 'Redirect with code', note: 'The browser carries a single-use code back to the app, as in plain OAuth.' },
+    { from: 'browser', to: 'app', label: 'GET /callback?code', note: 'The app checks state, then keeps the code for the token request.' },
+    { from: 'app', to: 'idp', label: 'POST /token', note: 'The app trades the code, plus its PKCE verifier, for tokens.' },
+    { from: 'idp', to: 'app', label: 'id_token and access_token', note: 'The ID token is a signed JWT about the user. The access token is for APIs.' },
+    { from: 'app', to: 'app', label: 'Validate ID token', note: 'Check the signature with the provider keys, then iss, aud, exp and nonce. Only then create the session.' },
+  ]}
+/>
+
+### Inside an ID token
+
+An ID token is a [JWT](/identity/sessions-and-tokens/). The standard requires five claims and defines more.
+
+| Claim | Meaning |
+|---|---|
+| `iss` | The issuer URL of the identity provider |
+| `sub` | A stable id for the user at this issuer |
+| `aud` | The app's client id. The app rejects a token with any other audience |
+| `exp`, `iat` | When the token expires and when it was issued |
+| `nonce` | The random value the app sent, returned when the request had one |
+| `email`, `email_verified`, `name` | Profile claims, returned when the app asks for the `email` and `profile` scopes |
+
+Key your users on `iss` plus `sub`. An email address can change hands or be unverified, so it is a poor primary key. Check `email_verified` before you trust an email for anything.
+
+Some providers keep the ID token small and put the rest of the profile behind the userinfo endpoint. The app calls that endpoint with the access token and gets the user's claims back as JSON. Use it when you need a fresh copy of the profile, for example after the user changes their name. The ID token stays the proof of the sign-in itself.
+
+### Discovery
+
+An app needs to know the provider's endpoints and keys. OIDC puts them in one <Term id="oidc-discovery">discovery document</Term> at the issuer URL plus `/.well-known/openid-configuration`. It lists the `issuer`, the `jwks_uri` and the signing algorithms. A provider that signs people in also lists its `authorization_endpoint`, `token_endpoint` and `userinfo_endpoint`.
+
+The `jwks_uri` points at the <Term id="jwks">JWKS</Term>, the JSON Web Key Set. It holds the provider's public keys. Each key has a `kid`, and each token header names the `kid` that signed it, so the app picks the right key. Providers add and drop keys over time, which is why apps fetch the set and cache it instead of copying one key into config.
+
+The clouds act as identity providers for your users, and also trust OIDC tokens from other issuers.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Identity provider for your app's users | Amazon Cognito user pools | Identity Platform | Microsoft Entra ID |
+| Trust tokens from an outside OIDC issuer | IAM OIDC identity provider | Workload identity federation | Federated identity credential |
+
+## See it yourself
+
+Every OIDC issuer publishes its discovery document. GitHub Actions is an OIDC issuer for workflow jobs, and its document is public.
+
+```sh frame="terminal" title="Read a discovery document"
+curl -s https://token.actions.githubusercontent.com/.well-known/openid-configuration \
+  | jq '{issuer, jwks_uri, response_types_supported, id_token_signing_alg_values_supported, scopes_supported}'
+```
+
+```json
+{
+  "issuer": "https://token.actions.githubusercontent.com",
+  "jwks_uri": "https://token.actions.githubusercontent.com/.well-known/jwks",
+  "response_types_supported": ["id_token"],
+  "id_token_signing_alg_values_supported": ["RS256"],
+  "scopes_supported": ["openid"]
+}
+```
+
+This issuer gives tokens only to running jobs, so it lists no `authorization_endpoint`. Nobody signs in to it with a browser. A provider for people, such as your company's identity provider, lists that endpoint as well.
+
+Follow `jwks_uri` to see the keys.
+
+```sh frame="terminal" title="List the signing keys"
+curl -s https://token.actions.githubusercontent.com/.well-known/jwks | jq -c '.keys[] | {kid, alg, use}' | head -n 2
+```
+
+```json
+{"kid":"cc413527-173f-5a05-976e-9c52b1d7b431","alg":"RS256","use":"sig"}
+{"kid":"38826b17-6a30-5f9b-b169-8beb8202f723","alg":"RS256","use":"sig"}
+```
+
+The issuer publishes several keys at once. When it rotates its signing key, tokens signed with the old key still validate until they expire.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| "Invalid audience" when the app validates the ID token | The token was issued for another client id | `aud` in the decoded token against the app's client id |
+| "No matching key" or "kid not found" | The provider rotated keys and the app cached an old set | Whether the app refetches the JWKS when it meets an unknown `kid` |
+| "Nonce mismatch" after sign-in | The app lost the nonce it stored, or a callback was replayed | Where the nonce is kept between the redirect and the callback |
+| Two accounts for one person | The app keys users on email, and the email changed or differs in case | Store and match on `iss` plus `sub` |
+| No `email` claim in the token | The app did not ask for the `email` scope, or the provider returns it only from the userinfo endpoint | The requested scopes and the provider's docs on claims |
+
+## Words to know
+
+<Terms ids={['openid-connect', 'oidc-id-token', 'identity-provider', 'oidc-discovery', 'jwks', 'jwt', 'oauth']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'openid-scope',
+      question: 'What turns an OAuth authorization request into an OpenID Connect request?',
+      options: [
+        'Using HTTPS',
+        'Adding the `openid` scope',
+        'Asking for a refresh token',
+        'Using the device code flow',
+      ],
+      answer: 1,
+      explanation: 'The `openid` scope is the signal. Without it the provider runs plain OAuth and returns no ID token.',
+    },
+    {
+      id: 'id-token-to-api',
+      question: 'A frontend sends its ID token to `shop-api` as a bearer token. Why is that wrong?',
+      options: [
+        'ID tokens are not JWTs',
+        'The ID token is addressed to the app through `aud`. APIs should take access tokens meant for them',
+        'ID tokens are encrypted',
+        'ID tokens do not expire',
+      ],
+      answer: 1,
+      explanation: 'An ID token tells one app who signed in. An API that accepts it would accept a token meant for someone else.',
+    },
+    {
+      id: 'user-key',
+      question: 'Which pair should an app use as the stable id of a user?',
+      options: [
+        '`email` and `name`',
+        '`iss` and `sub`',
+        '`aud` and `exp`',
+        '`kid` and `alg`',
+      ],
+      answer: 1,
+      explanation: 'The standard says `sub` is unique and never reassigned within one issuer. Email addresses can change.',
+    },
+    {
+      id: 'kid-rotation',
+      question: 'Logins start failing with "kid not found" one morning. What is the likely cause?',
+      options: [
+        'Users changed their passwords',
+        'The provider signed with a new key and the app still has an old key set',
+        'The nonce expired',
+        'The discovery document moved',
+      ],
+      answer: 1,
+      explanation: 'Each token names its key. An app that hardcodes or never refreshes the JWKS cannot find the new key.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) defines the ID token, its claims and how to validate it.
+- [OpenID Connect Discovery 1.0](https://openid.net/specs/openid-connect-discovery-1_0.html) defines the discovery document and its fields.
+- [OpenID Connect in GitHub Actions](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/about-security-hardening-with-openid-connect) shows an OIDC issuer whose users are pipeline jobs.

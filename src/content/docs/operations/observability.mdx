@@ -1,0 +1,166 @@
+---
+title: Observability
+description: Logs, metrics and traces, and the question each one answers about a running system.
+sidebar:
+  order: 1
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="observability">Observability</Term> is how well you can tell what a running system is doing from the data it sends out. Once your code runs on servers you cannot attach a debugger to, that data is all you have. You meet it the first time a user reports a bug that you cannot reproduce on your laptop.
+
+<FrontendTerms to="the DevTools Console, Network and Performance tabs">
+  The Console shows messages your code chose to print. The Network tab counts requests and their status codes. The Performance tab draws one timeline of where the time went. Servers have the same three views, and they are called logs, metrics and traces.
+
+  **Where it stops being true.** DevTools watches one browser, and it is open while the bug happens. A backend runs on many machines at once, and nobody is watching. The data has to be collected and stored before you know you need it.
+</FrontendTerms>
+
+## How it works
+
+A running service sends out three kinds of data, often called the three signals.
+
+A <Term id="log">log</Term> is a timestamped message about one event, such as "payment declined for order 1042". Logs answer the question "what happened, in detail, to this one request?"
+
+A <Term id="metric">metric</Term> is a number measured over time, such as requests per second or the share of requests that failed. Metrics throw away the detail of each event and keep the count. That makes them cheap to store for months. They answer "how much, how often, and is it getting worse?"
+
+A <Term id="trace">trace</Term> records the path of one request through every service it touched, with the time spent in each. Each step in a trace is a <Term id="span">span</Term>. Traces answer "where did this request spend its time, and which service failed?"
+
+The three work best together. A metric tells you something is wrong. A trace tells you which service is wrong. The logs of that service tell you why.
+
+| Signal | Question it answers | Cost to keep | Typical tools |
+|---|---|---|---|
+| Logs | What happened to this request? | High, one record per event | Graylog, Elasticsearch and Kibana, Grafana Loki |
+| Metrics | How much and how often? | Low, a few numbers per interval | Prometheus, Grafana |
+| Traces | Where did the time go? | Medium, usually only a sample of requests is kept | OpenTelemetry, Jaeger, Grafana Tempo |
+
+Each service sends its signals to a backend that stores them. A collector in the middle is common, because then the service only knows one address. You read everything through a user interface, often Grafana, which can show all three signals side by side.
+
+<Flow
+  title="How logs, metrics and traces leave a service and reach you"
+  caption="The service sends three kinds of data. Each lands in its own store, and you read all of them from one dashboard tool."
+  nodes={[
+    { id: 'app', label: 'shop-api', detail: 'emits logs, metrics, spans', highlight: true },
+    { id: 'collector', label: 'Collector', detail: 'receives and forwards' },
+    { id: 'stores', label: 'Stores', detail: 'Loki, Prometheus, Tempo' },
+    { id: 'ui', label: 'Grafana', detail: 'search and dashboards' },
+  ]}
+  edges={[
+    { from: 'app', to: 'collector', label: 'signals' },
+    { from: 'collector', to: 'stores', label: 'write' },
+    { from: 'stores', to: 'ui', label: 'query' },
+  ]}
+/>
+
+Two ways of watching are worth naming. Black-box monitoring tests a service from outside, the way a user would, for example by calling `/health` every minute. White-box monitoring reads numbers the service reports about its own insides, such as queue length. Black-box checks catch symptoms users feel. White-box data helps you find the cause.
+
+Google's site reliability book suggests four numbers to watch on any service that answers requests. It calls them the four golden signals.
+
+| Golden signal | What it measures |
+|---|---|
+| Latency | How long requests take. Count failed requests apart, because a fast error looks healthy in an average |
+| Traffic | How many requests arrive, such as requests per second |
+| Errors | How many requests fail |
+| Saturation | How full the busiest resource is, such as CPU, memory or a connection pool |
+
+The thread that ties the signals together is an id. If every log line and every span for one request carries the same <Term id="request-id">request id</Term> or <Term id="trace-id">trace id</Term>, you can jump from a red line on a chart to the exact log lines of one failed request. Without it you search by timestamp and guess.
+
+## See it yourself
+
+Many services expose a health endpoint and a metrics endpoint. Call both.
+
+```sh frame="terminal" title="A health check and a metrics page"
+curl -s https://shop-api.example.com/health
+curl -s https://shop-api.example.com/metrics | grep http_requests_total
+```
+
+```text
+{"status":"ok"}
+# HELP http_requests_total Total HTTP requests handled.
+# TYPE http_requests_total counter
+http_requests_total{method="GET",status="200"} 18342
+http_requests_total{method="GET",status="500"} 27
+```
+
+The first line is a black-box check, and it only says "alive". The `/metrics` page is white-box data. Each line is one counter with labels in braces. Here 27 GET requests have failed with a 500 since the process started. The [metrics lesson](/operations/metrics-and-dashboards/) shows how a tool turns these totals into a rate.
+
+Now look for an id on a real response. Many servers send one back in a header.
+
+```sh frame="terminal" title="Find the request id"
+curl -s -D - -o /dev/null https://shop-api.example.com/orders/1042
+```
+
+```text
+HTTP/2 500
+content-type: application/json
+x-request-id: 9f2c41d0-3b7e-4c55-a1f2-6d8e0b1c2a77
+x-trace-id: 0af7651916cd43dd8448eb211c80319c
+```
+
+`x-request-id` is the value to paste into a log search. `x-trace-id` is the trace id to paste into a tracing tool. Services choose these header names themselves, so check what yours sends.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| Users report errors, but every dashboard is green | The dashboards only watch white-box numbers, or they average away a small failing group | Add a black-box check from outside, and split the error rate by route or customer |
+| You find the failed request on a chart but cannot find its logs | Logs and metrics do not share an id | Log a request id on every line and return it in a response header |
+| The logs for the incident are gone | The logs aged out of storage before anyone looked | The retention period of the log store, covered in [Logging](/operations/logging/) |
+| A trace shows only one service | The next service did not pass on the trace context header | Whether the caller forwards `traceparent` on outgoing requests |
+
+## Words to know
+
+<Terms ids={['observability', 'log', 'metric', 'trace', 'span', 'request-id', 'trace-id', 'golden-signals']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'which-signal-first',
+      question: 'Checkout errors doubled ten minutes ago. Which signal shows you that fastest?',
+      options: ['A trace of one request', 'A metric of the error rate', 'The full log of every request', 'A health check'],
+      answer: 1,
+      explanation: "A metric counts errors over time, so a jump stands out on a chart at once. Traces and logs help after you know something changed.",
+    },
+    {
+      id: 'which-service-slow',
+      question: 'One request takes 4 seconds and passes through five services. What shows which service used the time?',
+      options: ['A trace', 'A counter', 'The health endpoint', 'The load balancer status code'],
+      answer: 0,
+      explanation: 'A trace records a span for each service with its start and end time, so the slow span is visible.',
+    },
+    {
+      id: 'green-dashboards',
+      question: 'A health check calls `/health` every minute and it always passes, yet users see errors on `/checkout`. Why?',
+      options: [
+        'Health checks only work over HTTP/2',
+        'The check proves the process answers, not that every route works',
+        'Metrics are delayed by one hour',
+        'The check uses the wrong port',
+      ],
+      answer: 1,
+      explanation: 'A health check is a narrow black-box test. It can pass while one route, one dependency or one customer fails.',
+    },
+    {
+      id: 'join-the-signals',
+      question: 'What lets you jump from a spike on an error chart to the log lines of one failed request?',
+      options: [
+        'A larger log storage disk',
+        'A shared request id or trace id on logs and spans',
+        'Shorter scrape intervals',
+        'Using JSON for the response body',
+      ],
+      answer: 1,
+      explanation: 'An id that every signal carries is the link between them. Without it you match by timestamp and guess.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Observability primer, OpenTelemetry](https://opentelemetry.io/docs/concepts/observability-primer/) defines logs, spans, traces and service levels in short sections.
+- [Monitoring distributed systems, Google SRE book](https://sre.google/sre-book/monitoring-distributed-systems/) explains the four golden signals and black-box versus white-box monitoring.
+- [Traces, OpenTelemetry](https://opentelemetry.io/docs/concepts/signals/traces/) shows what one span contains.

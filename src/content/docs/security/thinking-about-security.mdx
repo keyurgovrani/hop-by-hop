@@ -28,7 +28,7 @@ Security protects three things, often called the <Term id="cia-triad">CIA triad<
 | Property | It means | It breaks when |
 |---|---|---|
 | Confidentiality | Only the right people read the data | A database backup sits in a public bucket |
-| Integrity | Nobody changes data without being noticed | A script on a third-party CDN gets replaced with a card skimmer |
+| Integrity | Nobody changes data without being noticed | A script on a third-party CDN, or content delivery network, gets replaced with a card skimmer |
 | Availability | The service answers when people need it | A flood of requests makes checkout time out |
 
 Name which property a control protects. A rate limit protects availability. Encryption protects confidentiality. A signature protects integrity. When a control protects none of the three for your system, you can drop it.
@@ -56,9 +56,9 @@ The <Term id="attack-surface">attack surface</Term> is every place an outsider c
   title="Controls along one request to shop-api"
   caption="Each hop applies its own check. A bug in one layer still leaves the others standing."
   nodes={[
-    { id: 'browser', label: 'Browser', detail: 'CSP, same-origin policy' },
-    { id: 'edge', label: 'CDN and WAF', detail: 'rate limits, attack rules' },
-    { id: 'lb', label: 'Load balancer', detail: 'TLS, port 443 only' },
+    { id: 'browser', label: 'Browser', detail: 'Content Security Policy, same-origin policy' },
+    { id: 'edge', label: 'CDN and web application firewall', detail: 'rate limits, attack rules' },
+    { id: 'lb', label: 'Load balancer', detail: 'Ends HTTPS, port 443 only' },
     { id: 'api', label: 'shop-api', detail: 'login, permission checks', highlight: true },
     { id: 'db', label: 'Database', detail: 'private subnet, own password' },
   ]}
@@ -71,7 +71,7 @@ The <Term id="attack-surface">attack surface</Term> is every place an outsider c
   boundaries={[{ id: 'vpc', label: 'Private network, 10.0.0.0/16', nodes: ['lb', 'api', 'db'] }]}
 />
 
-If the WAF misses an injection attack, the app still uses parameterised queries. If the app has a bug, the database still has no public address. No single layer has to be perfect.
+If the WAF, the web application firewall at the edge, misses an injection attack, the app still uses parameterised queries. If the app has a bug, the database still has no public address. No single layer has to be perfect.
 
 ### Give the least, limit the damage
 
@@ -90,7 +90,7 @@ sudo ss -tlnp
 ```text
 State   Recv-Q  Send-Q   Local Address:Port   Peer Address:Port  Process
 LISTEN  0       511          127.0.0.1:5173        0.0.0.0:*      users:(("node",pid=4121,fd=23))
-LISTEN  0       4096           0.0.0.0:5432        0.0.0.0:*      users:(("postgres",pid=880,fd=6))
+LISTEN  0       200            0.0.0.0:5432        0.0.0.0:*      users:(("postgres",pid=880,fd=6))
 LISTEN  0       128            0.0.0.0:22          0.0.0.0:*      users:(("sshd",pid=612,fd=3))
 ```
 
@@ -147,7 +147,7 @@ monitoring   grafana     LoadBalancer   10.96.88.3     203.0.113.41    80:30080/
     },
     {
       id: 'blast-token',
-      question: 'A CI token that deploys the frontend can also delete databases. Which idea does this break?',
+      question: 'The CI token, the credential your build pipeline uses, deploys the frontend and can also delete databases. Which idea does this break?',
       options: ['Least privilege', 'Availability', 'Threat modelling', 'Encryption at rest'],
       answer: 0,
       explanation: 'The token holds far more access than its job needs. If it leaks, the blast radius includes every database.',

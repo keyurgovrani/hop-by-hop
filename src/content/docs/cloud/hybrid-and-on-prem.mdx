@@ -43,7 +43,7 @@ Either way, each side needs a route for the other side's range. A route says "pa
   ]}
   edges={[
     { from: 'api', to: 'gateway', label: 'route to 10.20.0.0/16' },
-    { from: 'gateway', to: 'router', label: 'IPsec tunnel' },
+    { from: 'gateway', to: 'router', label: 'Encrypted tunnel' },
     { from: 'router', to: 'firewall' },
     { from: 'firewall', to: 'db' },
   ]}
@@ -114,9 +114,9 @@ A line that ends in `timed out` instead means the packet went into the tunnel, o
 | What you see | What it usually means | What to check first |
 |---|---|---|
 | Calls to `10.20.0.15` time out from the cloud, and worked yesterday | Both tunnels are down, or a route disappeared | `Status` in `describe-vpn-connections`, then the route table for a `10.20.0.0/16` entry |
-| The call works from your laptop on the office VPN but times out from a pod | The data center firewall allows your laptop's range but not the pod's subnet | Ask the network team which source ranges the firewall allows, and compare them with your subnet's CIDR |
+| The call works from your laptop on the office VPN but times out from a pod | The data center firewall allows your laptop's range but not the pod's subnet | Ask the network team which source ranges the firewall allows, and compare them with your subnet's address range |
 | `inventory.internal.example` does not resolve from the cloud | Only the data center's own DNS server knows that name | `dig @<data-center-dns-ip> inventory.internal.example`, then ask for DNS forwarding |
-| Both sides already use `10.0.0.0/16` | The ranges overlap, so routes cannot pick a side | Renumber one side, or put NAT between them. Plan ranges before the first link |
+| Both sides already use `10.0.0.0/16` | The ranges overlap, so routes cannot pick a side | Renumber one side, or put NAT, network address translation, between them. Plan ranges before the first link |
 | Support cannot open a customer's dashboard at all | The product is customer-hosted on a private network | Use the access the customer provides, such as their VPN or a virtual desktop |
 
 ## Words to know

@@ -22,16 +22,16 @@ A security incident is an event where someone may have gained access they should
 
 ## How it works
 
-Most teams work through the same stages. They come from the incident handling guide that NIST, the US standards body, published in 2012. Its 2025 revision folds incident response into a wider risk framework, but the stages below are still how most teams run an incident.
+Most teams work through the same stages. They are based on the incident handling guide that NIST, the US standards body, published in 2012. Its 2025 revision folds incident response into a wider risk framework, but the stages below are still how most teams run an incident.
 
 1. **Prepare.** Before anything happens, decide who is on call, where logs live and how long they are kept, and who can revoke which credentials.
 2. **Detect and analyse.** Confirm that something really happened, and how far it reaches.
 3. **Contain.** <Term id="containment">Containment</Term> stops the damage from growing. Deactivate a leaked key, disable an account, block an address or take a machine off the network.
-4. **Remove.** <Term id="eradication">Eradication</Term> removes what the attacker left behind, such as a new access key, a new user, an SSH key or a malicious package version.
+4. **Remove.** <Term id="eradication">Eradication</Term> removes what the attacker left behind, such as a new access key, a new user, a planted server login key or a malicious package version.
 5. **Recover.** Bring systems back from known-good sources, with new credentials, and watch them closely.
 6. **Review.** Write down what happened and what will change, without blaming people. The lesson on [incidents and postmortems](/operations/incidents-and-postmortems/) covers running the review.
 
-The most common incident a frontend engineer starts is a leaked credential. Here is that path.
+The most common incident a frontend engineer starts is a leaked credential. Here is that path. IAM, short for identity and access management, is the cloud service that holds users and their keys.
 
 <Sequence
   client:visible
@@ -58,9 +58,9 @@ Three habits decide whether this goes well.
 
 **Rotate everything the attacker could read.** Rotation means issuing a new credential and retiring the old one. For a routine rotation you add the new one first, then retire the old. For a leak you retire the old one first, even if something breaks, because every minute it works helps the attacker. If a whole machine was breached, every secret on that machine counts as leaked. The lesson on [rotation and revocation](/identity/rotation-and-revocation/) covers the order in detail.
 
-**Keep evidence before you clean up.** Copy the logs, take a disk snapshot of a breached machine, and keep a timeline in UTC of what you saw and what you did. An <Term id="indicator-of-compromise">indicator of compromise</Term>, such as an unknown address or a new key, is only useful if you can search for it later. Deleting the machine first destroys the answer to "what did they take?"
+**Keep evidence before you clean up.** Copy the logs, take a disk snapshot of a breached machine, and keep a timeline of what you saw and what you did. Write every time in UTC, the world's reference time zone, so clocks from different systems line up. An <Term id="indicator-of-compromise">indicator of compromise</Term>, such as an unknown address or a new key, is only useful if you can search for it later. Deleting the machine first destroys the answer to "what did they take?"
 
-**Bring the right people in early.** Many laws and contracts set a deadline for reporting a breach of personal data. Under GDPR the deadline is 72 hours from becoming aware. The lesson on [compliance](/security/compliance/) explains why that clock matters.
+**Bring the right people in early.** Many laws and contracts set a deadline for reporting a breach of personal data. Under GDPR, the European Union data protection law, the deadline is 72 hours from becoming aware, where feasible. The lesson on [compliance](/security/compliance/) explains why that clock matters.
 
 ## See it yourself
 
@@ -77,7 +77,7 @@ b73f05d Add deploy script
 
 The older commit, `b73f05d`, added the key and the newer one removed it. The key was public from the moment `b73f05d` was pushed, and removing it later does not change that. Clones and forks already have it, so rotation is the only fix.
 
-Contain the key, then ask the audit log what it did. On AWS, the commands look like this.
+Contain the key, then ask the audit log what it did. On AWS, Amazon's cloud, the commands look like this.
 
 ```sh frame="terminal" title="Deactivate a key and read its history"
 aws iam update-access-key --user-name deploy-bot --access-key-id <access-key-id> --status Inactive

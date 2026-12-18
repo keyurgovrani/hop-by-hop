@@ -1,0 +1,258 @@
+# Operations line glossary. Owner: writer O1.
+
+- id: observability
+  term: Observability
+  short: How well you can tell what a running system is doing from the logs, metrics and traces it sends out.
+  lesson: /operations/observability/
+- id: log
+  term: Log
+  short: A timestamped message a program writes about one event, such as a failed payment.
+  lesson: /operations/observability/
+- id: metric
+  term: Metric
+  short: A number measured again and again over time, such as requests per second or memory in use.
+  lesson: /operations/observability/
+- id: trace
+  term: Trace
+  short: The record of one request's path through every service it touched, with the time spent in each.
+  lesson: /operations/observability/
+- id: span
+  term: Span
+  short: One step inside a trace, such as one service handling the request or one database call, with a start and end time.
+  lesson: /operations/observability/
+- id: request-id
+  term: Request id
+  short: A unique value attached to one request and written on every log line about it, so you can find all of them later.
+  lesson: /operations/observability/
+- id: trace-id
+  term: Trace id
+  short: The id every span of one trace shares. It travels between services in the traceparent header.
+  lesson: /operations/observability/
+- id: golden-signals
+  term: Four golden signals
+  short: Latency, traffic, errors and saturation, the four numbers Google's SRE book says to watch on any service that answers requests.
+  lesson: /operations/observability/
+- id: structured-log
+  term: Structured log
+  short: A log written as named fields, usually one JSON object per line, so each field can be searched and filtered.
+  lesson: /operations/logging/
+- id: log-level
+  term: Log level
+  short: A label for how serious a log line is, such as DEBUG, INFO, WARN or ERROR.
+  lesson: /operations/logging/
+- id: log-aggregation
+  term: Log aggregation
+  short: Collecting the logs of every process and machine into one store, so one search covers all of them.
+  lesson: /operations/logging/
+- id: graylog
+  term: Graylog
+  short: A log platform that collects logs, indexes every field and gives you a search page with a Lucene-style query syntax.
+  lesson: /operations/logging/
+- id: elastic-stack
+  term: Elastic stack
+  short: Elasticsearch, Kibana and the shippers that feed them, used together as a log platform. Also called ELK.
+  lesson: /operations/logging/
+- id: elasticsearch
+  term: Elasticsearch
+  short: A search engine that stores JSON documents and indexes their fields. The storage half of the Elastic stack.
+  lesson: /operations/logging/
+- id: kibana
+  term: Kibana
+  short: The web interface of the Elastic stack, where you search logs with KQL and build charts.
+  lesson: /operations/logging/
+- id: loki
+  term: Grafana Loki
+  short: A log store from Grafana Labs that indexes only labels and scans the log text at query time, which keeps storage cheap.
+  lesson: /operations/logging/
+- id: logql
+  term: LogQL
+  short: The query language of Grafana Loki. A label selector in braces, then filters such as |= and parsers such as json.
+  lesson: /operations/logging/
+- id: prometheus
+  term: Prometheus
+  short: An open-source metrics system that pulls numbers from each service's /metrics page on a timer, stores them as time series and answers PromQL queries.
+  lesson: /operations/metrics-and-dashboards/
+- id: scrape
+  term: Scrape
+  short: One fetch of a service's metrics page by Prometheus. It happens every scrape interval, such as every 15 seconds.
+  lesson: /operations/metrics-and-dashboards/
+- id: counter
+  term: Counter
+  short: A metric that only goes up, such as total requests served. It resets to zero when the process restarts.
+  lesson: /operations/metrics-and-dashboards/
+- id: gauge
+  term: Gauge
+  short: A metric that can go up and down, such as memory in use or open connections.
+  lesson: /operations/metrics-and-dashboards/
+- id: histogram
+  term: Histogram
+  short: A metric that counts observations, such as request durations, in buckets, so you can compute percentiles later.
+  lesson: /operations/metrics-and-dashboards/
+- id: percentile
+  term: Percentile
+  short: The value a given share of measurements stay under. A p95 latency of 300 ms means 95 out of 100 requests took 300 ms or less.
+  lesson: /operations/metrics-and-dashboards/
+- id: promql
+  term: PromQL
+  short: The query language of Prometheus. It picks series by name and labels and computes rates, sums and percentiles.
+  lesson: /operations/metrics-and-dashboards/
+- id: grafana
+  term: Grafana
+  short: A web tool that draws dashboards from data stores it connects to, such as Prometheus, Loki and Tempo.
+  lesson: /operations/metrics-and-dashboards/
+- id: grafana-data-source
+  term: Data source
+  short: A connection in Grafana to one store, such as a Prometheus server, with its address and credentials.
+  lesson: /operations/metrics-and-dashboards/
+- id: grafana-dashboard
+  term: Dashboard
+  short: A page in Grafana made of panels, usually one per service or feature.
+  lesson: /operations/metrics-and-dashboards/
+- id: grafana-panel
+  term: Panel
+  short: One chart or table on a Grafana dashboard, made from a data source, a query and a visualization type.
+  lesson: /operations/metrics-and-dashboards/
+- id: alertmanager
+  term: Alertmanager
+  short: The Prometheus component that receives firing alerts, groups and silences them, and sends notifications to chat, pagers or email.
+  lesson: /operations/metrics-and-dashboards/
+- id: context-propagation
+  term: Context propagation
+  short: Passing the trace id from one service to the next, usually in a request header, so their spans join one trace.
+  lesson: /operations/tracing/
+- id: traceparent
+  term: traceparent
+  short: The W3C HTTP header that carries a trace id, the caller's span id and a sampled flag between services.
+  lesson: /operations/tracing/
+- id: sampling
+  term: Sampling
+  short: Keeping only some traces, such as 10 percent, to save storage. The sampled flag says whether one request is kept.
+  lesson: /operations/tracing/
+- id: opentelemetry
+  term: OpenTelemetry
+  short: The open standard and libraries for creating traces, metrics and logs and sending them to any backend. Often shortened to OTel.
+  lesson: /operations/tracing/
+- id: jaeger
+  term: Jaeger
+  short: An open-source tracing backend with a web UI that searches traces and draws each one as a waterfall of spans.
+  lesson: /operations/tracing/
+- id: tempo
+  term: Grafana Tempo
+  short: A tracing backend from Grafana Labs that you query in Grafana with TraceQL, next to metrics and logs.
+  lesson: /operations/tracing/
+- id: traceql
+  term: TraceQL
+  short: The query language of Grafana Tempo, which finds spans by service, duration, status and attributes.
+  lesson: /operations/tracing/
+- id: sli
+  term: SLI
+  short: Service level indicator. A measurement of how a service behaves for users, such as the share of requests that succeed.
+  lesson: /operations/slos-and-alerting/
+- id: slo
+  term: SLO
+  short: Service level objective. A target for an SLI over a window, such as 99.9 percent of requests succeed over 30 days.
+  lesson: /operations/slos-and-alerting/
+- id: sla
+  term: SLA
+  short: Service level agreement. A contract with customers that says what happens, such as a refund, when a service level is missed.
+  lesson: /operations/slos-and-alerting/
+- id: error-budget
+  term: Error budget
+  short: The amount of failure an SLO allows in its window. A 99.9 percent SLO over 30 days allows 43.2 minutes of full outage.
+  lesson: /operations/slos-and-alerting/
+- id: burn-rate
+  term: Burn rate
+  short: How fast a service spends its error budget compared with spending it evenly over the window. A burn rate of 1 uses it all by the end.
+  lesson: /operations/slos-and-alerting/
+- id: curl
+  term: curl
+  short: A command-line tool that sends HTTP requests. With -v it prints the DNS result, the connection, the TLS handshake and every header.
+  lesson: /operations/debugging-toolkit/
+- id: dig
+  term: dig
+  short: A command-line tool that asks a DNS resolver for one record and prints the full answer, including status and TTL.
+  lesson: /operations/debugging-toolkit/
+- id: nslookup
+  term: nslookup
+  short: A command-line DNS lookup tool with shorter output than dig. It comes with Windows, macOS and most Linux systems.
+  lesson: /operations/debugging-toolkit/
+- id: traceroute
+  term: traceroute
+  short: A command that lists each router a packet passes on its way to a host, with the round-trip time to each. On Windows it is tracert.
+  lesson: /operations/debugging-toolkit/
+- id: netcat
+  term: netcat (nc)
+  short: A command that opens raw TCP or UDP connections. nc -vz tests whether a port answers, with no HTTP or TLS on top.
+  lesson: /operations/debugging-toolkit/
+- id: openssl-s-client
+  term: openssl s_client
+  short: An OpenSSL command that runs only the TLS handshake with a server and prints the certificate chain and the verify result.
+  lesson: /operations/debugging-toolkit/
+- id: tcpdump
+  term: tcpdump
+  short: A command that captures and prints packets crossing a network interface, such as TCP SYNs and resets. It needs root.
+  lesson: /operations/debugging-toolkit/
+- id: upstream
+  term: Upstream
+  short: The server a proxy forwards a request to. To a load balancer, the app pods are its upstream.
+  lesson: /operations/reading-http-errors/
+- id: service-unavailable
+  term: 503 Service Unavailable
+  short: A reply that means no healthy server can take the request right now, such as when every pod fails its readiness probe.
+  lesson: /operations/reading-http-errors/
+- id: gateway-timeout
+  term: 504 Gateway Timeout
+  short: A proxy's reply when its upstream did not answer before the proxy's timeout ran out.
+  lesson: /operations/reading-http-errors/
+- id: ttfb
+  term: Time to first byte (TTFB)
+  short: The time from sending a request until the first byte of the response arrives. It includes one round trip and the server's work.
+  lesson: /operations/performance-and-latency/
+- id: request-queueing
+  term: Request queueing
+  short: A browser holding a request back before it starts, most often because six HTTP/1.1 connections to that host are already busy.
+  lesson: /operations/performance-and-latency/
+- id: incident
+  term: Incident
+  short: An unplanned event that hurts users or puts data at risk, handled with named roles until it is mitigated and resolved.
+  lesson: /operations/incidents-and-postmortems/
+- id: incident-commander
+  term: Incident commander
+  short: The one person who owns an incident, sets priorities and hands out work, while others make the changes.
+  lesson: /operations/incidents-and-postmortems/
+- id: mitigation
+  term: Mitigation
+  short: An action that stops the harm of an incident, such as a rollback, before the cause is understood or fixed.
+  lesson: /operations/incidents-and-postmortems/
+- id: postmortem
+  term: Postmortem
+  short: A written review after an incident with its impact, timeline, contributing causes and action items. Blameless when it looks at conditions, not people.
+  lesson: /operations/incidents-and-postmortems/
+- id: action-item
+  term: Action item
+  short: A specific follow-up from a postmortem with one owner, a due date and a ticket.
+  lesson: /operations/incidents-and-postmortems/
+- id: disaster-recovery
+  term: Disaster recovery
+  short: The plan and setup for getting a service and its data back after a large failure, such as losing a zone, a region or a database.
+  lesson: /operations/backups-and-disaster-recovery/
+- id: rpo
+  term: RPO
+  short: Recovery point objective. The most data, measured in time, you accept losing, set by how far back the last usable copy is.
+  lesson: /operations/backups-and-disaster-recovery/
+- id: rto
+  term: RTO
+  short: Recovery time objective. The longest a service may stay down before it must be running again.
+  lesson: /operations/backups-and-disaster-recovery/
+- id: replication
+  term: Replication
+  short: Copying every write to another database as it happens. It survives a lost machine but also copies mistakes and deletions.
+  lesson: /operations/backups-and-disaster-recovery/
+- id: point-in-time-recovery
+  term: Point-in-time recovery
+  short: Restoring a database as it was at a chosen moment, using backups plus a log of changes, such as one minute before a bad migration.
+  lesson: /operations/backups-and-disaster-recovery/
+- id: restore-test
+  term: Restore test
+  short: Restoring a recent backup into a fresh system on a schedule, checking the data and timing it, to prove the backup works.
+  lesson: /operations/backups-and-disaster-recovery/

@@ -28,7 +28,7 @@ This is the last hop of the request. The Ingress has picked a [Service](/kuberne
 
 Kubernetes sets three rules for the network. Each pod gets its own IP address, unique in the cluster. All containers in a pod share that address, so they reach each other on `localhost`. Any pod can reach any other pod by its address directly, on the same node or another one, with no address translation in between.
 
-Kubernetes does not build that network itself. A <Term id="cni">CNI plugin</Term> does. CNI, the Container Network Interface, is the standard that lets the kubelet ask a plugin to wire up each new pod. Calico, Cilium and Flannel are common plugins, and each cloud ships its own.
+Kubernetes does not build that network itself. A <Term id="cni">CNI plugin</Term> does. CNI, the Container Network Interface, is the standard that lets the kubelet, the agent on each node, ask a plugin to wire up each new pod. Calico, Cilium and Flannel are common plugins, and each cloud ships its own.
 
 Most plugins give each node a slice of addresses, its <Term id="pod-cidr">pod CIDR</Term>, and hand one address to each pod scheduled there. To carry traffic between nodes, a plugin either uses addresses the underlying network already routes, or wraps each pod packet inside a normal packet between node addresses. That wrapping is an <Term id="overlay-network">overlay network</Term>.
 
@@ -72,7 +72,7 @@ Step through the same request one packet at a time.
     { id: 'api', label: 'shop-api pod' },
   ]}
   messages={[
-    { from: 'web', to: 'node1', label: 'SYN to 10.96.0.20:80', note: 'shop-web looked up shop-api in cluster DNS and got the Service address. SYN is the first packet of a new TCP connection, and it leaves the pod toward that address.' },
+    { from: 'web', to: 'node1', label: 'SYN to 10.96.0.20:80', note: 'shop-web looked up shop-api in cluster DNS and got the Service address. SYN is the first packet of a new TCP connection, the reliable byte stream that HTTP runs on, and it leaves the pod toward that address.' },
     { from: 'node1', to: 'api', label: 'SYN to 10.0.2.15:8080', note: 'The rules on node 1 pick one ready pod and rewrite the destination. The CNI plugin carries the packet to node 2.' },
     { from: 'api', to: 'node1', label: 'SYN-ACK from 10.0.2.15', note: 'shop-api sees the real shop-web address, 10.0.1.23, as the source, so it replies straight to it. SYN-ACK is the answer that accepts the connection.' },
     { from: 'node1', to: 'web', label: 'SYN-ACK from 10.96.0.20', note: 'Node 1 remembers the connection and rewrites the source back, so shop-web sees an answer from the address it called. Every later packet of this connection goes to the same pod.' },
@@ -163,7 +163,7 @@ kubectl exec -n shop deploy/shop-web -- wget -qO- http://shop-api/healthz
     },
     {
       id: 'empty-endpoints',
-      question: 'The Service exists, but `ENDPOINTS` shows `<none>`. What is the most likely cause?',
+      question: 'The Service exists, but its EndpointSlice shows `ENDPOINTS` as `<unset>`. What is the most likely cause?',
       options: [
         'The Service selector matches no ready pod',
         'The CNI plugin is missing',

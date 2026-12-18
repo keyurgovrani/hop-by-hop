@@ -1,0 +1,174 @@
+---
+title: Certificate signed by unknown authority
+description: A company proxy re-signs TLS with its own certificate authority. Trusting that authority fixes the certificate check, but not a tunnel the proxy refuses.
+sidebar:
+  order: 7
+---
+
+import Sequence from '@components/Sequence.tsx';
+import Term from '@components/Term.astro';
+import Quiz from '@components/Quiz.tsx';
+
+On your new work laptop, the browser opens every site with a padlock, but `docker pull` and `npm install` both refuse your team's registry. Your personal laptop, on the same home Wi-Fi, has no trouble.
+
+## What you see
+
+```sh frame="terminal" title="Pull an image"
+docker pull registry.example.org/shop/shop-web:1.4.0
+```
+
+```text
+Error response from daemon: Get "https://registry.example.org/v2/": tls: failed to verify certificate: x509: certificate signed by unknown authority
+```
+
+npm reports the same problem in its own words.
+
+```text
+npm error code SELF_SIGNED_CERT_IN_CHAIN
+npm error errno SELF_SIGNED_CERT_IN_CHAIN
+npm error request to https://registry.example.org/react failed, reason: self-signed certificate in certificate chain
+```
+
+Docker and other tools written in Go print the first message. Node.js and npm print the second.
+
+## The first guess, and why it is wrong
+
+The first guess is that the registry's certificate is broken, so someone suggests turning the check off: `strict-ssl=false` for npm, or an insecure registry entry for Docker. The registry is fine. Your personal laptop and the browser on this one both trust its certificate. And turning the check off means any machine on the path could read and change your traffic, including the packages you install.
+
+Ask a different question. Who signed the certificate this laptop received?
+
+## How to find the real cause
+
+1. Read the issuer, the authority that signed the certificate, on the work laptop.
+
+   ```sh frame="terminal" title="Who signed it"
+   openssl s_client -connect registry.example.org:443 -servername registry.example.org </dev/null 2>/dev/null \
+     | openssl x509 -noout -issuer
+   ```
+
+   ```text
+   issuer=C=US, O=Example Corp, CN=Example Corp TLS Inspection CA
+   ```
+
+   The same command on your personal laptop prints the registry's real issuer.
+
+   ```text
+   issuer=C=US, O=Example Trust, CN=Example Issuing CA 1
+   ```
+
+   The work laptop sends its traffic through the company's <Term id="secure-web-gateway">secure web gateway</Term>, a proxy that every connection passes. It performs <Term id="tls-inspection">TLS inspection</Term>, which means it opens the real connection to the registry itself, reads the traffic, and hands your tool a new certificate for `registry.example.org`. The company's own <Term id="certificate-authority">certificate authority</Term>, or CA, signed that certificate.
+
+2. Get the company's CA certificate from IT and check that it is the one in the issuer line.
+
+   ```sh frame="terminal" title="Check the CA file"
+   openssl x509 -in example-corp-ca.pem -noout -subject
+   ```
+
+   ```text
+   subject=C=US, O=Example Corp, CN=Example Corp TLS Inspection CA
+   ```
+
+   This laptop runs Linux, and IT installed this certificate only in the browser's own <Term id="trust-store">trust store</Term>, a database of trusted authorities that Chrome keeps in your home folder. That is why the browser shows a padlock. The command-line tools read other lists. Docker and most Go tools read the system list in `/etc/ssl/certs`, and Node.js ships a list of its own. Neither holds the company CA.
+
+3. Add the CA to the stores your tools read, then repeat the pull. The system store covers Docker and most Go tools. Go programs load that store once, when they start, so restart the Docker daemon afterwards.
+
+   ```sh frame="terminal" title="Trust the CA on Linux"
+   sudo cp example-corp-ca.pem /usr/local/share/ca-certificates/example-corp-ca.crt
+   sudo update-ca-certificates
+   sudo systemctl restart docker
+   ```
+
+   ```text
+   Updating certificates in /etc/ssl/certs...
+   1 added, 0 removed; done.
+   ```
+
+   The file must end in `.crt`, or `update-ca-certificates` skips it. Node and npm need their own setting.
+
+   ```sh frame="terminal" title="Trust the CA in Node and npm"
+   export NODE_EXTRA_CA_CERTS="$HOME/certs/example-corp-ca.pem"
+   npm config set cafile "$HOME/certs/example-corp-ca.pem"
+   ```
+
+   `docker pull` and `npm install` now work.
+
+4. One tool still fails. `kubectl` cannot reach the cluster's API server on port 6443. This laptop sets `HTTPS_PROXY` to the gateway, and both `kubectl` and `curl` read it, so repeat the call with `curl`.
+
+   ```sh frame="terminal" title="Through the proxy"
+   curl -sSv https://k8s.example.org:6443/version -o /dev/null 2>&1 | grep -E '^> CONNECT|^< HTTP|^curl:'
+   ```
+
+   ```text
+   > CONNECT k8s.example.org:6443 HTTP/1.1
+   < HTTP/1.1 403 Forbidden
+   curl: (56) CONNECT tunnel failed, response 403
+   ```
+
+   `CONNECT` asks the proxy to open a tunnel to a host and port. The proxy said no before any TLS started, so no certificate was ever sent. Trusting a CA cannot fix a refusal that happens before the certificate check.
+
+## The fix
+
+Trust the company CA in every tool that keeps its own list, as in step 3. Do not turn verification off, and do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`. With the CA trusted, your tools still check every certificate. They now also accept the ones the gateway signs.
+
+For the refused tunnel, ask IT for a rule. Give them the host, the port and the reason, such as `k8s.example.org` on port 6443 for cluster access. The gateway's owner can allow the tunnel or route that host around the gateway. If the cluster API is private, the answer may be the company VPN instead.
+
+## Why it happened
+
+The gateway stands in the middle of every TLS connection and signs a fresh certificate for each site.
+
+<Sequence
+  client:visible
+  title="TLS inspection by a secure web gateway"
+  caption="The gateway checks the registry's real certificate, then gives your tool one signed by the company CA. A tool that does not trust that CA rejects it."
+  actors={[
+    { id: 'tool', label: 'docker or npm' },
+    { id: 'gateway', label: 'Secure web gateway' },
+    { id: 'registry', label: 'registry.example.org' },
+  ]}
+  messages={[
+    { from: 'tool', to: 'gateway', label: 'Hello, registry.example.org', note: 'Your tool starts a TLS handshake with the registry. The gateway catches the connection and reads the host name from it.' },
+    { from: 'gateway', to: 'registry', label: 'Hello, registry.example.org', note: 'The gateway opens its own TLS connection to the real registry.' },
+    { from: 'registry', to: 'gateway', label: 'Certificate from Example Trust', note: 'The gateway checks the real certificate against its own trust store. It passes.' },
+    { from: 'gateway', to: 'tool', label: 'Certificate from Example Corp CA', note: 'The gateway makes a new certificate for registry.example.org and signs it with the company CA.' },
+    { from: 'tool', to: 'gateway', label: 'Alert: unknown CA', note: 'Your tool looks for Example Corp CA in its trust store, does not find it, and ends the handshake with an unknown CA alert.' },
+  ]}
+/>
+
+The browser trusts the company CA because IT put it in the browser's store. Each tool trusts only the list it reads, so each list needs the CA added.
+
+## Lessons behind this case
+
+- [TLS and certificates](/network/tls-and-certificates/) covers certificate chains, certificate authorities and trust stores.
+- [Zero trust and secure web gateways](/security/secure-web-gateways/) explains TLS inspection and why some traffic skips the proxy.
+- [Forward and reverse proxies](/network/proxies/) explains the forward proxy and `CONNECT` tunnels.
+- [Connection errors](/operations/connection-errors/) lists certificate errors and what each rules out.
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'browser-works',
+      question: 'Why does the browser show a padlock for the registry while `docker pull` fails on the same laptop?',
+      options: [
+        'The browser skips certificate checks',
+        'IT added the company CA to the browser\'s trust store, and the Docker daemon reads a different one',
+        'The registry sends different certificates to browsers',
+        'Docker does not support TLS',
+      ],
+      answer: 1,
+      explanation: 'Each tool trusts the list it reads. The browser reads its own store, which IT updated, and Docker reads the system store, which IT did not.',
+    },
+    {
+      id: 'tunnel-refused',
+      question: 'After trusting the company CA, `curl` prints `CONNECT tunnel failed, response 403`. What does the CA change?',
+      options: [
+        'Nothing. The proxy refused the tunnel before any certificate was sent',
+        'You need to add the CA a second time',
+        'The CA expired',
+        'The server sent a self-signed certificate',
+      ],
+      answer: 0,
+      explanation: 'The proxy decided before TLS began. Only a rule on the proxy, or another route, fixes it.',
+    },
+  ]}
+/>

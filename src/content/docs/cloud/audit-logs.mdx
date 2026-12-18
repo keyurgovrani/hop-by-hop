@@ -118,7 +118,7 @@ Read it like the `User:` line of an AccessDenied error from the [Cloud IAM](/clo
 The other clouds have the same lookup.
 
 ```sh frame="terminal" title="Google Cloud and Azure"
-gcloud logging read "logName : projects/PROJECT_ID/logs/cloudaudit.googleapis.com" --project=PROJECT_ID
+gcloud logging read "logName : projects/<project-id>/logs/cloudaudit.googleapis.com" --project=<project-id>
 az monitor activity-log list --offset 14d
 ```
 

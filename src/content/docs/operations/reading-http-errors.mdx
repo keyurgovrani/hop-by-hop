@@ -1,0 +1,177 @@
+---
+title: Reading HTTP errors
+description: Why the hop that sent an error matters more than the code, what 401, 403 and 404 mean, and which hop 502, 503 and 504 point at.
+sidebar:
+  order: 7
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Quiz from '@components/Quiz.tsx';
+import StatusTriage from '@components/widgets/StatusTriage.tsx';
+
+A <Term id="status-code">status code</Term> is the three-digit number at the top of every HTTP response. Your `fetch()` sees one code, but several servers sit between the browser and your app, and any of them can write it. Before you ask what a 403 means, ask who sent it. The answer changes where you look.
+
+<FrontendTerms to="your dev server's proxy">
+  When the Vite or webpack dev server proxies `/api` to a backend that is not running, the browser gets an error page from the dev server, not from your backend. The code is real, but your backend never saw the request.
+
+  **Where it stops being true.** Locally there is one proxy and you started it. In production there can be a CDN, a content delivery network that caches near users, a <Term id="waf">WAF</Term>, a web application firewall, a load balancer and an ingress controller in a row, each with its own rules, timeouts and error pages, often run by different teams.
+</FrontendTerms>
+
+## How it works
+
+Every hop that forwards a request is a <Term id="reverse-proxy">reverse proxy</Term>. The server it forwards to is its <Term id="upstream">upstream</Term>. Any proxy can answer the browser itself, without asking its upstream, when its own rules say no or when the upstream fails.
+
+<Flow
+  title="Every hop on the way can answer with its own status code"
+  caption="Any proxy can stop the request and reply itself. The 5xx codes in each box are the ones that hop sends when the next hop fails."
+  nodes={[
+    { id: 'browser', label: 'Browser', detail: 'fetch()' },
+    { id: 'edge', label: 'CDN and WAF', detail: '403 from a rule, 502, 504' },
+    { id: 'lb', label: 'Load balancer', detail: '502, 503, 504' },
+    { id: 'ingress', label: 'Ingress controller', detail: '404 for no route, 502, 503, 504' },
+    { id: 'app', label: 'shop-api pod', detail: '401, 403, 404, 500', highlight: true },
+  ]}
+  edges={[
+    { from: 'browser', to: 'edge' },
+    { from: 'edge', to: 'lb' },
+    { from: 'lb', to: 'ingress' },
+    { from: 'ingress', to: 'app' },
+  ]}
+/>
+
+### 401, 403 and 404
+
+**401 Unauthorized** means the request has no valid credentials. Despite the name, it is about who you are. Send a token or log in again. The response should carry a `WWW-Authenticate` header naming the scheme the server expects.
+
+**403 Forbidden** means the server will not do this for you. The app sends a 403 when your account lacks permission. A WAF sends one when a rule matches the request, such as a body that looks like an injection attack. An <Term id="allowlist">allowlist</Term> at the edge or the load balancer sends one when your address is not on the list. All three look the same in `fetch()`. Only the first reaches your code. A 403 from a WAF needs a change to one rule, not to your app.
+
+**404 Not Found** from the app means no route or no record. A 404 from the ingress controller means no rule matched the host name or path, so the request never reached any app.
+
+### 502, 503 and 504, one hop each
+
+Each of these is a proxy telling you about its upstream. The code says what went wrong one hop further in.
+
+| Code | What the proxy is saying | Typical causes |
+|---|---|---|
+| 502 Bad Gateway | "I reached my upstream, and what came back was broken or nothing" | The app crashed mid-request, the connection was refused or reset, the upstream sent a malformed response, a TLS error between proxy and upstream |
+| 503 Service Unavailable | "I have no healthy upstream to send this to" | Every pod fails its <Term id="readiness-probe">readiness probe</Term>, the Service has no endpoints, the load balancer's targets are all unhealthy, or the app sheds load on purpose |
+| 504 Gateway Timeout | "I waited for my upstream and gave up" | The app is too slow for the proxy's timeout, or a firewall drops packets between the proxy and the app |
+
+AWS documents this split for its Application Load Balancer. It sends a 502 when a target resets the connection or sends a malformed response. It sends a 503 when the target group has no registered targets, and a 504 when a target does not answer before the idle timeout. It sends a 403 when an attached AWS WAF rule blocks the request. Other load balancers and ingress controllers follow the same pattern.
+
+### Telling who answered
+
+Look at three things.
+
+1. **The response headers.** A proxy that writes its own error often sets a `server` header with its own name, or a request id header in its own format. Your app's headers, such as your `x-request-id`, are missing.
+2. **The body.** Your API returns JSON errors. An HTML page that says "502 Bad Gateway" with the proxy's name at the bottom came from the proxy.
+3. **The app's logs.** Search for the request in the log platform. No line at all means the request stopped before the app.
+
+<StatusTriage client:visible />
+
+Pick a symptom in the triage widget, such as a 503 or a 403, and see which hop most likely sent it and the first command to run.
+
+## See it yourself
+
+Print only the headers and compare two 403s.
+
+```sh frame="terminal" title="A 403 from the app"
+curl -sS -D - -o /dev/null https://shop.example.com/api/admin/users
+```
+
+```text
+HTTP/2 403
+content-type: application/json
+x-request-id: 3b1e9c40-5d2f-4b8e-9a11-7c0e2f6d4a90
+```
+
+```sh frame="terminal" title="A 403 from the WAF"
+curl -sS -D - -o /dev/null "https://shop.example.com/api/search?q=%27%20OR%201%3D1--"
+```
+
+```text
+HTTP/2 403
+content-type: text/html
+server: edge-proxy
+x-edge-request-id: 8f7c2a1e44b0
+```
+
+The first has your app's JSON and request id. The second has an HTML body, a `server` header naming the edge proxy and no `x-request-id`, because the app never saw it. The query string looked like SQL injection, so a WAF rule blocked it. Give the edge request id to the team that runs the WAF and they can find the rule that matched.
+
+For a 503 from an ingress, check whether the Service has any ready pods behind it.
+
+```sh frame="terminal" title="Are the pods behind the Service ready?"
+kubectl get pods -l app=shop-api
+```
+
+```text
+NAME                        READY   STATUS    RESTARTS   AGE
+shop-api-6d9f7c8b5d-4hxzm   0/1     Running   0          3m
+shop-api-6d9f7c8b5d-p8m2v   0/1     Running   0          3m
+```
+
+The pods run, but `READY 0/1` means they fail their readiness probe. The Service sends traffic only to ready pods, so the ingress has nowhere to send the request. Read the probe failure with `kubectl describe pod`. The [troubleshooting pods lesson](/kubernetes/troubleshooting-pods/) goes further.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| 401 on every call after a while | The token expired | Whether the client refreshes the token |
+| 403 with an HTML body and no app request id | A WAF rule or an allowlist at the edge blocked the request | The WAF or edge logs for that request id, and which rule matched |
+| 403 only from one office or one server | An address allowlist does not include that source | The public address the caller leaves from, compared with the list |
+| 404 for every path on a new host name | The ingress has no rule for that host | The ingress rules and the `Host` header the request sends |
+| 502 right after a deploy | Pods restarted, or the app crashed mid-request | Pod restarts and the app's logs around that time |
+| 503 from the ingress or load balancer | No healthy targets behind it | Ready pods, endpoints and health check results |
+| 504 on one slow endpoint only | The endpoint takes longer than a proxy's timeout | The endpoint's latency in traces, and each proxy's timeout setting |
+
+## Words to know
+
+<Terms ids={['status-code', 'reverse-proxy', 'upstream', 'bad-gateway', 'service-unavailable', 'gateway-timeout', 'waf', 'allowlist', 'readiness-probe']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'who-sent-403',
+      question: 'A `fetch()` gets a 403 with an HTML body, and the API logs have no line for the request. Who most likely sent it?',
+      options: ['The API', 'A WAF or allowlist in front of the API', 'The browser', 'The database'],
+      answer: 1,
+      explanation: 'The API writes JSON and logs every request. An HTML 403 with no log line came from a hop in front of it.',
+    },
+    {
+      id: 'no-ready-pods',
+      question: 'All pods of a Service fail their readiness probe. What does the ingress most likely return?',
+      options: ['404', '502', '503', '504'],
+      answer: 2,
+      explanation: 'With no ready endpoints the ingress has no healthy upstream, which is what 503 says.',
+    },
+    {
+      id: 'slow-report',
+      question: 'A report endpoint takes 75 seconds. The load balancer timeout is 60 seconds. What does the browser get?',
+      options: ['A 502', 'A 503', 'A 504 from the load balancer', 'A 200 after 75 seconds'],
+      answer: 2,
+      explanation: 'The load balancer gives up waiting after 60 seconds and answers with a gateway timeout.',
+    },
+    {
+      id: 'waf-fix',
+      question: 'A WAF rule blocks a valid search query. What is the narrowest fix?',
+      options: [
+        'Turn off the WAF',
+        'Allow every request from all addresses',
+        'Exempt that one rule for that one path',
+        'Change the status code to 200',
+      ],
+      answer: 2,
+      explanation: 'Exempting one rule on one path keeps every other protection in place.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Troubleshoot your Application Load Balancers, AWS](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html) lists what makes a load balancer send 403, 502, 503 and 504, separately from errors the targets send.
+- [504 Gateway Timeout, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/504) defines the gateway timeout and links to the other status codes.
+- [RFC 9110, status codes](https://www.rfc-editor.org/rfc/rfc9110#section-15) is the standard that defines every HTTP status code.

@@ -11,10 +11,10 @@ import Terms from '@components/Terms.astro';
 import Sequence from '@components/Sequence.tsx';
 import Quiz from '@components/Quiz.tsx';
 
-Compliance means proving to someone outside your team that your security practices exist and actually run. Customers ask for a SOC 2 report or an ISO 27001 certificate before they sign. Laws such as GDPR set rules for personal data. For an engineer, compliance mostly arrives as a request for evidence.
+Compliance means proving to someone outside your team that your security practices exist and actually run. Customers ask for a SOC 2 audit report or an ISO 27001 security certificate before they sign. Laws such as GDPR, the European Union's data protection law, set rules for personal data. For an engineer, compliance mostly arrives as a request for evidence.
 
 <FrontendTerms to="a required check before merge">
-  A required CI check proves, on every pull request, that the tests ran and passed. Compliance applies the same idea to the whole company. A rule says what must happen, and a record proves it did.
+  A required check in CI, your automated build pipeline, proves, on every pull request, that the tests ran and passed. Compliance applies the same idea to the whole company. A rule says what must happen, and a record proves it did.
 
   **Where it stops being true.** CI checks every change as it happens. An auditor looks back over months and picks a sample. A missing approval from March cannot be added in October, so the record has to be made at the time.
 </FrontendTerms>
@@ -28,14 +28,14 @@ Three names come up most often.
 | | SOC 2 | ISO/IEC 27001 | GDPR |
 |---|---|---|---|
 | What it is | An audit report | A certifiable standard | A law |
-| Who checks | An independent accounting firm | An accredited certification body | Data protection authorities in the EU |
+| Who checks | An independent accounting firm | A certification body | Data protection authorities in the EU |
 | What you get | A report your customers read | A certificate | No certificate. You must comply, and can be fined if you do not |
 
-<Term id="soc-2">SOC 2</Term> is a report from an independent firm of certified public accountants. It covers controls for security, availability, processing integrity, confidentiality and privacy, which the AICPA, the US accounting body, calls the Trust Services Criteria. A Type 1 report checks that the controls are designed well on one date. A Type 2 report checks that they actually ran across a period, often six to twelve months. Customers usually ask for Type 2.
+<Term id="soc-2">SOC 2</Term>, where SOC stands for System and Organization Controls, is a report from an independent firm of certified public accountants. It covers controls for security, availability, processing integrity, confidentiality and privacy, which the AICPA, the US accounting body, calls the Trust Services Criteria. A Type 1 report checks that the controls are designed well on one date. A Type 2 report checks that they actually ran across a period of months. Customers usually ask for Type 2.
 
-<Term id="iso-27001">ISO/IEC 27001</Term> is an international standard for running an information security management system. That system is the set of policies, risk assessments and routines a company uses to manage security, and to improve it over time. A certification body audits the company against the standard, issues a certificate and comes back for regular checks.
+<Term id="iso-27001">ISO/IEC 27001</Term> is a standard from ISO and IEC, two international standards bodies, for running an information security management system. That system is the set of policies, risk assessments and routines a company uses to manage security, and to improve it over time. A certification body audits the company against the standard and issues a certificate.
 
-<Term id="gdpr">GDPR</Term>, the General Data Protection Regulation, is the European Union law on <Term id="personal-data">personal data</Term>. That means any information about a person who can be identified, directly or indirectly. An email, an IP address in a log and a device id can all count. It can apply to a company outside the EU when that company handles data about people in the EU. Three parts reach engineers most. The law names encryption and pseudonymisation as security measures. A breach must be reported to the authority within 72 hours of becoming aware of it, where feasible. People can ask to see their data and to have it erased, so you need to be able to find it.
+<Term id="gdpr">GDPR</Term>, the General Data Protection Regulation, is the European Union law on <Term id="personal-data">personal data</Term>. That means any information about a person who can be identified, directly or indirectly. An email, an IP address in a log and a device id can all count. It can apply to a company outside the EU when that company offers goods or services to people in the EU or monitors what they do there. Three parts reach engineers most. The law names encryption and pseudonymisation as security measures. A breach must be reported to the authority within 72 hours of becoming aware of it, where feasible, unless it is unlikely to put people at risk. People can ask to see their data and to have it erased, so you need to be able to find it.
 
 The engineer's part is answering evidence requests. A change management request looks like this.
 
@@ -51,7 +51,7 @@ The engineer's part is answering evidence requests. A change management request 
   ]}
   messages={[
     { from: 'auditor', to: 'lead', label: 'Sample of 25 changes', note: "The auditor picks changes from the audit period. You do not choose which ones." },
-    { from: 'lead', to: 'you', label: 'Evidence for these PRs', note: "For each change, show who wrote it, who approved it, that checks passed and when it was deployed." },
+    { from: 'lead', to: 'you', label: 'Evidence for these pull requests', note: "For each change, show who wrote it, who approved it, that checks passed and when it was deployed." },
     { from: 'you', to: 'git', label: 'Export reviews', note: "Pull the data from the system itself, so it carries real timestamps and names." },
     { from: 'you', to: 'lead', label: '1 of 25 unapproved', note: "One change merged with no approval. Say so. Hiding it turns a finding into a bigger one." },
     { from: 'lead', to: 'auditor', label: 'Evidence, 1 exception', note: "The exception becomes a finding with an explanation and a fix, such as branch protection that blocks self-merges." },
@@ -65,7 +65,7 @@ Other common requests follow the same pattern.
 | Who can reach production, and proof someone reviewed that list | An access list export and the signed-off review |
 | Proof that people who left lost access | Account removal dates next to their leaving dates |
 | Multi-factor sign-in is enforced | The identity provider setting that enforces it |
-| Data is encrypted at rest and in transit | Storage encryption settings and the TLS policy |
+| Data is encrypted at rest and in transit | Storage encryption settings and the TLS policy that your HTTPS endpoints use |
 | Vulnerabilities are fixed in time | Scan results, tickets with dates and approved exceptions, as in [vulnerability management](/security/vulnerability-management/) |
 | Backups can be restored | The record of the last restore test |
 
@@ -73,7 +73,7 @@ Two rules keep this painless. Make evidence come out of systems automatically, t
 
 ## See it yourself
 
-Export the review record for one pull request with the GitHub CLI.
+Export the review record for one pull request with `gh`, the GitHub command-line tool.
 
 ```sh frame="terminal" title="Export the evidence for one change"
 gh pr view 482 --json number,author,reviews,mergedAt,mergedBy
@@ -93,7 +93,7 @@ gh pr view 482 --json number,author,reviews,mergedAt,mergedBy
 
 `dev-b` approved before `dev-a` merged, so the control ran. The author merging their own approved change is fine. The approval is what counts.
 
-Then check a sample in bulk. This counts approvals from someone other than the author.
+Then turn the check into one command you can run on every change in the sample. This counts approvals from someone other than the author.
 
 ```sh frame="terminal" title="Count independent approvals"
 gh pr view 482 --json author,reviews \
@@ -176,4 +176,4 @@ A `0` means the change had no independent approval, which is the exception from 
 ## Go deeper
 
 - [Regulation (EU) 2016/679, the GDPR, on EUR-Lex](https://eur-lex.europa.eu/eli/reg/2016/679/oj) is the full legal text. Articles 4, 32 and 33 are the ones engineers meet most.
-- [SOC 2, AICPA and CIMA](https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2) is the accounting body's page on SOC 2 and its criteria.
+- [SOC 2, AICPA and CIMA](https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2) is the accounting body's SOC 2 page.

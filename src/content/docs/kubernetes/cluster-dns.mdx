@@ -98,6 +98,7 @@ Address:	10.96.0.10#53
 
 ** server can't find shop-api: NXDOMAIN
 
+command terminated with exit code 1
 Server:		10.96.0.10
 Address:	10.96.0.10#53
 
@@ -105,7 +106,7 @@ Name:	shop-api.shop.svc.cluster.local
 Address: 10.96.142.7
 ```
 
-`NXDOMAIN` means "no such name". From the `default` namespace, `shop-api` expanded to `shop-api.default.svc.cluster.local`, which does not exist. Adding `.shop` found the Service, and the answer shows the full name and the ClusterIP.
+`NXDOMAIN` means "no such name". kubectl adds the `command terminated` line because `nslookup` exited with an error. From the `default` namespace, `shop-api` expanded to `shop-api.default.svc.cluster.local`, which does not exist. Adding `.shop` found the Service, and the answer shows the full name and the ClusterIP.
 
 Check the DNS server itself.
 

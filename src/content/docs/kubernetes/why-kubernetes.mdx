@@ -86,9 +86,9 @@ From this one mechanism you get most of what Kubernetes is known for.
 
 ### What it does not do
 
-Kubernetes runs containers. It does not make them. The Kubernetes docs list the gaps plainly:
+Kubernetes runs containers. It does not make them. The Kubernetes docs list most of these gaps plainly:
 
-- It does not build your code or your images. A pipeline does that, as the [CI and CD](/delivery/ci-cd/) lesson shows.
+- It does not build your code or your images. A CI pipeline does that. CI, short for continuous integration, is the system that builds and tests every push, as the [CI and CD](/delivery/ci-cd/) lesson shows.
 - It does not provide databases, caches or message queues as built-in features. You run them on the cluster yourself or buy them as a service.
 - It does not pick your logging, monitoring or alerting tools.
 - It does not fix your app. A container that crashes on start keeps crashing, and Kubernetes keeps restarting it.
@@ -101,7 +101,7 @@ Running the cluster is work too. Most teams rent one where the cloud provider ru
 
 ## See it yourself
 
-You need access to a cluster. A local one from kind or minikube works. Apply the manifest, then ask for the Deployment.
+You need access to a cluster. A local one works, such as one from kind or minikube, two tools that run a small cluster on your laptop. Apply the manifest, then ask for the Deployment.
 
 ```sh frame="terminal" title="Apply the desired state"
 kubectl apply -f shop-api.yaml
@@ -127,7 +127,7 @@ NAME                        READY   STATUS    RESTARTS   AGE
 shop-api-7c9d8b6f5d-2xkqp   1/1     Running   0          52s
 shop-api-7c9d8b6f5d-9wz4m   1/1     Running   0          52s
 shop-api-7c9d8b6f5d-tq7rn   1/1     Running   0          52s
-pod "shop-api-7c9d8b6f5d-2xkqp" deleted
+pod "shop-api-7c9d8b6f5d-2xkqp" deleted from shop namespace
 NAME                        READY   STATUS    RESTARTS   AGE
 shop-api-7c9d8b6f5d-9wz4m   1/1     Running   0          61s
 shop-api-7c9d8b6f5d-tq7rn   1/1     Running   0          61s

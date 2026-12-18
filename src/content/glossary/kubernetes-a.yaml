@@ -60,7 +60,7 @@
   lesson: /kubernetes/kubectl/
 - id: port-forward
   term: Port forward
-  short: A kubectl command that opens a local port and tunnels it through the API server to a pod or Service.
+  short: A kubectl command that opens a local port and tunnels it through the API server to one pod, named directly or picked through a Service.
   lesson: /kubernetes/kubectl/
 - id: pod
   term: Pod
@@ -116,7 +116,7 @@
   lesson: /kubernetes/services/
 - id: endpointslice
   term: EndpointSlice
-  short: An object that lists the IP addresses and ports of the ready pods behind a Service.
+  short: An object that lists the IP addresses and ports of the pods behind a Service, and marks which of them are ready.
   lesson: /kubernetes/services/
 - id: target-port
   term: targetPort
@@ -160,7 +160,7 @@
   lesson: /kubernetes/gateway-api/
 - id: custom-resource
   term: Custom resource
-  short: A kind of object that is not built into Kubernetes and is added to a cluster by installing its definition, a CRD.
+  short: A kind of object that is not built into Kubernetes and is added to a cluster by installing its definition, a CustomResourceDefinition or CRD.
   lesson: /kubernetes/gateway-api/
 - id: gateway-class
   term: GatewayClass
@@ -180,7 +180,7 @@
   lesson: /kubernetes/gateway-api/
 - id: reference-grant
   term: ReferenceGrant
-  short: A Gateway API object in one namespace that lets objects in another namespace refer to it, such as a route to a Service.
+  short: A Gateway API object that lets objects in another namespace refer to objects in its own namespace, such as a route to a Service.
   lesson: /kubernetes/gateway-api/
 - id: kubernetes-namespace
   term: Namespace

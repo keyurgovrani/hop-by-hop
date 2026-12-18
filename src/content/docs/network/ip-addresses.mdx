@@ -13,17 +13,17 @@ import Figure from '@components/Figure.astro';
 import Sequence from '@components/Sequence.tsx';
 import Quiz from '@components/Quiz.tsx';
 
-An IP address is the number that names one machine on a network. A packet, which is one small chunk of data, carries the address it is going to. You meet IP addresses when a request times out or when a partner asks which address your server calls from.
+An IP address, short for Internet Protocol address, is the number that names one machine on a network. A packet, which is one small chunk of data, carries the address it is going to. You meet IP addresses when a request times out or when a partner asks which address your server calls from.
 
 <FrontendTerms to="localhost:3000">
   `localhost` is a name for the address `127.0.0.1`, which always means this machine. Every other IP address works the same way, except it points at a different machine. The `3000` after the colon is a port, a number that picks one program on that machine.
 
-  **Where it stops being true.** `127.0.0.1` never leaves your computer. Any other address has to be reachable across a real network, and that is where routes, firewalls and private ranges start to matter.
+  **Where it stops being true.** `127.0.0.1` never leaves your computer. Any other address has to be reachable across a real network, and that is where routes, firewalls that block unwanted traffic, and private ranges start to matter.
 </FrontendTerms>
 
 ## How it works
 
-An <Term id="ipv4">IPv4</Term> address is 32 bits. A bit is a 0 or a 1. You write the 32 bits as four numbers from 0 to 255 with dots between them, and each number is one octet, which is 8 bits.
+An <Term id="ipv4">IPv4</Term> address, from version 4 of the Internet Protocol, is 32 bits. A bit is a 0 or a 1. You write the 32 bits as four numbers from 0 to 255 with dots between them, and each number is one octet, which is 8 bits.
 
 <Figure title="The address 192.0.2.10 split into four octets" caption="Each octet is 8 bits. Four of them make the 32 bits of an IPv4 address.">
   <svg viewBox="0 0 560 130" width="560" height="130">
@@ -49,23 +49,23 @@ An <Term id="ipv4">IPv4</Term> address is 32 bits. A bit is a 0 or a 1. You writ
   </svg>
 </Figure>
 
-An <Term id="ipv6">IPv6</Term> address is 128 bits, written in hexadecimal with colons, such as `2001:db8::10`. IPv6 exists because 32 bits give only about 4.3 billion addresses. Everything below applies to both, and the examples use IPv4 because it is shorter.
+An <Term id="ipv6">IPv6</Term> address is 128 bits, written in hexadecimal with colons, such as `2001:db8::10`. Hexadecimal is base 16, the digits 0 to 9 and a to f that CSS colours use. IPv6 exists because 32 bits give only about 4.3 billion addresses. Everything below applies to both, and the examples use IPv4 because it is shorter.
 
-Not every address works everywhere. The table shows the five kinds you will see.
+Not every address works everywhere. The table shows the five kinds you will see. A router is a device that forwards packets between networks.
 
 | Kind | Ranges | Where it works |
 |---|---|---|
-| Public | Every address not listed below | Anywhere on the internet |
+| Public | Most addresses not listed below | Anywhere on the internet |
 | Private | `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` | Only inside one network. Internet routers drop packets sent to them |
 | Loopback | `127.0.0.0/8`, and `::1` in IPv6 | Only on the machine itself |
 | Link-local | `169.254.0.0/16`, and `fe80::/10` in IPv6 | Only on the same cable or Wi-Fi network. Routers never forward it |
 | Documentation | `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` | Nowhere. Examples use them so no real machine is named |
 
-In IPv4, a machine gives itself a <Term id="link-local-address">link-local address</Term> only when DHCP gets no answer, so seeing one usually means something failed. IPv6 machines always have one next to their other addresses.
+In IPv4, a machine gives itself a <Term id="link-local-address">link-local address</Term> only when DHCP, the service that hands out addresses on a network, gets no answer, so seeing one usually means something failed. IPv6 machines always have one next to their other addresses.
 
-The slash form is <Term id="cidr">CIDR</Term>, a way to write a whole range as one address and a prefix length. `192.168.0.0/16` means every address that starts with `192.168`. The [CIDR and subnets](/network/cidr-and-subnets/) lesson covers it in full.
+The slash form is <Term id="cidr">CIDR</Term>, Classless Inter-Domain Routing, a way to write a whole range as one address and a prefix length. `192.168.0.0/16` means every address that starts with `192.168`. The [CIDR and subnets](/network/cidr-and-subnets/) lesson covers it in full.
 
-A laptop at home usually has a private address. The router, a device that forwards packets between networks, swaps it for a public address when traffic leaves. That swap is called <Term id="nat">NAT</Term>, and the [NAT](/network/nat/) lesson shows how it works.
+A laptop at home usually has a private address. The home router swaps it for a public address when traffic leaves. That swap is called <Term id="nat">NAT</Term>, network address translation, and the [NAT](/network/nat/) lesson shows how it works.
 
 <Flow
   title="A request from a laptop to a server"
@@ -102,9 +102,9 @@ The laptop got `192.168.1.20` by asking for it. <Term id="dhcp">DHCP</Term>, the
 
 The lease is why a machine's address can change from one day to the next. An address handed out this way is dynamic. A <Term id="static-address">static address</Term> stays the same, because someone set it by hand or reserved it.
 
-Your home's public address is usually dynamic too. The internet provider leases it to your router the same way, so it can change after the router restarts or the lease runs out. That is why an allowlist that holds your home address works for weeks and then stops.
+Your home's public address is usually dynamic too. The internet provider leases it to your router the same way, so it can change after the router restarts or the lease runs out. That is why an <Term id="allowlist">allowlist</Term>, a list of addresses a server accepts calls from, can hold your home address for weeks and then stop working.
 
-Cloud providers sell the same two ideas under different names. A <Term id="public-address">public address</Term> that stays yours until you release it is the kind a partner can add to an <Term id="allowlist">allowlist</Term>, which is a list of addresses a server accepts calls from.
+Cloud providers sell the same two ideas under different names. A <Term id="public-address">public address</Term> that stays yours until you release it is the kind a partner can add to an allowlist.
 
 | Idea | AWS | Google Cloud | Azure |
 |---|---|---|---|
@@ -153,14 +153,14 @@ curl -sv -o /dev/null https://shop.example.com/ 2>&1 | grep -E 'Trying|Connected
 * Connected to shop.example.com (203.0.113.50) port 443
 ```
 
-<Term id="dns">DNS</Term> turned the name into `203.0.113.50`, and `curl` connected to that number on port 443.
+<Term id="dns">DNS</Term>, the Domain Name System, turned the name into `203.0.113.50`, and `curl` connected to that number on port 443.
 
 ## When it breaks
 
 | What you see | What it usually means | What to check first |
 |---|---|---|
 | `curl: (7) Failed to connect`, with `Network is unreachable` | The machine has no route to that address, often because an interface is down | `ip route` should show a line starting with `default via`. If not, check `ip addr` for an interface in state UP |
-| A request to `10.0.4.7` times out from your laptop | The address is private, and your laptop is not on the network that owns it | Connect to the VPN, then run `ip route get 10.0.4.7` to see which interface the packet takes |
+| A request to `10.0.4.7` times out from your laptop | The address is private, and your laptop is not on the network that owns it | Connect to the VPN, the encrypted tunnel into that network, then run `ip route get 10.0.4.7` to see which interface the packet takes |
 | The laptop shows an address starting with `169.254` | DHCP found no server, so the laptop gave itself a link-local address, one that only works on the same cable or Wi-Fi | Check the Wi-Fi or cable, then renew the lease |
 | A partner rejects calls that worked yesterday | The public address your calls leave from changed, and the partner's allowlist still holds the old one | Find the public address your server's traffic leaves from, then compare it with what the partner allows |
 
@@ -205,7 +205,7 @@ curl -sv -o /dev/null https://shop.example.com/ 2>&1 | grep -E 'Trying|Connected
         'The router',
       ],
       answer: 1,
-      explanation: 'Loopback always means the machine, or the container, that sends the packet. Reaching the host takes a different address.',
+      explanation: 'A container on a normal Docker network has its own loopback, so 127.0.0.1 means the container itself. Reaching the host takes a different address. Only a container started with host networking shares the host loopback.',
     },
     {
       id: 'allowlist-changed',

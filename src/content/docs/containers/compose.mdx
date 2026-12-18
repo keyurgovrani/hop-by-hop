@@ -99,18 +99,15 @@ docker compose up -d --build
 docker compose ps
 ```
 
+`up` first prints build output and a progress line for the network, the volume and each container. Their exact look changes between Compose versions, so only the `ps` table is shown here.
+
 ```text
-[+] Running 4/4
- ✔ Network shop_default    Created
- ✔ Volume shop_db-data     Created
- ✔ Container shop-db-1     Healthy
- ✔ Container shop-web-1    Started
 NAME         IMAGE         COMMAND                  SERVICE   CREATED          STATUS                    PORTS
 shop-db-1    postgres:18   "docker-entrypoint.s…"   db        21 seconds ago   Up 20 seconds (healthy)   5432/tcp
 shop-web-1   shop-web      "docker-entrypoint.s…"   web       21 seconds ago   Up 9 seconds              0.0.0.0:8080->3000/tcp, [::]:8080->3000/tcp
 ```
 
-`shop-web-1` started about 11 seconds after `shop-db-1`, once the healthcheck passed. `5432/tcp` with no arrow means the database port is not published to the host. Now follow the web logs and open a database shell.
+`shop-web-1` started about 11 seconds after `shop-db-1`, once the healthcheck passed. `5432/tcp` with no arrow means the database port is not published to the host. Now follow the web logs, press Ctrl+C to stop following, and open a database shell.
 
 ```sh frame="terminal" title="Logs and a database shell"
 docker compose logs -f web
@@ -124,10 +121,9 @@ docker compose down
 ```
 
 ```text
-[+] Running 3/3
- ✔ Container shop-web-1    Removed
- ✔ Container shop-db-1     Removed
- ✔ Network shop_default    Removed
+ Container shop-web-1    Removed
+ Container shop-db-1     Removed
+ Network shop_default    Removed
 ```
 
 The volume is not in that list. It stays for the next `up`.

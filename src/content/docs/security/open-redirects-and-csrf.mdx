@@ -30,23 +30,23 @@ app.get('/login/done', (req, res) => {
 });
 ```
 
-The fix is to accept only paths on your own origin. Parse the value with the same URL parser the browser uses, then compare the origin.
+The fix is to accept only URLs on your own origin. Parse the value with the same URL parser the browser uses, then compare the origin.
 
 ```ts title="login.ts, fixed"
 const APP_ORIGIN = 'https://shop.example.com';
 
-function safeReturnPath(value: unknown) {
+function safeReturnUrl(value: unknown) {
   if (typeof value !== 'string') return '/';
   const url = new URL(value, APP_ORIGIN);
-  return url.origin === APP_ORIGIN ? url.pathname + url.search + url.hash : '/';
+  return url.origin === APP_ORIGIN ? url.href : '/';
 }
 
 app.get('/login/done', (req, res) => {
-  res.redirect(safeReturnPath(req.query.returnTo));
+  res.redirect(safeReturnUrl(req.query.returnTo));
 });
 ```
 
-This works because the parser decides the real destination before you compare it. A string check such as "starts with a slash" passes `//other.example`, which the browser reads as a full address on another host. The parser resolves it to `https://other.example`, the origins differ, and the visitor goes to `/`. Better still, when the list of targets is short, accept a name such as `orders` and look up the path on the server.
+This works because the parser decides the real destination before you compare it. A string check such as "starts with a slash" passes `//other.example`, which the browser reads as a full address on another host. The parser resolves it to `https://other.example`, the origins differ, and the visitor goes to `/`. The function returns the whole URL, not only its path. A value such as `/.//other.example` parses to the path `//other.example`, and a redirect to that path would leave your site again. Better still, when the list of targets is short, accept a name such as `orders` and look up the path on the server.
 
 <Term id="csrf">CSRF</Term>, cross-site request forgery, works because of a gap in the [same-origin policy](/security/same-origin-cors-csp/). That policy stops another site from reading your responses. It does not stop another site from sending you a request. A form on any page can post to your API, and the browser attaches your session cookie to it.
 
@@ -66,7 +66,7 @@ This works because the parser decides the real destination before you compare it
   ]}
 />
 
-Several defences stack up, and the OWASP guidance asks for more than one.
+Several defences stack up, and the guidance from OWASP, the Open Worldwide Application Security Project, asks for more than one.
 
 1. **Never change data on `GET`.** Every other defence assumes that `GET` only reads.
 2. **Set `SameSite` on the session cookie.** With `Lax`, the browser leaves the cookie off cross-site `POST` requests. It still sends it when someone follows a link to you, which is fine as long as rule 1 holds. The lesson on [cookies and sessions](/security/cookies-and-sessions/) covers the attribute.

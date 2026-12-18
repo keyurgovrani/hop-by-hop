@@ -23,7 +23,7 @@ A <Term id="kubernetes-service">Service</Term> gives a group of pods one stable 
 
 ## How it works
 
-A Service finds its pods with a <Term id="label-selector">label selector</Term>. Kubernetes keeps a list of the ready pods that match it in <Term id="endpointslice">EndpointSlices</Term>. When a pod starts, stops or fails its readiness check, the list changes. Traffic only goes to pods on that list.
+A Service finds its pods with a <Term id="label-selector">label selector</Term>. Kubernetes keeps a list of the pods that match it in <Term id="endpointslice">EndpointSlices</Term>, and marks each pod as ready or not ready. When a pod starts, stops or fails its readiness check, the list changes. Traffic only goes to the pods marked ready.
 
 ```yaml title="shop-api-service.yaml"
 apiVersion: v1
@@ -107,29 +107,29 @@ NAME             ADDRESSTYPE   PORTS   ENDPOINTS                            AGE
 shop-api-x7k2p   IPv4          8080    10.244.1.17,10.244.2.12,10.244.3.8   2d
 ```
 
-Three pod IPs on port 8080. These are the `targetPort` values, the pod side. If this list is empty, the Service has nowhere to send traffic.
+Three pod IPs on port 8080. These are the `targetPort` values, the pod side. This column lists pods that are not ready too. If it shows `<unset>`, no pod matches the selector and the Service has nowhere to send traffic.
 
 Call the Service from inside the cluster with a throwaway pod.
 
 ```sh frame="terminal" title="Call it by name"
-kubectl run curl-test -n shop --rm -it --restart=Never --image=curlimages/curl -- curl -s http://shop-api/healthz
+kubectl run curl-test -n shop --rm -i -q --restart=Never --image=curlimages/curl -- curl -s http://shop-api/healthz
 ```
 
 ```text
 {"status":"ok"}
 ```
 
-`http://shop-api` worked because the Service has a DNS name, which the [Cluster DNS](/kubernetes/cluster-dns/) lesson covers. The request went to port 80, and the Service sent it on to port 8080 on one pod.
+`--rm` deletes the pod when `curl` exits, and `-q` hides kubectl's own messages, so only the response prints. `http://shop-api` worked because the Service has a DNS name, which the [Cluster DNS](/kubernetes/cluster-dns/) lesson covers. The request went to port 80, and the Service sent it on to port 8080 on one pod.
 
 ## When it breaks
 
 | What you see | What it usually means | What to check first |
 |---|---|---|
-| Calls to the Service hang or are refused, and the EndpointSlice lists no addresses | The selector matches no ready pods. A label typo, or every pod fails its readiness check | `kubectl get pods -n shop --show-labels` and compare with the Service's `selector` |
+| Calls to the Service hang or are refused | The selector matches no ready pods. A label typo, or every pod fails its readiness check | `kubectl get pods -n shop --show-labels` and compare with the Service's `selector`, then check the `READY` column |
 | `Connection refused` on the Service, though the pods are running | `targetPort` does not match the port the app listens on, or the app listens on `127.0.0.1` only | `kubectl get pod <pod-name> -o yaml` for `containerPort`, and make the app listen on `0.0.0.0` |
 | `EXTERNAL-IP` stays `<pending>` | Nothing in the cluster can create a cloud load balancer, common on a local cluster | Use `kubectl port-forward` locally. On a cloud, check the provider's load balancer controller |
 | A `NodePort` call from outside times out | A firewall in front of the nodes blocks the 30000 to 32767 range | The node's [security group](/cloud/security-groups-and-nacls/) or firewall rules |
-| Most traffic lands on one pod | Long-lived connections, such as HTTP keep-alive or gRPC, stay on the pod they first reached | Look at connection reuse in the client, not the Service |
+| Most traffic lands on one pod | Long-lived connections, such as HTTP keep-alive or gRPC, a protocol that sends many calls over one connection, stay on the pod they first reached | Look at connection reuse in the client, not the Service |
 
 ## Words to know
 
@@ -155,7 +155,7 @@ kubectl run curl-test -n shop --rm -it --restart=Never --image=curlimages/curl -
         'The port is too low',
       ],
       answer: 1,
-      explanation: 'Endpoints come from pods that match the selector and are ready. A label mismatch leaves the list empty.',
+      explanation: 'Endpoints come from pods that match the selector. A label mismatch leaves the list empty.',
     },
     {
       id: 'browser-cluster-ip',

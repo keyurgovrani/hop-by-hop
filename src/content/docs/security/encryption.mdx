@@ -23,11 +23,11 @@ Encryption turns readable data into scrambled data that only someone with the ri
 
 ### Symmetric keys
 
-<Term id="symmetric-encryption">Symmetric encryption</Term> uses one secret key to lock and unlock. AES, the Advanced Encryption Standard, is the one you will meet everywhere, usually as AES-256-GCM. It is fast, so it encrypts the bulk of all data, from disk blocks to the body of every HTTPS response. Its weakness is the key itself. Both sides need the same key, and you cannot send it in the clear.
+<Term id="symmetric-encryption">Symmetric encryption</Term> uses one secret key to lock and unlock. AES, the Advanced Encryption Standard, is the one you will meet everywhere, usually as AES-256-GCM, where GCM, or Galois/Counter Mode, also detects any change to the data. It is fast, so it encrypts the bulk of all data, from disk blocks to the body of every HTTPS response. Its weakness is the key itself. Both sides need the same key, and you cannot send it in the clear.
 
 ### Asymmetric keys
 
-<Term id="asymmetric-encryption">Asymmetric encryption</Term> uses a key pair. Anyone may have the public key. Only the owner has the private key. Data locked with the public key opens only with the private key. In the other direction, the private key signs data, and anyone with the public key can check the signature. RSA and elliptic-curve keys, such as Ed25519, work this way.
+<Term id="asymmetric-encryption">Asymmetric encryption</Term> uses a key pair. Anyone may have the public key. Only the owner has the private key. Data locked with the public key opens only with the private key. In the other direction, the private key signs data, and anyone with the public key can check the signature. RSA keys can do both. Some elliptic-curve keys, such as Ed25519, can only sign.
 
 It is much slower than symmetric encryption, so systems use both. A TLS handshake uses asymmetric keys to prove the server's identity and to agree on a fresh symmetric key. The rest of the connection then uses that symmetric key.
 
@@ -113,7 +113,8 @@ aws kms generate-data-key --key-id alias/shop-data --key-spec AES_256
 {
     "CiphertextBlob": "AQIDAHhB...",
     "Plaintext": "VdzKNHGzUAzJeRBVY+uUmofUGGiDzyB3+i9fVkh3piw=",
-    "KeyId": "arn:aws:kms:us-east-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+    "KeyId": "arn:aws:kms:us-east-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab",
+    "KeyMaterialId": "0b7fd7ddbac6eef27907413567cad8c810e2883dc8a7534067a82ee1142fc1e6"
 }
 ```
 
@@ -137,7 +138,7 @@ aws kms generate-data-key --key-id alias/shop-data --key-spec AES_256
   questions={[
     {
       id: 'base64-not',
-      question: 'A JWT payload is unreadable at a glance. Is the data inside protected from a reader?',
+      question: 'The payload of a JWT, or JSON Web Token, is unreadable at a glance. Is the data inside protected from a reader?',
       options: [
         'Yes, it is encrypted',
         'No, it is Base64, which anyone can decode',

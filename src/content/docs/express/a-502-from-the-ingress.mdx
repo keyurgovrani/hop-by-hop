@@ -1,0 +1,193 @@
+---
+title: A 502 from the ingress
+description: What 502, 503 and 504 from an ingress controller each mean, and how to check endpoints, readiness probes and pods in that order.
+sidebar:
+  order: 6
+---
+
+import Sequence from '@components/Sequence.tsx';
+import Term from '@components/Term.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A new version of `shop-api` goes out. `kubectl rollout status` reports success, but every call to `/api/` now fails, while the pages from `shop-web` still load. Nobody changed the Ingress.
+
+## What you see
+
+The Network panel in DevTools shows `GET /api/orders` with status 502, and the response body is a plain HTML page.
+
+```html title="Response body"
+<html>
+<head><title>502 Bad Gateway</title></head>
+<body>
+<center><h1>502 Bad Gateway</h1></center>
+<hr><center>nginx</center>
+</body>
+</html>
+```
+
+## The first guess, and why it is wrong
+
+The first guess is that the ingress controller is broken. But it still serves `shop-web` on the same host, and the error page is its own. It is working. A 502 means it reached for a pod behind the Service and got no proper answer back.
+
+The three 5xx codes from an ingress controller each point at a different place.
+
+| Status | What the controller is telling you |
+|---|---|
+| 502 Bad Gateway | It picked a pod and tried it, but the connection was refused or broke |
+| 503 Service Unavailable | The Service has no ready pods, so there was nothing to try |
+| 504 Gateway Timeout | A pod accepted the connection but did not answer in time |
+
+## How to find the real cause
+
+Check three things in order: the Service's endpoints, the readiness probes, then the pods themselves.
+
+1. List the endpoints, the pod addresses the Service sends traffic to.
+
+   ```sh frame="terminal" title="Who is behind the Service"
+   kubectl get endpointslices -n shop -l kubernetes.io/service-name=shop-api
+   ```
+
+   ```text
+   NAME             ADDRESSTYPE   PORTS   ENDPOINTS                            AGE
+   shop-api-x7k2p   IPv4          3000    10.244.1.17,10.244.2.12,10.244.3.8   2d
+   ```
+
+   Three pods are listed, so this is not the 503 case. Note the port, `3000`. That is the Service's <Term id="target-port">targetPort</Term>, the port on the pod that traffic is sent to.
+
+2. Check how those pods earned their place on the list. A pod joins the endpoints once it counts as ready, and a <Term id="readiness-probe">readiness probe</Term> is the check that decides that.
+
+   ```sh frame="terminal" title="Readiness of the new pods"
+   kubectl describe pods -n shop -l app=shop-api | grep -E '^\s+(Ready|Readiness):'
+   ```
+
+   ```text
+       Ready:          True
+       Ready:          True
+       Ready:          True
+   ```
+
+   Every pod is ready, and there is no `Readiness:` line. The Deployment has no readiness probe, so Kubernetes marks a pod ready the moment its container starts, whether or not the app inside can take a request.
+
+3. Look at the pods and at what the app says when it starts.
+
+   ```sh frame="terminal" title="Pod state and startup log"
+   kubectl get pods -n shop -l app=shop-api
+   kubectl logs -n shop deploy/shop-api --tail=1
+   ```
+
+   ```text
+   NAME                        READY   STATUS    RESTARTS   AGE
+   shop-api-6f9c8d7b5-2xkqp    1/1     Running   0          14m
+   shop-api-6f9c8d7b5-8hn4w    1/1     Running   0          14m
+   shop-api-6f9c8d7b5-tz7mv    1/1     Running   0          14m
+   {"level":"info","msg":"server listening","port":8080}
+   ```
+
+   The pods are healthy and have not restarted. But the app listens on port 8080, and the Service sends traffic to port 3000. The new version changed its default port.
+
+4. Confirm with the ingress controller's log. Its namespace and name depend on the controller you run. An NGINX-based one logs a line like this for each refused connection.
+
+   ```sh frame="terminal" title="Controller log"
+   kubectl logs -n ingress deploy/ingress-controller --tail=500 | grep 'Connection refused' | tail -n 1
+   ```
+
+   ```text
+   2026/12/18 11:02:44 [error] 41#41: *90211 connect() failed (111: Connection refused) while connecting to upstream, client: 10.0.1.25, server: shop.example.com, request: "GET /api/orders HTTP/1.1", upstream: "http://10.244.1.17:3000/api/orders", host: "shop.example.com"
+   ```
+
+   `upstream` is the pod address and port the controller tried. Nothing listens on `10.244.1.17:3000`, so the pod refused, and the controller turned that into a 502.
+
+## The fix
+
+Make the ports agree, and add the probe that would have caught this. Give the container port a name and point both the Service and the probe at the name, so a port change happens in one place.
+
+```yaml title="deployment.yaml, container section"
+ports:
+  - name: http
+    containerPort: 8080
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: http
+  periodSeconds: 5
+```
+
+```yaml title="service.yaml, ports section"
+ports:
+  - name: http
+    port: 80
+    targetPort: http
+```
+
+With the probe in place, a pod that does not answer on its port never becomes ready and never receives traffic. A rolling update waits for new pods to become ready before it removes old ones. The next mistake of this kind stalls the rollout and leaves the old pods serving, and users never see a 502.
+
+## Why it happened
+
+The controller trusted the endpoint list, and the endpoint list trusted a pod that had no readiness probe.
+
+<Sequence
+  client:visible
+  title="A request meets a pod listening on the wrong port"
+  caption="The Service lists the pod on port 3000. The app listens on 8080, so the connection is refused and the controller answers 502."
+  actors={[
+    { id: 'browser', label: 'Browser' },
+    { id: 'controller', label: 'Ingress controller' },
+    { id: 'pod', label: 'shop-api pod' },
+  ]}
+  messages={[
+    { from: 'browser', to: 'controller', label: 'GET /api/orders', note: 'The controller matches the path to the Service shop-api and reads its endpoints.' },
+    { from: 'controller', to: 'pod', label: 'Connect to 10.244.1.17:3000', note: 'The pod is listed as ready, so the controller picks it. Port 3000 comes from the Service\'s targetPort.' },
+    { from: 'pod', to: 'controller', label: 'Connection refused', note: 'Nothing on the pod listens on 3000. The app is on 8080, so the pod\'s network stack refuses the connection at once.' },
+    { from: 'controller', to: 'browser', label: '502 Bad Gateway', note: 'The controller could not get an answer from the pod it chose, so it sends its own error page.' },
+  ]}
+/>
+
+The error came back as a 502 and not a timeout because a closed port answers at once. The pod's network stack replies to a connection on a port nobody listens on with a reset, so the controller learns in about a millisecond that nothing is there. Had the app accepted the connection and then hung, the controller would have waited out its timeout and sent a 504.
+
+Read the three checks as a funnel. Empty endpoints explain a 503 and end the search. Listed endpoints that cannot serve point at the readiness probe, because the probe decides which pods are listed. Pods that look healthy and still refuse connections point at a mismatch between the Service and the app, such as a port, and the pod's own startup log usually names it.
+
+## Lessons behind this case
+
+- [Services](/kubernetes/services/) covers endpoints, `port` and `targetPort`.
+- [Probes, requests and limits](/kubernetes/health-and-resources/) explains readiness probes.
+- [Ingress](/kubernetes/ingress/) explains the controller that sent the 502.
+- [Deployments](/kubernetes/deployments/) shows how a rolling update waits for ready pods.
+- [Reading HTTP errors](/operations/reading-http-errors/) compares 502, 503 and 504 hop by hop.
+- [Troubleshooting pods](/kubernetes/troubleshooting-pods/) gives a method for pods that are not Running.
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'empty-endpoints',
+      question: 'The EndpointSlice for a Service lists no addresses. Which status does the ingress controller most likely return?',
+      options: ['502', '503', '504', '404'],
+      answer: 1,
+      explanation: 'With no ready pods there is nothing to connect to, which is the 503 case. A 502 means the controller did try a pod.',
+    },
+    {
+      id: 'probe-prevents',
+      question: 'How would a readiness probe on the serving port have prevented the 502s?',
+      options: [
+        'It restarts the pod until the port is right',
+        'New pods would never become ready, so the rollout would stall and old pods would keep serving',
+        'It changes the Service\'s targetPort',
+        'It makes the controller retry on another port',
+      ],
+      answer: 1,
+      explanation: 'A pod that fails readiness stays out of the endpoints, and a rolling update does not remove old pods until new ones are ready.',
+    },
+    {
+      id: 'gateway-timeout',
+      question: 'The controller returns 504 for one slow report endpoint. What does that tell you?',
+      options: [
+        'The Service has no endpoints',
+        'The pod refused the connection',
+        'A pod accepted the request but did not answer before the controller\'s timeout',
+        'DNS failed',
+      ],
+      answer: 2,
+      explanation: 'A 504 means the connection worked and the wait ran out. Look at what the handler does, and at the controller\'s timeout setting.',
+    },
+  ]}
+/>

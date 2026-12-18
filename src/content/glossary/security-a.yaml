@@ -108,7 +108,7 @@
   lesson: /security/encryption/
 - id: kms
   term: KMS
-  short: Key management service. A cloud service that keeps encryption keys and uses them for you, so the key never leaves it.
+  short: Key management service. A cloud service that keeps master encryption keys and uses them for you, so a master key never leaves it.
   lesson: /security/encryption/
 - id: envelope-encryption
   term: Envelope encryption
@@ -132,7 +132,7 @@
   lesson: /security/dns-security/
 - id: dns-rebinding
   term: DNS rebinding
-  short: A trick where a name first resolves to the attacker's server, then to a private address, so a page can call your local services.
+  short: A trick where a name first resolves to the attacker's server, then to a local or private address, so a page can call your local services.
   lesson: /security/dns-security/
 - id: dnssec
   term: DNSSEC

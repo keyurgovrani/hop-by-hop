@@ -1,0 +1,183 @@
+---
+title: CI cannot reach the cluster
+description: A hosted CI runner has no fixed address and no cluster credential, by design. Deploy from inside the network instead.
+sidebar:
+  order: 11
+---
+
+import Flow from '@components/Flow.astro';
+import Term from '@components/Term.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Your deploy job runs on GitHub-hosted runners and ends with `kubectl apply`. Last week the security team limited the cluster's API endpoint to the office and the VPN, and deleted the kubeconfig secret the job logged in with. Today's deploy fails.
+
+## What you see
+
+```text title="Deploy job log"
+Run kubectl apply -f k8s/
+Unable to connect to the server: dial tcp 203.0.113.80:443: i/o timeout
+Error: Process completed with exit code 1.
+```
+
+`dial tcp ... i/o timeout` means the runner sent connection attempts to the cluster's API server and nothing answered.
+
+## The first guess, and why it is wrong
+
+The first guess is to put things back. Add the runner's address to the cluster's allowlist and restore the kubeconfig secret. Neither works the way you hope.
+
+A hosted runner is a fresh virtual machine for each job, taken from a pool the CI provider shares with all its customers. It has no address you can own. And the security team removed the stored credential on purpose. A long-lived admin credential in a CI secret is exactly what a leaked token or a malicious pull request would go after.
+
+## How to find the real cause
+
+1. See which address the runner leaves from. Add a step that asks, and run the job twice.
+
+   ```yaml title=".github/workflows/deploy.yml, temporary step"
+   - run: curl -s https://checkip.amazonaws.com
+   ```
+
+   ```text
+   Run 1: 198.51.100.171
+   Run 2: 192.0.2.213
+   ```
+
+   Two runs, two unrelated addresses. The next run will bring a third.
+
+2. Count the ranges those addresses come from. GitHub publishes them in its `meta` API.
+
+   ```sh frame="terminal" title="GitHub Actions address ranges"
+   curl -s https://api.github.com/meta | jq '.actions | length'
+   ```
+
+   ```text
+   7475
+   ```
+
+   About seven and a half thousand ranges, updated every week, and shared by every GitHub customer. Allowlisting them would let anyone's workflow reach your API server. GitHub's own documentation advises against it.
+
+3. Check what the API endpoint accepts. On EKS, Amazon's managed Kubernetes service, the cluster's settings list the ranges allowed to reach the public endpoint.
+
+   ```sh frame="terminal" title="Who may reach the API server"
+   aws eks describe-cluster --name shop \
+     --query 'cluster.resourcesVpcConfig.{public:endpointPublicAccess,private:endpointPrivateAccess,allowed:publicAccessCidrs}'
+   ```
+
+   ```json
+   {
+       "public": true,
+       "private": true,
+       "allowed": [
+           "192.0.2.0/24",
+           "198.51.100.8/32"
+       ]
+   }
+   ```
+
+   The office range and the VPN exit address. The runner is in neither, so its packets are dropped, which is the timeout you saw.
+
+4. Check the credential. Even with a network path, the job has nothing to log in with.
+
+   ```sh frame="terminal" title="In the job"
+   kubectl config current-context
+   ```
+
+   ```text
+   error: current-context is not set
+   ```
+
+   The kubeconfig was the credential, and it is gone.
+
+## The fix
+
+Stop pushing into the cluster from outside. Let something inside the network do the deploy.
+
+The usual answer is GitOps. CI builds the image, pushes it to the registry, and commits the new image tag to a deploy repository. A controller running in the cluster, such as Argo CD or Flux, watches that repository and applies every change itself. CI needs no route to the API server and no cluster credential at all.
+
+```yaml title="argocd/shop-api.yaml"
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shop-api
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://git.example.com/shop/deploy.git
+    targetRevision: main
+    path: shop-api
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+```
+
+The other answer is a self-hosted runner, a runner you run inside the VPC or the cluster. It reaches the private endpoint on the internal network, leaves the VPC through your NAT gateway with a static address, and uses a <Term id="serviceaccount">ServiceAccount</Term> whose RBAC role, the cluster's role-based access control, lets it deploy to `shop` and nothing more.
+
+GitHub also sells larger hosted runners with static address ranges, and workload identity can replace a stored credential with one that lasts an hour. Together they fix both problems you found, but the API server would again accept deploys from outside your network, which is the door the lockdown closed.
+
+Do not restore the old kubeconfig, and do not allowlist the provider's ranges.
+
+## Why it happened
+
+The deploy used to cross the network boundary from outside, with a key that never expired. The lockdown closed both.
+
+<Flow
+  title="Push deploys from a hosted runner and pull deploys from inside the cluster"
+  caption="The hosted runner cannot reach the private API server. Argo CD runs inside the cluster, pulls changes from git, and applies them from there."
+  nodes={[
+    { id: 'runner', label: 'Hosted runner', detail: 'new address every job' },
+    { id: 'git', label: 'Deploy repository', detail: 'git.example.com' },
+    { id: 'argocd', label: 'Argo CD', detail: 'runs in the cluster', highlight: true },
+    { id: 'api', label: 'API server', detail: 'allows office and VPN only' },
+  ]}
+  edges={[
+    { from: 'runner', to: 'api', label: 'dropped' },
+    { from: 'runner', to: 'git', label: 'commit new image tag' },
+    { from: 'argocd', to: 'git', label: 'pull changes' },
+    { from: 'argocd', to: 'api', label: 'apply from inside' },
+  ]}
+  boundaries={[{ id: 'vpc', label: 'VPC', nodes: ['argocd', 'api'] }]}
+/>
+
+In a pull deploy, every connection starts inside your network and goes out. The cluster needs no inbound path from CI, and no cluster credential ever leaves the cluster.
+
+## Lessons behind this case
+
+- [Deploying to Kubernetes](/delivery/deploying-to-kubernetes/) compares push and pull deploys and why the choice matters for security.
+- [GitOps](/delivery/gitops/) covers Argo CD, Flux and git as the source of truth.
+- [GitHub Actions](/delivery/github-actions/) explains hosted and self-hosted runners.
+- [Managed Kubernetes](/cloud/managed-kubernetes/) covers how cluster access is granted.
+- [IP allowlisting](/security/ip-allowlisting/) explains why shared address ranges make poor allowlist entries.
+- [RBAC and ServiceAccounts](/kubernetes/rbac/) shows how to limit what a deployer can do.
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'allowlist-ranges',
+      question: 'Why not add every GitHub Actions address range to the API server\'s allowlist?',
+      options: [
+        'The list is too long for the cloud to store',
+        'Every GitHub customer\'s jobs run from those ranges, so anyone could reach your API server',
+        'The ranges are private addresses',
+        'kubectl cannot use allowlisted addresses',
+      ],
+      answer: 1,
+      explanation: 'An allowlist only helps when the addresses belong to you. Shared ranges let in strangers too.',
+    },
+    {
+      id: 'pull-deploy',
+      question: 'In a pull deploy with Argo CD, what does CI need to reach?',
+      options: [
+        'The cluster\'s API server',
+        'Only the image registry and the git repository',
+        'Every pod in the cluster',
+        'The NAT gateway',
+      ],
+      answer: 1,
+      explanation: 'CI builds, pushes the image and commits the new tag. The controller inside the cluster does the rest.',
+    },
+  ]}
+/>

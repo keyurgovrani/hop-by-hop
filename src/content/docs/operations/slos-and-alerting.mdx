@@ -1,0 +1,180 @@
+---
+title: SLOs and alerting
+description: SLIs, SLOs, SLAs and error budgets, and how to build alerts that wake someone only when users are hurting.
+sidebar:
+  order: 5
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Figure from '@components/Figure.astro';
+import Quiz from '@components/Quiz.tsx';
+
+A service level objective is a written target for how reliable a service should be, such as "99.9 percent of checkout requests succeed over 30 days". It turns "is the site fine?" into a number. It also decides when someone gets paged at 3 a.m., which is where most engineers first run into it.
+
+<FrontendTerms to="a performance budget">
+  A performance budget says "the main bundle stays under 200 KB", and CI fails the build when it goes over. An SLO is a budget for failure. It says how many bad requests are allowed in a window, and the team acts when the service spends them too fast.
+
+  **Where it stops being true.** A bundle size is checked once per build and is either over or under. Reliability is spent continuously by real users. The question is not only "are we over?" but "how fast are we spending?"
+</FrontendTerms>
+
+## How it works
+
+### Three terms that sound alike
+
+An <Term id="sli">SLI</Term>, a service level indicator, is the measurement. A common one is the share of requests that succeeded: good requests divided by all valid requests. Another is the share of requests faster than 300 ms.
+
+An <Term id="slo">SLO</Term>, a service level objective, is the target for an SLI over a window. "99.9 percent of requests succeed, measured over 30 days" is an SLO.
+
+An <Term id="sla">SLA</Term>, a service level agreement, is a contract with customers that says what happens when a target is missed, such as a refund. The quickest test is to ask what happens on a miss. If nothing does, it is an SLO. SLAs are usually looser than the internal SLO, so the team gets a warning before money is at stake.
+
+### The error budget
+
+If the target is 99.9 percent, then 0.1 percent of requests may fail. That allowance is the <Term id="error-budget">error budget</Term>. Over 30 days, 0.1 percent of the time is 43.2 minutes of full outage. In request terms, a service handling 10 million requests a month may fail 10,000 of them.
+
+The budget turns arguments into a rule. When budget remains, the team ships features and takes risks. When it runs out, the team slows releases and spends time on reliability.
+
+<Figure title="An error budget of 43.2 minutes, partly spent" caption="A 99.9 percent SLO over 30 days allows 43.2 minutes of failure. Two incidents have used 30 minutes, so 13.2 remain for the rest of the window.">
+  <svg viewBox="0 0 600 120" width="600" height="120">
+    <g>
+      <rect class="hbh-box" x="20" y="30" width="560" height="36" rx="4" />
+      <rect class="hbh-box hbh-box--accent" x="20" y="30" width="235" height="36" rx="4" />
+      <rect class="hbh-box hbh-box--accent" x="255" y="30" width="154" height="36" rx="4" />
+      <text class="hbh-text" x="137" y="53" text-anchor="middle">Incident 1, 18 min</text>
+      <text class="hbh-text" x="332" y="53" text-anchor="middle">Incident 2, 12 min</text>
+      <text class="hbh-text--muted" x="495" y="53" text-anchor="middle">13.2 min left</text>
+      <text class="hbh-text--muted" x="20" y="20">0</text>
+      <text class="hbh-text--muted" x="580" y="20" text-anchor="end">43.2 minutes</text>
+      <path class="hbh-edge" d="M20 90h560" />
+      <text class="hbh-text--muted" x="300" y="110" text-anchor="middle">Budget for one 30-day window</text>
+    </g>
+  </svg>
+</Figure>
+
+### Burn rate
+
+The <Term id="burn-rate">burn rate</Term> is how fast you spend the budget compared with spending it evenly. A burn rate of 1 uses the whole budget in exactly 30 days. A burn rate of 14.4 uses it in about two days. To get the burn rate, divide the current error rate by the allowed error rate. With 1.44 percent of requests failing against a 0.1 percent allowance, the burn rate is 14.4.
+
+### Alerts worth waking for
+
+A good page has three things. A user is hurting or soon will be. Someone must act now. A person can actually fix it. An alert on high CPU often fails all three, because the service may be fine at 90 percent CPU. Page on symptoms users feel, such as errors and slowness. Send causes like CPU and disk to a dashboard or a ticket.
+
+Alerting on burn rate does this well. Google's Site Reliability Workbook suggests these thresholds for a 99.9 percent SLO. Each one checks a long window and a short window. The short window lets the alert stop soon after the problem ends.
+
+| Action | Long window | Short window | Burn rate | Budget spent if it lasts the long window |
+|---|---|---|---|---|
+| Page | 1 hour | 5 minutes | 14.4 | 2 percent |
+| Page | 6 hours | 30 minutes | 6 | 5 percent |
+| Ticket | 3 days | 6 hours | 1 | 10 percent |
+
+A fast burn pages someone at once. A slow, steady leak opens a ticket for working hours.
+
+## See it yourself
+
+Work out a budget in the terminal.
+
+```sh frame="terminal" title="Minutes of failure allowed by 99.9 percent over 30 days"
+echo '(1 - 0.999) * 30 * 24 * 60' | bc -l
+```
+
+```text
+43.200
+```
+
+Then measure the SLI with PromQL through the Prometheus API. This query gives the success ratio over the last 30 days.
+
+```sh frame="terminal" title="The availability SLI"
+curl -s 'http://prometheus.example.com:9090/api/v1/query' --data-urlencode \
+  'query=sum(rate(http_requests_total{job="shop-api",status!~"5.."}[30d])) / sum(rate(http_requests_total{job="shop-api"}[30d]))'
+```
+
+```text
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1772632931.0,"0.99934"]}]}}
+```
+
+`0.99934` is 99.934 percent. The target is 99.9 percent. Failures are 0.066 percent against an allowance of 0.1 percent, so about two thirds of the budget is spent.
+
+Here is the first page row from the table as a Prometheus alert rule.
+
+```yaml title="slo-alerts.yml"
+groups:
+  - name: shop-api-slo
+    rules:
+      - alert: ShopApiErrorBudgetFastBurn
+        expr: |
+          (
+            sum(rate(http_requests_total{job="shop-api",status=~"5.."}[1h]))
+              / sum(rate(http_requests_total{job="shop-api"}[1h])) > (14.4 * 0.001)
+          )
+          and
+          (
+            sum(rate(http_requests_total{job="shop-api",status=~"5.."}[5m]))
+              / sum(rate(http_requests_total{job="shop-api"}[5m])) > (14.4 * 0.001)
+          )
+        labels:
+          severity: page
+        annotations:
+          summary: shop-api is burning its 30-day error budget 14 times too fast
+```
+
+Both windows must be over the line. The 1-hour window proves the problem is real. The 5-minute window proves it is still happening.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| People ignore alerts because most are false | Alerts watch causes, such as CPU, that do not always hurt users | Whether each alert maps to a user-facing symptom and needs action now |
+| An outage happened and nobody was paged | The SLI does not cover the failing path, or the threshold is too loose | Which routes and status codes the SLI counts |
+| The SLO is always met while customers complain | The SLI measures the wrong thing, such as server time instead of what users wait | Measure closer to the user, at the load balancer or in the browser |
+| Alerts keep firing long after the fix | The alert only uses a long window | Add a short window to the rule |
+| The SLA was missed with no warning | The SLA and the SLO are the same number | Set the internal SLO tighter than the SLA |
+
+## Words to know
+
+<Terms ids={['sli', 'slo', 'sla', 'error-budget', 'burn-rate', 'alertmanager']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'sla-vs-slo',
+      question: 'A contract promises 99.5 percent uptime, with service credits if it is missed. The team targets 99.9 percent internally. Which is the SLA?',
+      options: ['99.9 percent', '99.5 percent', 'Both', 'Neither, they are SLIs'],
+      answer: 1,
+      explanation: 'The SLA is the one with consequences. The tighter internal target is the SLO, which warns the team early.',
+    },
+    {
+      id: 'budget-math',
+      question: 'An SLO is 99 percent of requests succeed over 30 days. The service handles 2 million requests. How many may fail?',
+      options: ['200', '2,000', '20,000', '200,000'],
+      answer: 2,
+      explanation: '1 percent of 2 million is 20,000. That is the error budget for the window.',
+    },
+    {
+      id: 'burn-rate',
+      question: 'The allowed error rate is 0.1 percent, and 0.6 percent of requests now fail. What is the burn rate?',
+      options: ['0.6', '6', '60', '0.06'],
+      answer: 1,
+      explanation: 'Burn rate is the current error rate divided by the allowed rate. 0.6 divided by 0.1 is 6.',
+    },
+    {
+      id: 'page-or-not',
+      question: 'Which alert most deserves to wake someone at night?',
+      options: [
+        'CPU above 85 percent on one node for 5 minutes',
+        'Disk 70 percent full',
+        'Checkout errors burning the monthly budget 14 times too fast for the last hour',
+        'A new version was deployed',
+      ],
+      answer: 2,
+      explanation: 'It is a symptom users feel, it is happening now, and at that pace the budget runs out in about two days.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Service level objectives, Google SRE book](https://sre.google/sre-book/service-level-objectives/) defines SLI, SLO and SLA with examples.
+- [Alerting on SLOs, Google SRE workbook](https://sre.google/workbook/alerting-on-slos/) builds burn-rate alerts step by step with Prometheus rules.
+- [Monitoring distributed systems, Google SRE book](https://sre.google/sre-book/monitoring-distributed-systems/) explains why symptoms make better pages than causes.

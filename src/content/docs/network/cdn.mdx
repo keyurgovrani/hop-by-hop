@@ -24,7 +24,7 @@ A <Term id="cdn">CDN</Term>, a content delivery network, is a fleet of servers i
 
 A CDN runs many <Term id="point-of-presence">points of presence</Term>, or PoPs, which are data centres in different cities. The servers in them are often called the edge, because they sit at the edge of the CDN's network, nearest the users. DNS points `shop.example.com` at the CDN, and the CDN steers each user to a nearby PoP. The real server behind it all is the <Term id="origin-server">origin</Term>, which may be your load balancer or a storage bucket.
 
-The edge is a reverse proxy, as covered in the [proxies lesson](/network/proxies/). It ends TLS close to the user, which saves round trips, and it answers from its cache when it can. Step through two visitors asking for the same file.
+The edge is a reverse proxy, as covered in the [proxies lesson](/network/proxies/). It ends TLS, the encryption behind HTTPS, close to the user, which saves round trips, and it answers from its cache when it can. Step through two visitors asking for the same file.
 
 <Sequence
   client:visible

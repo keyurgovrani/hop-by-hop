@@ -76,7 +76,7 @@ Here is what each part does, and the clue that points to it when something fails
 | Controller manager | Control plane | Runs the built-in <Term id="controller">controllers</Term>, such as the one that keeps a Deployment's pod count right | Pods are not created or replaced as expected |
 | <Term id="kubelet">kubelet</Term> | Every node | Starts the containers of pods assigned to its node and reports their status | A node shows `NotReady`, or an image fails to pull |
 | <Term id="container-runtime">Container runtime</Term> | Every node | Pulls images and runs the containers, for example containerd | Errors that mention the image or the container start |
-| kube-proxy | Most nodes | Sets up the network rules that make Services work | Calls to a Service fail while calls to a pod work |
+| kube-proxy | Every node | Sets up the network rules that make Services work | Calls to a Service fail while calls to a pod work |
 
 Two rules explain most of the picture. First, everything talks to the API server, and nothing talks to anything else directly. The scheduler does not tell a kubelet to start a pod. It writes "this pod goes to node 1" into the API, and the kubelet on node 1 is watching for exactly that. Second, the API server is the only part that reads or writes etcd. If etcd is lost with no backup, the cluster forgets every object it had.
 
@@ -105,7 +105,7 @@ kube-proxy is optional, and some network plugins replace it. The [Pod networking
   ]}
 />
 
-On a managed cluster such as EKS, GKE or AKS, the provider runs the control plane for you. You see only the API server's address, and you never log in to the machines that run etcd or the scheduler. The [Managed Kubernetes](/cloud/managed-kubernetes/) lesson covers what the provider takes on.
+On a managed cluster such as Amazon EKS, Google Kubernetes Engine (GKE) or Azure Kubernetes Service (AKS), the provider runs the control plane for you. You see only the API server's address, and you never log in to the machines that run etcd or the scheduler. The [Managed Kubernetes](/cloud/managed-kubernetes/) lesson covers what the provider takes on.
 
 ## See it yourself
 
@@ -132,9 +132,9 @@ kubectl get nodes -o wide
 
 ```text
 NAME     STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION     CONTAINER-RUNTIME
-cp-1     Ready    control-plane   30d   v1.38.1   10.0.1.10     <none>        Ubuntu 24.04.3 LTS   6.8.0-88-generic   containerd://2.1.4
-node-1   Ready    <none>          30d   v1.38.1   10.0.1.11     <none>        Ubuntu 24.04.3 LTS   6.8.0-88-generic   containerd://2.1.4
-node-2   Ready    <none>          30d   v1.38.1   10.0.1.12     <none>        Ubuntu 24.04.3 LTS   6.8.0-88-generic   containerd://2.1.4
+cp-1     Ready    control-plane   30d   v1.38.0   10.0.1.10     <none>        Ubuntu 24.04.3 LTS   6.8.0-88-generic   containerd://2.1.4
+node-1   Ready    <none>          30d   v1.38.0   10.0.1.11     <none>        Ubuntu 24.04.3 LTS   6.8.0-88-generic   containerd://2.1.4
+node-2   Ready    <none>          30d   v1.38.0   10.0.1.12     <none>        Ubuntu 24.04.3 LTS   6.8.0-88-generic   containerd://2.1.4
 ```
 
 `Ready` means the kubelet on that node reports in. `VERSION` is the kubelet version, and `CONTAINER-RUNTIME` is the runtime it drives. On a managed cluster you will not see a `control-plane` node, because the provider hides those machines.
@@ -164,8 +164,8 @@ Each name maps to a row in the table above. There is one `kube-proxy` per node, 
 
 | What you see | What it usually means | What to check first |
 |---|---|---|
-| `The connection to the server 203.0.113.10:6443 was refused - did you specify the right host or port?` | kubectl reached the address but nothing answered. Wrong cluster, or the API server is down | `kubectl config current-context` to confirm which cluster you meant |
-| `Unable to connect to the server: dial tcp 203.0.113.10:6443: i/o timeout` | The API server is private and your machine has no route to it | Connect to the VPN or bastion your team uses, then retry |
+| `The connection to the server 203.0.113.10:6443 was refused - did you specify the right host or port?` | kubectl reached the machine but nothing listens on that port. Wrong cluster, or the API server is down | `kubectl config current-context` to confirm which cluster you meant |
+| `Unable to connect to the server: dial tcp 203.0.113.10:6443: i/o timeout` | The API server is private and your machine has no route to it | Connect to the VPN (virtual private network) or bastion host, a jump server, that your team uses, then retry |
 | A pod stays `Pending` with `0/3 nodes are available: 3 Insufficient cpu.` | The scheduler found no node with enough free CPU for the pod's request | `kubectl describe pod <pod-name>` and read the events at the bottom |
 | A node shows `NotReady` | That node's kubelet stopped reporting to the API server | `kubectl describe node <node-name>` and read the Conditions section |
 

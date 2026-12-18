@@ -30,7 +30,7 @@ A login page in front of a public dashboard helps, but it is one wall. The tool'
 
 ### A bastion host
 
-A <Term id="bastion-host">bastion host</Term> is one hardened machine that is the only way in from outside. It sits in a public subnet with a firewall that allows SSH only from your office or VPN range. It runs nothing else, logs every session, and is easy to patch because it is small. Engineers connect to the bastion, and the bastion connects onward to the private tools.
+A <Term id="bastion-host">bastion host</Term> is one hardened machine that is the only way in from outside. It sits in a public subnet with a firewall that allows SSH, the secure shell login protocol, only from your office or VPN range. A VPN, or virtual private network, is the encrypted link that puts your laptop on the company network. It runs nothing else, logs every session, and is easy to patch because it is small. Engineers connect to the bastion, and the bastion connects onward to the private tools.
 
 <Flow
   title="Reaching a private dashboard through a bastion"
@@ -45,7 +45,7 @@ A <Term id="bastion-host">bastion host</Term> is one hardened machine that is th
     { from: 'bastion', to: 'grafana', label: 'private network' },
   ]}
   boundaries={[
-    { id: 'vpc', label: 'VPC, 10.0.0.0/16', nodes: ['bastion', 'grafana'] },
+    { id: 'vpc', label: 'Virtual private cloud, 10.0.0.0/16', nodes: ['bastion', 'grafana'] },
     { id: 'private', label: 'Private subnet', nodes: ['grafana'] },
   ]}
 />
@@ -59,7 +59,7 @@ Clouds now offer managed versions that need no SSH key and no open port 22. They
 | Idea | AWS | Google Cloud | Azure |
 |---|---|---|---|
 | Reach a private machine with no public address | Session Manager port forwarding | Identity-Aware Proxy TCP forwarding | Azure Bastion |
-| What decides who may connect | IAM permissions | IAM permissions | Azure role assignments |
+| What decides who may connect | IAM permissions, short for identity and access management | IAM permissions | Azure role assignments |
 
 Inside a Kubernetes cluster, `kubectl port-forward` does the same job through the cluster's API server. Your normal cluster login decides who may use it.
 
@@ -82,10 +82,10 @@ aws ssm start-session \
   --parameters '{"host":["10.0.5.12"],"portNumber":["3000"],"localPortNumber":["3000"]}'
 ```
 
-In Kubernetes, forward straight to the Service.
+In Kubernetes, forward straight to the Service. `3000:80` sends your local port 3000 to the Service's port 80, and kubectl connects to the pod port behind it, here Grafana's 3000.
 
 ```sh frame="terminal" title="Port forward to a Service in a cluster"
-kubectl -n monitoring port-forward service/grafana 3000:3000
+kubectl -n monitoring port-forward service/grafana 3000:80
 ```
 
 ```text

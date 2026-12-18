@@ -79,11 +79,9 @@ docker scout cves --only-severity critical,high shop-web:1.4.0
 ```text
     ✗ Detected 2 vulnerable packages with a total of 3 vulnerabilities
 ...
-   0C     2H     0M     0L  expat 2.5.0-1
-...
 ```
 
-The output above is trimmed, and yours will list other packages. The letters count CVEs by severity, from critical down to high, medium and low. The package name and version tell you what to upgrade, and the full output gives the fixed version for each CVE. If the package came from the base image, rebuild on a newer base. Next, check which user the app runs as.
+The output above is trimmed. Below that line, the full output groups the CVEs by package. Each package shows its name and version, then each CVE with its severity and the version that fixes it. The package name and version tell you what to upgrade. If the package came from the base image, rebuild on a newer base. Next, check which user the app runs as.
 
 ```sh frame="terminal" title="Which user does the image run as?"
 docker run --rm shop-web:1.4.0 id

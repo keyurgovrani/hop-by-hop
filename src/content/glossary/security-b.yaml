@@ -156,7 +156,7 @@
   lesson: /security/ai-and-prompt-injection/
 - id: containment
   term: Containment
-  short: The first step of incident response. Stop the damage from growing, for example by revoking a key or cutting off a machine.
+  short: The incident response step that stops the damage from growing, for example by revoking a key or cutting off a machine.
   lesson: /security/incident-response/
 - id: eradication
   term: Eradication

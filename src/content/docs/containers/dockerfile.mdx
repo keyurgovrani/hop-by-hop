@@ -58,13 +58,13 @@ CMD ["node", "dist/server.js"]
 | `EXPOSE 3000` | Documents the port the app listens on. It does not open or publish the port |
 | `CMD ["node", "dist/server.js"]` | The command the container runs when it starts |
 | `ENTRYPOINT` | Not in this file. Sets a program that always runs, and `CMD` becomes its arguments. The `node` image sets `docker-entrypoint.sh`, which then runs your `CMD` |
-| `ARG` | Not in this file. A variable for the build only, set with `docker build --build-arg`. It is not kept in the final image |
+| `ARG` | Not in this file. A variable for the build only, set with `docker build --build-arg`. The running app does not see it, but `docker history` shows its value, so never pass a secret this way |
 
 Three details matter in that table.
 
 The order of the two `COPY` steps is on purpose. The package files go in first and `npm ci` runs, then the rest of the source. A code change only rebuilds from `COPY . .` down, and the install comes from the cache. The [images and layers lesson](/containers/images-and-layers/) explains why.
 
-`CMD` uses the exec form, a JSON list of strings. The shell form, `CMD node dist/server.js`, runs your app under `/bin/sh -c`, and the shell does not pass signals on. When Docker asks the app to stop, the app never hears it and gets killed after a timeout. The exec form also skips `npm start`, which adds an extra process between Docker and Node.js.
+`CMD` uses the exec form, a JSON list of strings. The shell form, `CMD node dist/server.js`, runs your app under `/bin/sh -c`, and the shell does not pass signals on. When Docker asks the app to stop, the app never hears it and gets killed after a timeout. Calling `node` directly also skips `npm start`, which adds an extra process between Docker and Node.js.
 
 The exec form makes your app process 1 inside the container. Linux treats process 1 specially. It ignores a stop signal unless the program listens for it, and Node.js does not listen by default. Either handle the signal in your code with `process.on('SIGTERM', ...)` and close the server, or start the container with `docker run --init`, which puts a tiny init program in front of Node.js to pass signals on.
 
@@ -138,7 +138,7 @@ Each line is one step. `build` and `stage-1` name the two stages, because the se
  => CACHED [stage-1 4/5] RUN npm ci --omit=dev                     0.0s
 ```
 
-`CACHED` means Docker reused the layer. Both installs were skipped, and only the copy and the build ran again.
+`CACHED` means Docker reused the layer. Both installs were skipped. Only the steps from `COPY . .` down ran again, plus the final `COPY --from`.
 
 ## When it breaks
 

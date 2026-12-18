@@ -72,7 +72,7 @@
   lesson: /cloud/instance-metadata/
 - id: hop-limit
   term: Hop limit
-  short: The number of network hops a packet may cross before it is dropped. IMDSv2 sets it to 1 on token replies so they cannot leave the machine.
+  short: The number of network hops a packet may cross before it is dropped. IMDSv2 sets it to 1 on token replies by default, so they cannot leave the machine.
   lesson: /cloud/instance-metadata/
 - id: object-storage
   term: Object storage
@@ -116,7 +116,7 @@
   lesson: /cloud/audit-logs/
 - id: management-event
   term: Management event
-  short: An audit entry for a change to the setup of a resource, such as creating a bucket or editing a role. Recorded by default.
+  short: An audit entry for a change to, or a read of, the setup of a resource, such as creating a bucket or editing a role. Recorded by default.
   lesson: /cloud/audit-logs/
 - id: data-event
   term: Data event

@@ -1,0 +1,193 @@
+---
+title: SSH keys
+description: Key types, fingerprints, the SSH agent, how a server decides to let a key in, and how to replace a key that must stop working.
+sidebar:
+  order: 7
+interchange: [network]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+An SSH key proves who you are to a git host or a server without a password. You meet one the first time `git clone git@...` fails with "Permission denied (publickey)", or when someone asks for "your public key" to let you into a machine. This lesson is about the key itself, and the [SSH lesson](/network/ssh/) covers the protocol and port forwarding.
+
+<FrontendTerms to="an HTTPS certificate">
+  A website keeps a private key on its server and shows everyone a certificate with the matching public key. An SSH key works the same way for you. The private half stays on your laptop and the public half goes to every server you use.
+
+  **Where it stops being true.** A website's certificate is signed by a certificate authority that browsers trust. A plain SSH public key has no such signature. A server trusts it only because someone put it on the server's list.
+</FrontendTerms>
+
+## How it works
+
+An <Term id="ssh-key-pair">SSH key pair</Term> is two files. The private key, such as `~/.ssh/id_ed25519`, never leaves your machine. The public key, the same name plus `.pub`, is one line you can paste anywhere. It uses <Term id="asymmetric-encryption">asymmetric cryptography</Term>. The private key makes a signature and the public key checks it.
+
+A server keeps the public keys it accepts for each user in <Term id="authorized-keys">`authorized_keys`</Term>, one per line. A git host keeps them in your account settings. When you connect, the server never sees your private key. It asks for a signature and checks it.
+
+<Sequence
+  client:visible
+  title="Signing in with an SSH key"
+  caption="The server first proves itself with its host key. Then your key signs data unique to this session, and the server checks the signature against the public keys it holds."
+  actors={[
+    { id: 'client', label: 'Your laptop' },
+    { id: 'server', label: 'git.example.com' },
+  ]}
+  messages={[
+    { from: 'client', to: 'server', label: 'Connect', note: 'The two sides agree on encryption. The server shows its host key, and your laptop compares it with known_hosts.' },
+    { from: 'client', to: 'server', label: 'Offer public key', note: 'Your SSH client asks whether this public key would be accepted for the user git.' },
+    { from: 'server', to: 'client', label: 'Key is acceptable', note: 'The server found the key in its list for that user. It has not let you in yet.' },
+    { from: 'client', to: 'server', label: 'Signature', note: 'The private key, often through the agent, signs data tied to this one session, so a recorded signature cannot be replayed.' },
+    { from: 'server', to: 'client', label: 'Authenticated', note: 'The signature checks out against the public key. You are in as the account that key belongs to.' },
+  ]}
+/>
+
+The first step relies on the server's <Term id="host-key">host key</Term> and your <Term id="known-hosts">known_hosts</Term> file. That check protects you from a fake server. The rest protects the server from a fake you.
+
+### Key types
+
+| Type | When to use it |
+|---|---|
+| `ed25519` | A good default. Short keys, fast, supported by current servers and git hosts |
+| `ecdsa` | Supported almost everywhere. Some organisations require it for policy reasons |
+| `rsa` | Only for old systems. Use at least 3072 bits, and 4096 if you can |
+| `ed25519-sk`, `ecdsa-sk` | The private key lives on a hardware security key, and each use needs a touch |
+
+### Fingerprints
+
+A <Term id="key-fingerprint">key fingerprint</Term> is a short hash of a public key, such as `SHA256:` followed by 43 characters. Git hosts show fingerprints next to your keys, and servers log them. You compare fingerprints, not whole keys, to check that two places mean the same key.
+
+### Passphrases and the agent
+
+A private key file can be encrypted with a passphrase. Then a copy of the file alone is useless. The <Term id="ssh-agent">SSH agent</Term> is a background program that holds the unlocked key in memory, so you type the passphrase once per session. Tools ask the agent to sign. They never read the key file.
+
+### Replacing a key
+
+A key must be replaced when the laptop is lost, the file leaked or an organisation revoked it. Deleting the private file on your machine does not help, because a copy may exist elsewhere. What stops the old key is removing its public half from every place that trusts it.
+
+1. Make a new key pair with a passphrase.
+2. Add the new public key to the git host and to each server's `authorized_keys`.
+3. Test each place with the new key.
+4. Remove the old public key from each place. Match it by fingerprint.
+5. Check the host's security log for use of the old key since the date it may have leaked.
+
+The cloud consoles each have their own place for public keys.
+
+| Idea | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Public key for a new VM | EC2 key pair | SSH keys in project or instance metadata, or OS Login | SSH public key resource |
+
+## See it yourself
+
+Make an Ed25519 key with a comment that says whose it is.
+
+```sh frame="terminal" title="Make a key"
+ssh-keygen -t ed25519 -C "you@example.com"
+```
+
+Print its fingerprint.
+
+```sh frame="terminal" title="Show the fingerprint"
+ssh-keygen -lf ~/.ssh/id_ed25519.pub
+```
+
+```text
+256 SHA256:xR+UVkKZkjfQHFVJmzburLFaPkyhieXQi6yxBhIPGX0 you@example.com (ED25519)
+```
+
+`256` is the key size in bits, then the fingerprint, the comment and the type. Compare the fingerprint with the one your git host lists for your account.
+
+List the keys the agent holds right now.
+
+```sh frame="terminal" title="Keys in the agent"
+ssh-add -l
+```
+
+```text
+256 SHA256:xR+UVkKZkjfQHFVJmzburLFaPkyhieXQi6yxBhIPGX0 you@example.com (ED25519)
+```
+
+Test the key against a git host. Git hosts accept the key and refuse a shell.
+
+```sh frame="terminal" title="Test the key"
+ssh -T git@github.com
+```
+
+```text
+Hi dev-example! You've successfully authenticated, but GitHub does not provide shell access.
+```
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| `Permission denied (publickey)` | No key the server accepts was offered | `ssh -v` shows which keys were offered. Compare their fingerprints with the account's keys |
+| `WARNING: UNPROTECTED PRIVATE KEY FILE!` | The private key file is readable by other users, so SSH refuses to use it | Run `chmod 600` on the private key |
+| `The agent has no identities.` | The agent is running but no key was added | Run `ssh-add` with the key file |
+| `Too many authentication failures` | The agent offered many keys and the server stopped counting | Pick one key with `IdentityFile` and `IdentitiesOnly yes` in the SSH config |
+| A key works for personal repositories but not the company's | The organisation enforces SSO and the key is not authorized for it | The key's SSO authorization in your account settings |
+
+## Words to know
+
+<Terms ids={['ssh-key-pair', 'authorized-keys', 'key-fingerprint', 'ssh-agent', 'host-key', 'known-hosts', 'asymmetric-encryption']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'stolen-laptop',
+      question: 'Your laptop was stolen. You delete `~/.ssh/id_ed25519` from your backup. Is the key stopped?',
+      options: [
+        'Yes, the key no longer exists',
+        'No, the thief has a copy. You must remove the public key from every place that trusts it',
+        'Yes, if the key had a comment',
+        'No, but it expires in 24 hours',
+      ],
+      answer: 1,
+      explanation: 'Trust lives on the servers. A key stops working only when its public half is removed from `authorized_keys` and from your git host account.',
+    },
+    {
+      id: 'server-sees',
+      question: 'What does the server receive from your private key during sign-in?',
+      options: [
+        'The private key file',
+        'The passphrase',
+        'A signature over data unique to this session',
+        'The fingerprint only',
+      ],
+      answer: 2,
+      explanation: 'The private key never leaves your machine. The server checks the signature with the public key it already holds.',
+    },
+    {
+      id: 'fingerprint-use',
+      question: 'Two people want to check that they mean the same public key. What do they compare?',
+      options: [
+        'The comment at the end',
+        'The key size',
+        'The SHA256 fingerprint',
+        'The file name',
+      ],
+      answer: 2,
+      explanation: 'The fingerprint is a hash of the key itself. Comments and file names are labels anyone can change.',
+    },
+    {
+      id: 'passphrase-value',
+      question: 'Why put a passphrase on a private key if the agent will hold it unlocked anyway?',
+      options: [
+        'It makes signatures faster',
+        'A copied key file is useless without the passphrase',
+        'Servers require it',
+        'It changes the fingerprint each day',
+      ],
+      answer: 1,
+      explanation: 'The agent only holds the key while you are signed in. The file on disk, and every backup of it, stays encrypted.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [ssh-keygen manual, OpenBSD](https://man.openbsd.org/ssh-keygen) documents every key type and the `-l`, `-f` and `-E` flags.
+- [Generating a new SSH key and adding it to the ssh-agent, GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent) walks through creating a key and loading it into the agent.
+- [Authorizing an SSH key for use with single sign-on, GitHub](https://docs.github.com/en/authentication/authenticating-with-single-sign-on/authorizing-an-ssh-key-for-use-with-single-sign-on) covers keys and organisations that enforce SSO.

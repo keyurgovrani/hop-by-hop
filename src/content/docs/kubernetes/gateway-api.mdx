@@ -21,7 +21,7 @@ import Quiz from '@components/Quiz.tsx';
 
 ## How it works
 
-Gateway API is not built into Kubernetes. Its objects are <Term id="custom-resource">custom resources</Term>, kinds added to a cluster by installing their definitions, called CRDs. A cluster also needs a controller that implements them, much like an ingress controller. Three kinds do most of the work.
+Gateway API is not built into Kubernetes. Its objects are <Term id="custom-resource">custom resources</Term>, kinds added to a cluster by installing their definitions, called CustomResourceDefinitions or CRDs. A cluster also needs a controller that implements them, much like an ingress controller. Three kinds do most of the work.
 
 | Kind | Who usually owns it | What it says |
 |---|---|---|

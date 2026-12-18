@@ -1,0 +1,202 @@
+---
+title: It works on my laptop but times out from the pod
+description: The same call from your laptop and from a pod leaves from a different address and passes different egress rules.
+sidebar:
+  order: 4
+---
+
+import Flow from '@components/Flow.astro';
+import Term from '@components/Term.astro';
+import Quiz from '@components/Quiz.tsx';
+
+`shop-api` now calls a partner's shipping-rates API at `rates.example.org`, and the same call from your laptop answered in 200 milliseconds. After the deploy, every call from the pod hangs for ten seconds and fails.
+
+## What you see
+
+The `shop-api` logs show a connect timeout from Node's built-in `fetch`.
+
+```text title="shop-api log"
+TypeError: fetch failed
+  [cause]: ConnectTimeoutError: Connect Timeout Error (attempted address: rates.example.org:443, timeout: 10000ms)
+    code: 'UND_ERR_CONNECT_TIMEOUT'
+```
+
+No status code, no response body. The connection never opened.
+
+## The first guess, and why it is wrong
+
+The first guess is that the partner is down, or that DNS, the name lookup inside the cluster, is broken. Your laptop still gets answers, so the partner is up. And the error names an attempted address, so the name was looked up before the connection failed.
+
+The real difference is where the call starts. Your laptop and the pod are two different machines on two different networks. The pod's packets carry a different source address, and they pass through rules your laptop's packets never meet.
+
+## How to find the real cause
+
+1. Repeat the call from inside the pod with `curl -v`, which prints each stage of the connection.
+
+   ```sh frame="terminal" title="From the pod"
+   kubectl exec -n shop deploy/shop-api -- \
+     curl -sv --connect-timeout 5 -o /dev/null https://rates.example.org/v1/quotes
+   ```
+
+   ```text
+   *   Trying 198.51.100.30:443...
+   curl: (28) Failed to connect to rates.example.org port 443 after 5002 ms: Timeout was reached
+   ```
+
+   Newer curl versions write `rates.example.org:443` in place of `port 443`. `Trying 198.51.100.30` shows DNS worked. Then nothing came back. A refused connection fails at once. A timeout means something on the way dropped the packets without a word, which is what firewalls and allowlists do.
+
+2. Compare the source addresses. Your laptop first.
+
+   ```sh frame="terminal" title="From your laptop"
+   curl -s https://checkip.amazonaws.com
+   ```
+
+   ```text
+   192.0.2.10
+   ```
+
+   Then from the node the pod runs on. `kubectl debug node/` starts a pod on the node's own network, which most network plugins leave out of network policies, and it leaves the VPC the same way the pod does.
+
+   ```sh frame="terminal" title="From the node"
+   kubectl debug node/ip-10-0-12-7 -it --image=curlimages/curl -- curl -s https://checkip.amazonaws.com
+   ```
+
+   ```text
+   Creating debugging pod node-debugger-ip-10-0-12-7-k4q8z with container debugger on node ip-10-0-12-7.
+   203.0.113.25
+   ```
+
+   The partner sees `192.0.2.10` from your laptop and `203.0.113.25` from the cluster, the address of the NAT gateway that translates the private addresses of the VPC's machines into a public one. The partner's sandbox only accepts addresses on its <Term id="allowlist">allowlist</Term>, and it holds `192.0.2.10`, the office address you signed up from. Delete the debugging pod when you are done.
+
+3. Check the egress rules inside the cluster. A <Term id="network-policy">NetworkPolicy</Term> can limit where pods may open connections to.
+
+   ```sh frame="terminal" title="List the policies"
+   kubectl get networkpolicy -n shop
+   ```
+
+   ```text
+   NAME                  POD-SELECTOR   AGE
+   allow-dns             <none>         41d
+   default-deny-egress   <none>         41d
+   shop-api-egress       app=shop-api   41d
+   ```
+
+   `<none>` means the policy selects every pod in the namespace. `default-deny-egress` blocks every outbound connection that no other policy allows. Read the one for `shop-api`.
+
+   ```sh frame="terminal" title="What shop-api may reach"
+   kubectl get networkpolicy shop-api-egress -n shop -o jsonpath='{.spec.egress}'
+   ```
+
+   ```json
+   [{"ports":[{"port":443,"protocol":"TCP"}],"to":[{"ipBlock":{"cidr":"198.51.100.20/32"}}]}]
+   ```
+
+   Only the payment partner at `198.51.100.20` is allowed. The rates API at `198.51.100.30` is not, so even a corrected partner allowlist would not help yet.
+
+## The fix
+
+Two things block the call, and you fix both.
+
+Send the partner the NAT gateway addresses, `203.0.113.25` and `203.0.113.26`, one per zone, and ask them to add both to the sandbox and production allowlists.
+
+Add the partner to the pod's egress rules.
+
+```yaml title="shop-api-egress.yaml"
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: shop-api-egress
+  namespace: shop
+spec:
+  podSelector:
+    matchLabels:
+      app: shop-api
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 198.51.100.20/32 # payments partner
+        - ipBlock:
+            cidr: 198.51.100.30/32 # rates partner
+      ports:
+        - protocol: TCP
+          port: 443
+```
+
+Apply it, then repeat step 1. You should see `Connected to rates.example.org` and a status line. A partner can move its API to new addresses, so ask them to tell you before they do.
+
+## Why it happened
+
+Your laptop's packets go straight out through the office router. The pod's packets pass two checks the laptop skips, and leave from another address.
+
+<Flow
+  title="The same call from a laptop and from a pod"
+  caption="The laptop reaches the partner from the office address. The pod's call must pass the network policy, then leaves through the NAT gateway with a different source address."
+  nodes={[
+    { id: 'laptop', label: 'Your laptop', detail: 'leaves as 192.0.2.10' },
+    { id: 'pod', label: 'shop-api pod', detail: '10.244.1.17', highlight: true },
+    { id: 'policy', label: 'Network policy', detail: 'egress rules' },
+    { id: 'nat', label: 'NAT gateway', detail: 'leaves as 203.0.113.25' },
+    { id: 'partner', label: 'rates.example.org', detail: 'allows 192.0.2.10 only' },
+  ]}
+  edges={[
+    { from: 'laptop', to: 'partner', label: 'allowed' },
+    { from: 'pod', to: 'policy' },
+    { from: 'policy', to: 'nat', label: 'only if a rule allows' },
+    { from: 'nat', to: 'partner', label: 'dropped' },
+  ]}
+  boundaries={[{ id: 'cluster', label: 'Kubernetes cluster', nodes: ['pod', 'policy'] }]}
+/>
+
+Both checks drop packets silently, so both show up as the same timeout. Testing from the node splits them. A call that fails from the node too is blocked outside the cluster, by the partner or the cloud network. A call that works from the node but not from the pod is blocked by the cluster's own rules.
+
+## Lessons behind this case
+
+- [Network policies](/kubernetes/network-policies/) covers default deny and egress rules.
+- [NAT gateways and egress IPs](/cloud/nat-gateways-and-egress-ips/) explains the address your pods leave from.
+- [IP allowlisting](/security/ip-allowlisting/) explains outbound allowlists and why the address must be static.
+- [Ingress and egress](/network/ingress-and-egress/) names the two directions of traffic.
+- [Connection errors](/operations/connection-errors/) explains what a timeout rules out, compared with a refused connection.
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'timeout-meaning',
+      question: 'A call from a pod fails with a connect timeout after `Trying 198.51.100.30:443`. What does that rule out?',
+      options: [
+        'A dropped packet on the way',
+        'A DNS failure, because the name already resolved to an address',
+        'A firewall',
+        'A missing network policy rule',
+      ],
+      answer: 1,
+      explanation: 'curl printed the address it tried, so DNS answered. A timeout after that points at something that drops packets, such as a firewall, an allowlist or a network policy.',
+    },
+    {
+      id: 'node-test',
+      question: 'The call times out from the pod but works from a debugging pod on the node\'s network. Where is the block?',
+      options: [
+        'In the cluster\'s network policies',
+        'At the partner\'s allowlist',
+        'In DNS',
+        'In the partner\'s TLS certificate',
+      ],
+      answer: 0,
+      explanation: 'The node leaves through the same NAT gateway as the pod, so the partner sees the same address. Most network plugins leave the node\'s own network out of network policies, so the policies are the difference.',
+    },
+    {
+      id: 'laptop-proves',
+      question: 'Why does a successful `curl` from your laptop prove little about the pod?',
+      options: [
+        'Laptops use HTTP/3',
+        'The laptop leaves from another address and skips the cluster\'s egress rules',
+        'curl ignores allowlists',
+        'Pods cannot use DNS',
+      ],
+      answer: 1,
+      explanation: 'A test only tells you about the path it took. The pod\'s path has its own source address and its own rules.',
+    },
+  ]}
+/>

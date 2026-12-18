@@ -16,7 +16,7 @@ import Quiz from '@components/Quiz.tsx';
 <FrontendTerms to="WebSockets and sendBeacon()">
   TCP feels like a WebSocket. You open it once, both sides send in order, and either side can close it. UDP feels like `navigator.sendBeacon()`. You fire off a message and never learn whether it arrived.
 
-  **Where it stops being true.** Both browser APIs run on a reliable transport underneath, TCP or, on an HTTP/3 site, QUIC. So the bytes of a `sendBeacon()` call get resent if a packet is lost, like any other request. The comparison is about how the API feels to use, not what carries the bytes.
+  **Where it stops being true.** Both browser APIs run on a reliable transport underneath, TCP or, on an HTTP/3 site, QUIC, a newer transport this lesson covers below. So the bytes of a `sendBeacon()` call get resent if a packet is lost, like any other request. The comparison is about how the API feels to use, not what carries the bytes.
 </FrontendTerms>
 
 ## How it works
@@ -38,8 +38,8 @@ TCP opens a connection with the <Term id="three-way-handshake">three-way handsha
   messages={[
     { from: 'client', to: 'server', label: 'SYN', note: 'The browser asks to open a connection and sends its starting sequence number. SYN is short for synchronize.' },
     { from: 'server', to: 'client', label: 'SYN-ACK', note: 'The server agrees. It sends its own starting sequence number and acknowledges the browser\'s.' },
-    { from: 'client', to: 'server', label: 'ACK', note: 'The browser acknowledges the server\'s number. The connection is open. One full round trip has passed.' },
-    { from: 'client', to: 'server', label: 'Request bytes', note: 'Now data can flow. With HTTPS, the TLS handshake comes first, then the HTTP request.' },
+    { from: 'client', to: 'server', label: 'ACK', note: 'The browser acknowledges the server\'s number. ACK is short for acknowledge. The connection is open. One full round trip has passed.' },
+    { from: 'client', to: 'server', label: 'Request bytes', note: 'Now data can flow. With HTTPS, the TLS handshake, which sets up encryption, comes first, then the HTTP request.' },
     { from: 'server', to: 'client', label: 'ACK and response bytes', note: 'The server acknowledges what it received and sends its reply. Any bytes that are not acknowledged in time get sent again.' },
   ]}
 />
@@ -52,12 +52,12 @@ Once open, TCP numbers every byte. The receiver acknowledges what it got, and th
 
 ### How a TCP connection ends
 
-A connection normally ends with FIN messages, where each side says it has finished sending. A <Term id="tcp-reset">TCP reset</Term> is different. It is a message with the RST flag, and it kills the connection at once.
+A connection normally ends with FIN messages, short for finish, where each side says it has finished sending. A <Term id="tcp-reset">TCP reset</Term> is different. It is a message with the RST flag, and it kills the connection at once.
 
 | What your program reports | What happened on the wire |
 |---|---|
 | Connection refused, `ECONNREFUSED` | The SYN reached the machine, and it replied with a reset because nothing listens on that port |
-| Connection reset, `ECONNRESET` | The connection was open, then a reset arrived. The server process died, or a proxy or NAT device dropped the connection |
+| Connection reset, `ECONNRESET` | The connection was open, then a reset arrived. The server process died, or a proxy or a NAT device, a box that rewrites addresses, dropped the connection |
 | Timed out, `ETIMEDOUT` | No reply came at all. Packets were dropped on the way |
 
 ### UDP
@@ -69,9 +69,9 @@ UDP has no handshake, no acknowledgements and no ordering. Each message, called 
 | Opens a connection first | Yes, with the handshake | No |
 | Resends lost data | Yes | No |
 | Keeps order | Yes | No |
-| Common uses | HTTP/1.1, HTTP/2, SSH, databases | DNS lookups, video calls, games, WireGuard VPNs, QUIC |
+| Common uses | HTTP/1.1, HTTP/2, SSH remote logins, databases | DNS lookups, video calls, games, WireGuard tunnels, QUIC |
 
-DNS uses UDP on port 53 because a lookup fits in one small message, and it falls back to TCP for large answers.
+DNS, the system that turns names into addresses, uses UDP on port 53 because a lookup fits in one small message, and it falls back to TCP for large answers.
 
 ### QUIC in one paragraph
 
@@ -119,7 +119,7 @@ ESTAB      0      0         192.168.1.20:52814   198.51.100.20:443
 TIME-WAIT  0      0         192.168.1.20:52790   198.51.100.20:443
 ```
 
-`ESTAB` is an open connection. `TIME-WAIT` is a connection that closed a moment ago. Your side keeps it for a short while so late packets from it cannot land in a new connection.
+`ESTAB` is an open connection. `TIME-WAIT` is a connection that closed a moment ago. The side that closed first keeps it for a short while so late packets from it cannot land in a new connection.
 
 ## When it breaks
 

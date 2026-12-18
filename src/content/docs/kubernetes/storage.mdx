@@ -23,7 +23,7 @@ Anything a container writes to its own filesystem is gone when the pod is replac
 
 There are three objects, and each answers a different question.
 
-- A <Term id="persistent-volume-claim">PersistentVolumeClaim</Term>, or PVC, is a request from the app. It says "I need 20 GiB that one node can write to". It lives in the app's [namespace](/kubernetes/namespaces/).
+- A <Term id="persistent-volume-claim">PersistentVolumeClaim</Term>, or PVC, is a request from the app. It says "I need 20 gibibytes that one node can write to", written as `20Gi`. It lives in the app's [namespace](/kubernetes/namespaces/).
 - A <Term id="persistent-volume">PersistentVolume</Term>, or PV, is a real piece of storage, such as one cloud disk, described as a cluster object. It belongs to the whole cluster, not to one namespace.
 - A <Term id="storage-class">StorageClass</Term> is a recipe for making PVs on demand. It names the driver that creates the disk and settings such as the disk type.
 
@@ -100,12 +100,12 @@ kubectl get pvc -n shop
 ```
 
 ```text
-NAME             STATUS    VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   AGE
-data-shop-db-0   Bound     pvc-5b1e2c4a-7f3d-4b8e-9a61-2d0c8e4f7a13   20Gi       RWO            standard       12d
-data-shop-db-1   Bound     pvc-9c3a7d21-0e5f-4c2b-8d74-6b1f3a9e2c58   20Gi       RWO            standard       12d
+NAME             STATUS    VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+data-shop-db-0   Bound     pvc-5b1e2c4a-7f3d-4b8e-9a61-2d0c8e4f7a13   20Gi       RWO            standard       <unset>                 12d
+data-shop-db-1   Bound     pvc-9c3a7d21-0e5f-4c2b-8d74-6b1f3a9e2c58   20Gi       RWO            standard       <unset>                 12d
 ```
 
-`Bound` with a volume name means a disk exists and is attached to this claim. A `Pending` claim has no disk yet. Recent kubectl versions also print a `VOLUMEATTRIBUTESCLASS` column.
+`Bound` with a volume name means a disk exists and is attached to this claim. A `Pending` claim has no disk yet. `VOLUMEATTRIBUTESCLASS` stays `<unset>` unless the claim names a class of disk settings, such as speed, that can change later. Clusters older than Kubernetes 1.29 do not print that column.
 
 ## When it breaks
 
@@ -113,8 +113,8 @@ data-shop-db-1   Bound     pvc-9c3a7d21-0e5f-4c2b-8d74-6b1f3a9e2c58   20Gi      
 |---|---|---|
 | PVC stays `Pending`, and its events say no storage class is set | No default StorageClass exists and the claim names none | `kubectl get storageclass`, then set `storageClassName` |
 | PVC stays `Pending`, and its events say it is waiting for the first consumer | Normal with `WaitForFirstConsumer`. The disk is made when a pod uses the claim | Create the pod. If the pod is Pending too, read its events |
-| Pod stays `Pending`, and its events mention a volume node affinity conflict | The disk lives in one zone and no node in that zone has room | Add capacity in that zone |
-| Pod is stuck in `ContainerCreating`, and its events mention a Multi-Attach error | An RWO disk is still attached to a node where an old pod ran | Make sure the old pod is gone, then wait for the detach |
+| Pod stays `Pending`, and its events say nodes `didn't match PersistentVolume's node affinity` | The disk lives in one zone and no node in that zone has room | Add capacity in that zone |
+| Pod is stuck in `ContainerCreating`, and a `FailedAttachVolume` event says `Waiting for detach` because the volume is already attached or used elsewhere. Clusters older than Kubernetes 1.35 call it a `Multi-Attach error` | An RWO disk is still attached to a node where an old pod ran | Make sure the old pod is gone, then wait for the detach |
 | Data disappeared after a cleanup | Someone deleted the PVC, and the reclaim policy was `Delete` | Restore from a backup. Use `Retain` for data you cannot lose |
 
 ## Words to know

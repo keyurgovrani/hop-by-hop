@@ -67,11 +67,11 @@ Each product picks a different starting point. Know the default before you add a
 
 "Ingress" also names things. In Kubernetes, an Ingress is an object that routes inbound HTTP requests to Services, covered in the [Ingress lesson](/kubernetes/ingress/). An "egress gateway" is a fixed exit point for outbound traffic. On a cloud bill, "data transfer out" or egress is the data that leaves the cloud, and providers usually charge for it while incoming data is free. When someone says "ingress", ask whether they mean the direction or the thing.
 
-The address the outside world sees on your egress traffic is rarely your server's own. A router or a NAT gateway swaps your <Term id="private-address">private address</Term> for a public one on the way out, which is <Term id="nat">NAT</Term>. That public address is what a partner puts on an <Term id="allowlist">allowlist</Term>.
+The address the outside world sees on your egress traffic is rarely your server's own. A router or a NAT gateway swaps your <Term id="private-address">private address</Term> for a public one on the way out, which is <Term id="nat">NAT</Term>, network address translation. That public address is what a partner puts on an <Term id="allowlist">allowlist</Term>.
 
 ## See it yourself
 
-On a Linux server, `ss` lists TCP connections. Each line shows which side is local and which side is the peer.
+On a Linux server, `ss` lists TCP connections. TCP, the Transmission Control Protocol, carries web traffic and most other connections. Each line shows which side is local and which side is the peer.
 
 ```sh frame="terminal" title="List TCP connections"
 ss -tan
@@ -112,13 +112,17 @@ aws ec2 describe-security-groups --group-ids <group-id> \
     "inbound": [
         {
             "port": 443,
-            "from": ["0.0.0.0/0"]
+            "from": [
+                "0.0.0.0/0"
+            ]
         }
     ],
     "outbound": [
         {
             "protocol": "-1",
-            "to": ["0.0.0.0/0"]
+            "to": [
+                "0.0.0.0/0"
+            ]
         }
     ]
 }
@@ -133,7 +137,7 @@ Anyone may open a connection to port 443. Outbound, protocol `-1` means every pr
 | A partner says their webhook calls to you time out | No inbound rule allows their addresses on your port | The inbound rules of the firewall or security group in front of your server |
 | Your server's call to a partner API times out, but the same `curl` works from your laptop | An outbound rule blocks the call, or the partner's allowlist lacks your egress address | Run `curl -v` from the server, then compare its egress address with what the partner allows |
 | Every outbound call from a pod fails right after someone added a NetworkPolicy | The policy lists `Egress` in `policyTypes` and does not allow DNS on port 53 | `kubectl get networkpolicy -n <namespace> -o yaml` and look for an egress rule to the cluster DNS |
-| Inbound port 443 is open, yet clients still hang | A stateless rule list, such as a cloud network ACL, also needs an outbound rule for the replies | The network ACL on the subnet, both directions |
+| Inbound port 443 is open, yet clients still hang | A stateless rule list, such as a cloud network ACL, or access control list, also needs an outbound rule for the replies | The network ACL on the subnet, both directions |
 
 ## Words to know
 

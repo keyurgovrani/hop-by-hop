@@ -1,0 +1,169 @@
+---
+title: Git works in the browser but not over SSH
+description: HTTPS and SSH leave your laptop by different paths and from different addresses, and only one of them is on the git host's allowlist.
+sidebar:
+  order: 8
+---
+
+import Flow from '@components/Flow.astro';
+import Term from '@components/Term.astro';
+import Quiz from '@components/Quiz.tsx';
+
+Your company keeps its code at `git.example.com`, and the admins serve its repositories only to addresses on an IP <Term id="allowlist">allowlist</Term>. You can browse every repository in the browser, but `git pull` over SSH, the Secure Shell protocol, fails in the terminal.
+
+## What you see
+
+```sh frame="terminal" title="Pull over SSH"
+git pull
+```
+
+```text
+ERROR: Your IP address 203.0.113.7 is not allowed to access this organization.
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+```
+
+The first line comes from the git host, and its wording varies from host to host. The last three lines are git's own, and git prints them for almost any failure on the remote side.
+
+## The first guess, and why it is wrong
+
+The first guess is the SSH key. "Correct access rights" sounds like a key problem, so people make a new key and add it to their account. The error stays.
+
+The key is fine, and the git host's own message says so. The host refused the address the request came from. The question is why the browser's requests come from an allowed address and the terminal's do not. If the error were `Connection timed out` instead, the network would be blocking port 22, which is a different problem covered in the SSH lesson.
+
+## How to find the real cause
+
+1. Check that the key works. `ssh -T` logs in without asking for a shell.
+
+   ```sh frame="terminal" title="Test the key"
+   ssh -T git@git.example.com
+   ```
+
+   ```text
+   Hi shop-dev! You've successfully authenticated, but this service does not provide shell access.
+   ```
+
+   The host knows you. The refusal comes later, when you ask for an organization's repository.
+
+2. See which way SSH goes. `-v` prints each step of the connection.
+
+   ```sh frame="terminal" title="Where SSH connects"
+   ssh -v -T git@git.example.com 2>&1 | grep -E 'Connecting to|Connection established'
+   ```
+
+   ```text
+   debug1: Connecting to git.example.com [192.0.2.30] port 22.
+   debug1: Connection established.
+   ```
+
+   SSH connected straight to the git host's address on port 22. It did not go through any proxy. Its packets leave through the office router, whose public address is `203.0.113.7`, the address in the error.
+
+3. See which way the browser goes. Open `https://checkip.amazonaws.com` in the browser, then ask the same service from the terminal.
+
+   ```text title="In the browser"
+   198.51.100.40
+   ```
+
+   ```sh frame="terminal" title="In the terminal"
+   curl -s https://checkip.amazonaws.com
+   ```
+
+   ```text
+   203.0.113.7
+   ```
+
+   The browser sends web traffic through the company's <Term id="secure-web-gateway">secure web gateway</Term>, and the gateway leaves from `198.51.100.40`. That is the address the admins allowlisted. The terminal does not read the browser's proxy settings, so it goes out directly.
+
+4. Prove it by sending git over HTTPS through the same gateway.
+
+   ```sh frame="terminal" title="HTTPS through the gateway"
+   git -c http.proxy=http://proxy.example.com:8080 ls-remote https://git.example.com/shop/shop-web.git HEAD
+   ```
+
+   ```text
+   3f9c2a1e8b7d6c5a4f3e2d1c0b9a8f7e6d5c4b3a	HEAD
+   ```
+
+   Same laptop, same repository, a different path, and it works.
+
+## The fix
+
+The admins want every request to come through an address they control. Pick the path that already does, and use it for git too.
+
+Switch the remote to HTTPS and send git's HTTPS traffic through the gateway. The `http.<url>.proxy` setting applies the proxy to that host only.
+
+```sh frame="terminal" title="Use HTTPS through the gateway"
+git remote set-url origin https://git.example.com/shop/shop-web.git
+git config --global http.https://git.example.com/.proxy http://proxy.example.com:8080
+```
+
+HTTPS needs a token in place of your SSH key. Store it in git's credential helper, never in the remote URL.
+
+The other choice is to ask the admins to add `203.0.113.7` too. That only works if the office has a static address, and it does nothing for anyone working from home, who would leave from a home address. Routing everyone through one gateway or one VPN keeps the allowlist to addresses the company owns.
+
+## Why it happened
+
+The browser and the terminal sit on the same laptop but take different roads out.
+
+<Flow
+  title="Two ways out of one laptop"
+  caption="Browser traffic goes through the secure web gateway and leaves from an allowlisted address. SSH goes straight out through the office router and leaves from another one."
+  nodes={[
+    { id: 'browser', label: 'Browser', detail: 'HTTPS' },
+    { id: 'gateway', label: 'Secure web gateway', detail: 'exit 198.51.100.40' },
+    { id: 'ssh', label: 'git over SSH', detail: 'port 22', highlight: true },
+    { id: 'router', label: 'Office router', detail: 'exit 203.0.113.7' },
+    { id: 'git', label: 'git.example.com', detail: 'allows 198.51.100.40' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'gateway' },
+    { from: 'gateway', to: 'git', label: 'allowed' },
+    { from: 'ssh', to: 'router' },
+    { from: 'router', to: 'git', label: 'refused' },
+  ]}
+  boundaries={[{ id: 'laptop', label: 'Your laptop', nodes: ['browser', 'ssh'] }]}
+/>
+
+A proxy setting belongs to one program or one protocol, not to the whole machine. The browser reads the system proxy settings for web traffic. SSH is not web traffic, and it reads none of them. Two protocols take two paths, and the git host sees two source addresses.
+
+That is also why only some people hit the error. Teammates who cloned over HTTPS send git through the gateway like the browser, so they never see it. At home, SSH leaves from your home address, which is not on the list either. The fix has to put git on the same path for everyone.
+
+## Lessons behind this case
+
+- [SSH and port forwarding](/network/ssh/) covers keys, `ssh -T`, and git over SSH versus HTTPS.
+- [Zero trust and secure web gateways](/security/secure-web-gateways/) explains traffic steering and why some traffic skips the proxy.
+- [IP allowlisting](/security/ip-allowlisting/) explains why an allowlist needs static, owned addresses.
+- [Forward and reverse proxies](/network/proxies/) explains the forward proxy the browser uses.
+- [API keys and access tokens](/identity/api-keys-and-access-tokens/) covers the token HTTPS needs.
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'key-or-address',
+      question: '`ssh -T` says you authenticated, but `git pull` is refused with your IP address in the message. What should you check?',
+      options: [
+        'Make a new SSH key',
+        'The address SSH leaves from, compared with the host\'s allowlist',
+        'The repository name',
+        'Your git version',
+      ],
+      answer: 1,
+      explanation: 'The key already worked. The host refused the source address, so find out which address SSH used and which ones the host allows.',
+    },
+    {
+      id: 'curl-browser',
+      question: 'The browser shows one public address and `curl` in the terminal shows another. Why?',
+      options: [
+        'curl uses IPv6',
+        'The browser goes through a proxy that the terminal does not use',
+        'The browser caches old addresses',
+        'checkip is wrong half the time',
+      ],
+      answer: 1,
+      explanation: 'Proxy settings belong to each program. The browser uses the gateway and leaves from its address, while curl goes straight out.',
+    },
+  ]}
+/>

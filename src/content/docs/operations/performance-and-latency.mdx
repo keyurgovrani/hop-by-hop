@@ -1,0 +1,202 @@
+---
+title: Performance and latency
+description: Where the time in a request goes, why round trips multiply, how HTTP/1.1 queues requests six at a time, and how to read a waterfall.
+sidebar:
+  order: 9
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Figure from '@components/Figure.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+A slow page is rarely slow because of one big thing. More often it is many small waits added up, and most of them are round trips: a message goes out, and nothing can happen until the reply comes back. This lesson shows where those waits come from, and why the same page can load in one second for one customer and eight seconds for another.
+
+<FrontendTerms to="the Network tab waterfall">
+  You have seen the waterfall: one bar per request, coloured by phase. Hover a bar and the Timing panel lists Queueing, DNS lookup, Initial connection, Waiting for server response and Content download. Everything in this lesson shows up as one of those phases.
+
+  **Where it stops being true.** Your waterfall shows your network. A customer behind a corporate proxy on another continent has a different round-trip time and maybe a different HTTP version, so their waterfall can look nothing like yours.
+</FrontendTerms>
+
+## How it works
+
+### Round trips
+
+The <Term id="round-trip-time">round-trip time</Term>, or RTT, is how long a message takes to reach the server and the reply to come back. It depends mostly on distance. A server in the same city might be 5 ms away. One on another continent might be 150 ms away, and no code change makes light travel faster.
+
+A fresh HTTPS request costs several round trips before the first byte of the answer arrives.
+
+<Sequence
+  client:visible
+  title="The round trips of a fresh HTTPS request"
+  caption="With TLS 1.3, a new connection costs about three round trips plus the server's own time before the first byte comes back. A reused connection skips the first two."
+  actors={[
+    { id: 'browser', label: 'Browser' },
+    { id: 'server', label: 'shop.example.com' },
+  ]}
+  messages={[
+    { from: 'browser', to: 'server', label: 'TCP SYN', note: 'Round trip 1 starts. The browser asks to open a TCP connection. A DNS lookup before this can add another round trip to the resolver.' },
+    { from: 'server', to: 'browser', label: 'SYN-ACK', note: 'Round trip 1 ends. The connection is open.' },
+    { from: 'browser', to: 'server', label: 'TLS ClientHello', note: 'Round trip 2 starts. The browser proposes encryption settings.' },
+    { from: 'server', to: 'browser', label: 'ServerHello, certificate', note: 'Round trip 2 ends. With TLS 1.3 the keys are agreed after one round trip.' },
+    { from: 'browser', to: 'server', label: 'GET /api/products', note: 'Round trip 3 starts. Now the real request goes out.' },
+    { from: 'server', to: 'browser', label: '200 OK, first byte', note: 'Round trip 3 ends after the server has done its work. This moment is the time to first byte.' },
+  ]}
+/>
+
+At 150 ms of RTT, those three round trips cost 450 ms before the server has done any work. <Term id="keep-alive">Keep-alive</Term> reuses an open connection, so later requests on it pay only the last round trip.
+
+### The six-connection limit
+
+An HTTP/1.1 connection carries one request at a time. The next request on it waits until the previous response has fully arrived. To work around this, browsers open up to about six connections to each host. Chrome's DevTools documentation names the limit: a request waits in Queueing when six TCP connections to the origin are already open, and the limit applies only to HTTP/1.0 and HTTP/1.1. This wait is <Term id="request-queueing">request queueing</Term>.
+
+<Term id="http-2">HTTP/2</Term> removes the limit, as the [HTTP lesson](/network/http/) explains. It sends many requests at once over one connection, which is called <Term id="multiplexing">multiplexing</Term>.
+
+<Figure title="Twelve files over HTTP/1.1 compared with HTTP/2" caption="Over HTTP/1.1 the browser runs six requests at a time, so twelve files take two rounds. Over HTTP/2 all twelve go out together on one connection.">
+  <svg viewBox="0 0 600 250" width="600" height="250">
+    <g>
+      <text class="hbh-text" x="10" y="18">HTTP/1.1, six connections</text>
+      <rect class="hbh-box" x="150" y="30" width="150" height="14" rx="2" />
+      <rect class="hbh-box" x="150" y="48" width="150" height="14" rx="2" />
+      <rect class="hbh-box" x="150" y="66" width="150" height="14" rx="2" />
+      <rect class="hbh-box" x="150" y="84" width="150" height="14" rx="2" />
+      <rect class="hbh-box" x="150" y="102" width="150" height="14" rx="2" />
+      <rect class="hbh-box" x="150" y="120" width="150" height="14" rx="2" />
+      <rect class="hbh-box hbh-box--accent" x="300" y="30" width="150" height="14" rx="2" />
+      <rect class="hbh-box hbh-box--accent" x="300" y="48" width="150" height="14" rx="2" />
+      <rect class="hbh-box hbh-box--accent" x="300" y="66" width="150" height="14" rx="2" />
+      <rect class="hbh-box hbh-box--accent" x="300" y="84" width="150" height="14" rx="2" />
+      <rect class="hbh-box hbh-box--accent" x="300" y="102" width="150" height="14" rx="2" />
+      <rect class="hbh-box hbh-box--accent" x="300" y="120" width="150" height="14" rx="2" />
+      <text class="hbh-text--muted" x="10" y="80">files 1 to 6, then</text>
+      <text class="hbh-text--muted" x="10" y="96">files 7 to 12 queue</text>
+      <text class="hbh-text" x="10" y="172">HTTP/2, one connection</text>
+      <rect class="hbh-box" x="150" y="182" width="150" height="40" rx="2" />
+      <text class="hbh-text--muted" x="225" y="207" text-anchor="middle">all 12 at once</text>
+      <path class="hbh-edge" d="M150 240h300" />
+      <text class="hbh-text--muted" x="150" y="236">0</text>
+      <text class="hbh-text--muted" x="450" y="236" text-anchor="end">2 rounds</text>
+    </g>
+  </svg>
+</Figure>
+
+### Why one customer is slow
+
+Most servers and CDNs speak HTTP/2, so you rarely see this queue yourself. But every proxy in the path decides the HTTP version for its own leg. If a customer's traffic passes through a forward proxy, an old load balancer or a TLS inspection box that only speaks HTTP/1.1, their browser falls back to six connections.
+
+Now the round-trip time multiplies the cost. Suppose a page loads 60 files and each takes one round trip.
+
+| Path | Rounds of requests | RTT | Waiting from round trips alone |
+|---|---|---|---|
+| HTTP/2, office near the server | 1 | 20 ms | about 20 ms |
+| HTTP/1.1 proxy, office near the server | 10, because 60 files over 6 connections | 20 ms | about 200 ms |
+| HTTP/1.1 proxy, office on another continent | 10 | 180 ms | about 1.8 s |
+
+Same page, same server. Only the path changed. The fix lives on the path: get the proxy to speak HTTP/2, serve the files from a CDN, a content delivery network with caches close to the customer, or ship fewer, larger files.
+
+### Reading a waterfall
+
+| Phase in DevTools | What the time means | What makes it long |
+|---|---|---|
+| Queueing or Stalled | The request waited before it could start | Six connections to the host already busy on HTTP/1.1, or higher-priority requests first |
+| DNS lookup | Resolving the name | A slow or distant resolver. Shown only when no cached answer exists |
+| Initial connection | TCP handshake, plus TLS negotiation | High RTT, or a new connection where a reused one would do |
+| Waiting for server response | <Term id="ttfb">Time to first byte</Term>: one round trip plus the server's work | A slow backend. Check the trace for that request |
+| Content download | Receiving the body | A large response or a slow link |
+
+Right-click the waterfall's column headers and turn on **Protocol**. It shows `h2`, `h3` or `http/1.1` for each request, which tells you at a glance whether a queue is possible.
+
+## See it yourself
+
+`curl -w` prints the timestamps of each phase, counted from the start.
+
+```sh frame="terminal" title="Split one request into phases"
+curl -s -o /dev/null -w 'dns %{time_namelookup}\nconnect %{time_connect}\ntls %{time_appconnect}\nfirst byte %{time_starttransfer}\ntotal %{time_total}\nversion %{http_version}\n' https://shop.example.com/
+```
+
+```text
+dns 0.012
+connect 0.093
+tls 0.176
+first byte 0.402
+total 0.415
+version 2
+```
+
+Subtract each line from the next. Connect minus DNS is 81 ms, one round trip for the TCP handshake, so the RTT is about 80 ms. TLS minus connect is 83 ms, one more round trip. First byte minus TLS is 226 ms: one round trip for the request plus about 145 ms of server work. `version 2` means HTTP/2.
+
+Force HTTP/1.1 to see whether the server still offers it.
+
+```sh frame="terminal" title="Check the protocol on each version"
+curl -s -o /dev/null -w '%{http_version}\n' --http1.1 https://shop.example.com/
+```
+
+```text
+1.1
+```
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| Long grey Queueing bars on many requests | HTTP/1.1 is in use and six connections are busy | The Protocol column, and every proxy on the customer's path |
+| Slow for one customer, fast for everyone else | Their path differs: distance, a proxy, or HTTP/1.1 | Their RTT and protocol from a HAR file, the export of a DevTools network recording, or a `curl -w` run on their network |
+| Long Initial connection on every request | Connections are not reused | Keep-alive settings, and whether requests go to many different hosts |
+| Long Waiting for server response | The backend is slow, not the network | The trace for that request |
+| Fast in DevTools, slow in a report | The report measures a different place or a cold cache | Where and how the report measures |
+
+## Words to know
+
+<Terms ids={['round-trip-time', 'latency', 'ttfb', 'request-queueing', 'keep-alive', 'http-2', 'multiplexing', 'head-of-line-blocking']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'rounds',
+      question: 'A page loads 36 files over HTTP/1.1 with six connections. Each file takes one round trip of 100 ms. About how long is spent waiting on round trips?',
+      options: ['100 ms', '600 ms', '3.6 s', '36 ms'],
+      answer: 1,
+      explanation: '36 files over 6 connections is 6 rounds. 6 rounds of 100 ms is about 600 ms.',
+    },
+    {
+      id: 'one-customer',
+      question: 'A dashboard is fast for most users but slow for one company. Their waterfall shows long Queueing bars and `http/1.1`. What is the likely cause?',
+      options: [
+        'The server is overloaded',
+        'A proxy on their path only speaks HTTP/1.1, so requests queue six at a time',
+        'Their DNS is broken',
+        'The CDN cache is empty',
+      ],
+      answer: 1,
+      explanation: 'Queueing plus http/1.1 points at the connection limit. Something on their path downgraded the protocol.',
+    },
+    {
+      id: 'ttfb-meaning',
+      question: 'Waiting for server response is 1.2 s and the RTT is 40 ms. Where is most of the time?',
+      options: ['DNS', 'The TCP handshake', 'The server doing work', 'Downloading the body'],
+      answer: 2,
+      explanation: 'That phase is one round trip plus server time. 40 ms of it is the network, so the rest is the server.',
+    },
+    {
+      id: 'reuse',
+      question: 'Why is a second request on a kept-alive connection faster than the first?',
+      options: [
+        'The server caches the response',
+        'It skips the TCP and TLS handshakes',
+        'It uses UDP',
+        'It skips DNS on the server',
+      ],
+      answer: 1,
+      explanation: 'The connection is already open and encrypted, so only the request round trip remains.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Network features reference, Chrome DevTools](https://developer.chrome.com/docs/devtools/network/reference) explains each timing phase, including the six-connection queue.
+- [Connection management in HTTP/1.x, MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Connection_management_in_HTTP_1.x) covers parallel connections, keep-alive and why HTTP/2 replaced domain sharding.
+- [Time to First Byte, web.dev](https://web.dev/articles/ttfb) explains what TTFB covers and how to measure it.

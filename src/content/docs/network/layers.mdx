@@ -12,25 +12,25 @@ import Figure from '@components/Figure.astro';
 import Quiz from '@components/Quiz.tsx';
 import LayerStack from '@components/widgets/LayerStack.tsx';
 
-Networking is split into layers. Each layer does one job and leans on the layer below it, so HTTP never has to care whether you are on Wi-Fi or a cable. You meet the layers by number, in phrases such as "a layer 4 load balancer" or "a layer 7 firewall", and the number tells you what that device can see.
+Networking is split into layers. Each layer does one job and leans on the layer below it, so HTTP, the protocol your browser speaks to web servers, never has to care whether you are on Wi-Fi or a cable. You meet the layers by number, in phrases such as "a layer 4 load balancer" or "a layer 7 firewall". A load balancer spreads requests across servers, and a firewall blocks unwanted traffic. The number tells you what that device can see.
 
 <FrontendTerms to="fetch()">
-  When you call `fetch('/api/cart', { method: 'POST', body })`, your code only builds the request. The browser turns it into HTTP text, the operating system hands that to TCP, TCP hands it to IP, and the Wi-Fi card sends it as radio signals. Each step wraps the one before it, the way your component sits inside a layout inside the app shell.
+  When you call `fetch('/api/cart', { method: 'POST', body })`, your code only builds the request. The browser turns it into HTTP text, and the operating system hands that to TCP, the protocol that delivers bytes in order. TCP hands it to IP, the protocol that addresses each packet, and the Wi-Fi card sends it as radio signals. Each step wraps the one before it, the way your component sits inside a layout inside the app shell.
 
   **Where it stops being true.** Components can reach up into context. Layers cannot. TCP never reads your JSON, and the Wi-Fi card never knows a URL was involved.
 </FrontendTerms>
 
 ## How it works
 
-There are two models, and you need both. The <Term id="osi-model">OSI model</Term> has seven layers. Nobody builds networks from it any more, but everybody uses its numbers. The <Term id="tcp-ip-model">TCP/IP model</Term> has four layers, and it is what the internet runs on. The table lines them up.
+There are two models, and you need both. The <Term id="osi-model">OSI model</Term>, short for Open Systems Interconnection, has seven layers. Nobody builds networks from it any more, but everybody uses its numbers. The <Term id="tcp-ip-model">TCP/IP model</Term>, named after its two main protocols, has four layers, and it is what the internet runs on. The table lines them up.
 
 | OSI layer | OSI name | TCP/IP layer | What it adds | Examples |
 |---|---|---|---|---|
-| 7 | Application | Application | The meaning of the message | HTTP, DNS, SSH |
-| 6 | Presentation | Application | Encoding and encryption | TLS is often placed here |
+| 7 | Application | Application | The meaning of the message | HTTP, DNS for name lookups, SSH for remote login |
+| 6 | Presentation | Application | Encoding and encryption | TLS, the encryption behind HTTPS, is often placed here |
 | 5 | Session | Application | Keeping a conversation going | Rarely named on its own |
-| 4 | Transport | Transport | Ports, and for TCP, delivery in order | TCP, UDP |
-| 3 | Network | Internet | IP addresses and routing | IP, ICMP |
+| 4 | Transport | Transport | Ports, and for TCP, delivery in order | TCP, and UDP, which sends single messages with no connection |
+| 3 | Network | Internet | IP addresses and routing | IP, and ICMP, the Internet Control Message Protocol that carries `ping` and error reports |
 | 2 | Data link | Link | Hardware addresses on one local network | Ethernet, Wi-Fi |
 | 1 | Physical | Link | Signals on a wire or over the air | Cables, radio |
 
@@ -38,7 +38,7 @@ Layers 5 and 6 rarely come up. When an engineer says "layer 3", "layer 4" or "la
 
 ### Encapsulation
 
-On the way out, each layer wraps what it got from the layer above in its own header. That wrapping is <Term id="encapsulation">encapsulation</Term>. TCP adds a header with ports. IP adds a header with addresses, and the result is a <Term id="packet">packet</Term>. Ethernet or Wi-Fi adds a header with MAC addresses, the hardware addresses built into each network card, for the next device on the local network. On the far side, each layer strips its own header and passes the rest up.
+On the way out, each layer wraps what it got from the layer above in its own header. That wrapping is <Term id="encapsulation">encapsulation</Term>. TCP adds a header with ports. IP adds a header with addresses, and the result is a <Term id="packet">packet</Term>. Ethernet or Wi-Fi adds a header with MAC addresses, short for media access control, the hardware addresses built into each network card, for the next device on the local network. On the far side, each layer strips its own header and passes the rest up.
 
 <Figure title="An HTTP request wrapped in three headers" caption="Each layer adds a header in front of what it was given. The names under the boxes say what each layer calls the whole bundle.">
   <svg viewBox="0 0 540 200" width="540" height="200">
@@ -74,9 +74,9 @@ A device can only make decisions about the layers it reads. This is the most use
 | Layer | Devices and services | What they can decide on | Tools that work here |
 |---|---|---|---|
 | 2 | Switches, Wi-Fi access points | Which local port or radio gets the frame | `ip link`, `arp` |
-| 3 | Routers, NAT gateways | Where the packet goes next, by IP address | `ping`, `traceroute`, `ip route` |
-| 4 | Layer 4 load balancers, most firewalls, cloud security groups | Allow, drop or forward by address and port | `nc`, `ss` |
-| 7 | Layer 7 load balancers, reverse proxies, CDNs, WAFs | Route or block by host, path, header or cookie | `curl -v`, browser DevTools |
+| 3 | Routers, and NAT gateways that rewrite addresses | Where the packet goes next, by IP address | `ping`, `traceroute`, `ip route` |
+| 4 | Layer 4 load balancers, most firewalls, cloud security groups, which are firewalls in a cloud | Allow, drop or forward by address and port | `nc`, `ss` |
+| 7 | Layer 7 load balancers, reverse proxies that take requests on behalf of servers, content delivery networks, web application firewalls | Route or block by host, path, header or cookie | `curl -v`, browser DevTools |
 
 A layer 4 load balancer sees `198.51.100.20:443` and nothing more. It cannot send `/api` to one backend and `/` to another, because the path lives at layer 7. A layer 7 load balancer can, but with HTTPS it must first decrypt the traffic, which means it holds the site's certificate. The [load balancers](/network/load-balancers/) and [TLS](/network/tls-and-certificates/) lessons pick this up.
 
@@ -128,7 +128,7 @@ If `ping` fails but `nc` succeeds, the server or a firewall drops ICMP, and the 
 |---|---|---|
 | `ping` works, but the HTTPS request times out | Something at layer 4 drops traffic to port 443, often a firewall or security group | `nc -vz <host> 443`, then the inbound rules for that port |
 | `nc` connects, but `curl` hangs or fails after `Connected` | The problem sits above TCP, in TLS or in the HTTP server | Read the `curl -v` lines after `Connected` to see which step stalled |
-| A layer 4 load balancer sends `/api` and `/` to the same backend | It cannot read paths. Routing by path needs layer 7 | Use a layer 7 load balancer or an Ingress for path rules |
+| A layer 4 load balancer sends `/api` and `/` to the same backend | It cannot read paths. Routing by path needs layer 7 | Use a layer 7 load balancer, or a Kubernetes Ingress, which routes HTTP by host and path |
 | Nothing works, and `ip link` shows the interface as `DOWN`, or macOS `ifconfig en0` shows `status: inactive` | The problem is at layer 1 or 2, the cable or the Wi-Fi link | Reconnect the cable or the Wi-Fi, then check the interface again |
 
 ## Words to know

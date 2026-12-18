@@ -1,0 +1,175 @@
+---
+title: GitOps
+description: Keeping a cluster's desired state in git and letting an agent make the cluster match it, with Argo CD and Flux as the two common tools.
+sidebar:
+  order: 6
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="gitops">GitOps</Term> is a way to run a cluster where a git repository holds the full description of what should be running, and an agent inside the cluster keeps the cluster matching it. Every change to production is a commit, so it gets a review, an author and an undo button. You meet GitOps when a deploy turns out to be a pull request that edits one line, an image tag, in a repository full of YAML.
+
+<FrontendTerms to="React state and the DOM">
+  In React you describe what the screen should show, and React changes the DOM until it matches. You never edit the DOM by hand, because React would overwrite you on the next render. GitOps does the same with a cluster. Git holds the description and the agent makes the cluster match it.
+
+  **Where it stops being true.** React re-renders in milliseconds and owns the DOM completely. A GitOps agent checks every few minutes, and the cluster still accepts direct edits from anyone with access. Whether the agent undoes those edits depends on how you set it up.
+</FrontendTerms>
+
+## How it works
+
+The OpenGitOps project lists four principles.
+
+1. **Declarative.** The system is described as the state you want, in files such as Kubernetes manifests or Helm values, not as steps to run.
+2. **Versioned and immutable.** That description lives in a store with full history, which in practice is git.
+3. **Pulled automatically.** An agent fetches the description itself. Nobody pushes into the cluster.
+4. **Continuously reconciled.** The agent keeps comparing the live cluster with the description and acts on any difference.
+
+The fourth principle is <Term id="reconciliation">reconciliation</Term>, the same loop Kubernetes controllers run. It also catches <Term id="configuration-drift">drift</Term>, which is any difference between the live system and its description. Drift appears when someone runs `kubectl edit` during an incident and forgets to put the change in git.
+
+Two tools do most GitOps on Kubernetes. Both run inside the cluster and both are open source projects of the Cloud Native Computing Foundation.
+
+| | <Term id="argo-cd">Argo CD</Term> | <Term id="flux">Flux</Term> |
+|---|---|---|
+| What you configure | An `Application` that points at a repository path and a target cluster | A source, such as a `GitRepository`, and a `Kustomization` or `HelmRelease` that applies it |
+| How you watch it | A web UI and the `argocd` CLI | The `flux` CLI and Kubernetes status fields |
+| Manual edits in the cluster | Reported as `OutOfSync`. Reverted only with `selfHeal: true` | Reverted at the next reconcile, every five minutes by default |
+
+Step through one change and one drift.
+
+<Sequence
+  client:visible
+  title="Argo CD applying a commit and undoing a manual edit"
+  caption="A merge changes the desired state. Later a manual edit drifts from it, and self-heal puts it back."
+  actors={[
+    { id: 'dev', label: 'Developer' },
+    { id: 'git', label: 'Deploy repository' },
+    { id: 'argo', label: 'Argo CD' },
+    { id: 'cluster', label: 'Cluster' },
+  ]}
+  messages={[
+    { from: 'dev', to: 'git', label: 'Merge: tag 8c41d2e', note: 'A reviewed pull request changes the image tag for shop-web. That commit is the deploy.' },
+    { from: 'argo', to: 'git', label: 'Fetch main', note: 'Argo CD polls the repository and sees a new commit. The cluster now differs from git, so the app is OutOfSync.' },
+    { from: 'argo', to: 'cluster', label: 'Apply manifests', note: 'Argo CD applies the new manifests. The Deployment rolls out the new image and the app becomes Synced.' },
+    { from: 'dev', to: 'cluster', label: 'kubectl scale --replicas=1', note: 'During an incident someone scales shop-web down by hand. The cluster has drifted from git.' },
+    { from: 'argo', to: 'cluster', label: 'Compare and revert', note: 'With selfHeal on, Argo CD sets replicas back to the value in git. Without it, the app only shows OutOfSync until someone acts.' },
+  ]}
+/>
+
+Most teams keep the manifests in a separate deploy repository, apart from the app code. The app pipeline builds an image and then opens a pull request, or pushes a commit, that changes the tag in the deploy repository. Keeping them apart means app commits do not trigger deploys by accident, and the deploy repository's history reads as a list of releases. Flux can also watch the registry for new tags and write the commit itself, using its image automation controllers.
+
+GitOps changes how you work during an incident. A `kubectl edit` is temporary, because the agent puts the old value back. The fix is a commit, and the commit is the record of what changed and why. To stop the agent for a moment, you pause it on purpose, with `flux suspend kustomization` or by turning off automated sync for one app in Argo CD.
+
+## See it yourself
+
+An Argo CD `Application` names the repository, the path inside it and the target. `automated` turns on automatic sync, `prune` deletes resources that were removed from git, and `selfHeal` reverts manual edits.
+
+```yaml title="apps/shop-web.yaml"
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shop-web
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/example-org/shop-deploy.git
+    targetRevision: main
+    path: apps/shop-web
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+```
+
+Now cause drift by hand and ask Argo CD what it sees. Suppose this app runs with `selfHeal: false`, so the edit stays.
+
+```sh frame="terminal" title="Drift a Deployment, then check the app"
+kubectl scale deployment/shop-web -n shop --replicas=1
+argocd app get shop-web
+```
+
+```text
+deployment.apps/shop-web scaled
+Name:               shop-web
+Server:             https://kubernetes.default.svc
+Namespace:          shop
+Repo:               https://github.com/example-org/shop-deploy.git
+Path:               apps/shop-web
+Sync Status:        OutOfSync from main (8c41d2e)
+Health Status:      Healthy
+
+GROUP  KIND        NAMESPACE  NAME      STATUS     HEALTH
+       Service     shop       shop-web  Synced     Healthy
+apps   Deployment  shop       shop-web  OutOfSync  Healthy
+```
+
+Only the Deployment is `OutOfSync`, because its replica count no longer matches git. `argocd app sync shop-web` puts it back. With `selfHeal: true`, Argo CD would have done that on its own.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A hotfix applied with `kubectl` disappears minutes later | The agent reverted it to match git | Commit the fix to the deploy repository, or pause sync on purpose |
+| An app stays `OutOfSync` after every sync | A controller or webhook in the cluster changes a field after Argo CD applies it | The diff for that resource in the Argo CD UI, then which field changes |
+| A merged change never reaches the cluster | The agent cannot fetch the repository, or it watches another branch or path | The app's `targetRevision` and `path`, then the agent's repository credentials |
+| A resource deleted from git still runs | Pruning is off | `prune: true` in the sync policy |
+
+## Words to know
+
+<Terms ids={['gitops', 'argo-cd', 'flux', 'reconciliation', 'configuration-drift', 'self-heal']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'hotfix-reverted',
+      question: 'During an incident you raise a memory limit with `kubectl edit`. Ten minutes later the pods crash again with the old limit. What happened?',
+      options: [
+        'Kubernetes ignores edits made with kubectl',
+        'The GitOps agent reverted the cluster to the value in git',
+        'The pods were rescheduled to another node',
+        'The edit only applied to one namespace',
+      ],
+      answer: 1,
+      explanation: 'With reverting turned on, git wins. Commit the new limit to the deploy repository so the agent applies it instead of undoing it.',
+    },
+    {
+      id: 'argo-default',
+      question: 'Argo CD has automated sync on and `selfHeal` off. Someone scales a Deployment by hand. What does Argo CD do?',
+      options: [
+        'Reverts it at once',
+        'Deletes the Deployment',
+        'Marks the app OutOfSync and leaves the change in place',
+        'Opens a pull request with the change',
+      ],
+      answer: 2,
+      explanation: 'Automated sync applies new commits. Undoing manual edits is a separate switch, `selfHeal`.',
+    },
+    {
+      id: 'deploy-is-commit',
+      question: 'In a GitOps setup, how do you roll production back to the previous version?',
+      options: [
+        'Run `kubectl rollout undo` and leave git alone',
+        'Revert the commit that changed the image tag in the deploy repository',
+        'Delete the agent',
+        'Push the old image again with a new tag',
+      ],
+      answer: 1,
+      explanation: 'Git is the source of truth. A `kubectl` rollback would be drift that the agent can undo. A revert commit changes the desired state itself.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [OpenGitOps](https://opengitops.dev/) states the four GitOps principles.
+- [Argo CD automated sync policy](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/) explains `automated`, `prune` and `selfHeal`.
+- [Flux core concepts](https://fluxcd.io/flux/concepts/) covers sources, Kustomizations and reconciliation.
+- [Argo CD declarative setup](https://argo-cd.readthedocs.io/en/stable/operator-manual/declarative-setup/) shows the full `Application` resource.

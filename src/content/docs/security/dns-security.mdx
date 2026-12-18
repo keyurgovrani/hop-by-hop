@@ -54,7 +54,7 @@ Your dev server on `localhost:5173` feels private. The browser's same-origin pol
 <Sequence
   client:visible
   title="A DNS rebinding attack on a local dev server"
-  caption="The origin stays rebind.example in the browser, so the same-origin policy allows the read."
+  caption="The origin stays http://rebind.example:5173 in the browser, so the same-origin policy allows the read."
   actors={[
     { id: 'browser', label: 'Your browser' },
     { id: 'dns', label: 'Attacker DNS' },
@@ -62,9 +62,9 @@ Your dev server on `localhost:5173` feels private. The browser's same-origin pol
     { id: 'dev', label: 'Dev server 127.0.0.1:5173' },
   ]}
   messages={[
-    { from: 'browser', to: 'dns', label: 'rebind.example?', note: 'You open a link to rebind.example. The attacker runs the DNS for that name.' },
+    { from: 'browser', to: 'dns', label: 'rebind.example?', note: 'You open a link to http://rebind.example:5173. The attacker runs the DNS for that name and serves the page on the same port as your dev server, because an origin includes the port.' },
     { from: 'dns', to: 'browser', label: '203.0.113.66, TTL 0', note: 'The answer has a time to live of zero, so the browser will ask again next time.' },
-    { from: 'browser', to: 'attacker', label: 'GET /', note: 'The page loads with a script that waits a moment, then fetches rebind.example:5173/src/main.ts.' },
+    { from: 'browser', to: 'attacker', label: 'GET /', note: 'The page loads with a script that waits a moment, then fetches /src/main.ts from its own origin, rebind.example:5173.' },
     { from: 'browser', to: 'dns', label: 'rebind.example?', note: 'The cached answer has expired, so the browser looks the name up again.' },
     { from: 'dns', to: 'browser', label: '127.0.0.1', note: 'This time the attacker answers with your loopback address.' },
     { from: 'browser', to: 'dev', label: 'GET /src/main.ts, Host: rebind.example:5173', note: 'The request goes to your dev server. If the server answers, the script reads your source code and sends it away.' },
@@ -140,7 +140,7 @@ The `RRSIG` record is the signature. The `ad` flag, for authenticated data, mean
 | An old subdomain shows content nobody on the team made | A dangling record was taken over | `dig` the CNAME, then remove the record before anything else |
 | A CNAME target returns `NXDOMAIN` | The record is dangling | Whether the service behind it still exists, then delete the record |
 | The dev server answers `Blocked request. This host ("shop.local.example") is not allowed.` | Vite's host check refused an unknown `Host` | Add the name to `server.allowedHosts`, never `true` |
-| Lookups fail with `SERVFAIL` on one validating resolver only | The zone's DNSSEC signatures are broken or expired | `dig +dnssec` and the signature dates in the `RRSIG` record |
+| Lookups fail with `SERVFAIL`, the resolver's "server failure" answer, on one validating resolver only | The zone's DNSSEC signatures are broken or expired | `dig +dnssec` and the signature dates in the `RRSIG` record |
 
 ## Words to know
 
