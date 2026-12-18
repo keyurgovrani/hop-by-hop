@@ -106,7 +106,7 @@ function TraceSection({ trace, valid }: { trace: Trace; valid: boolean }) {
           Send a request
         </Button>
         <p role="status" aria-live="polite" className={cn('font-semibold', !valid && 'text-destructive')}>
-          {valid ? outcome : 'Fix the port marked in red. The path shows the last numbers that were valid.'}
+          {valid ? outcome : 'Fix the port marked in red. Its step still shows the last valid number.'}
         </p>
       </div>
       <div className="mt-4">
@@ -140,25 +140,27 @@ export default function PortMapping() {
           <p className="mb-2 text-muted-foreground">Change the two numbers in the command. The host port is the one you type in the browser.</p>
           <div className="flex flex-wrap items-center gap-2 rounded-md border bg-background p-3 font-mono">
             <span>docker run -p</span>
-            <Input
-              aria-label="Host port"
-              value={docker.texts.hostPort}
-              inputMode="numeric"
-              autoComplete="off"
-              aria-invalid={!docker.parsed.hostPort.ok}
-              onChange={(event) => docker.setText({ key: 'hostPort', text: event.target.value })}
-              className="w-24"
-            />
-            <span aria-hidden="true">:</span>
-            <Input
-              aria-label="Container port"
-              value={docker.texts.containerPort}
-              inputMode="numeric"
-              autoComplete="off"
-              aria-invalid={!docker.parsed.containerPort.ok}
-              onChange={(event) => docker.setText({ key: 'containerPort', text: event.target.value })}
-              className="w-24"
-            />
+            <span className="inline-flex items-center gap-2">
+              <Input
+                aria-label="Host port"
+                value={docker.texts.hostPort}
+                inputMode="numeric"
+                autoComplete="off"
+                aria-invalid={!docker.parsed.hostPort.ok}
+                onChange={(event) => docker.setText({ key: 'hostPort', text: event.target.value })}
+                className="w-24"
+              />
+              <span aria-hidden="true">:</span>
+              <Input
+                aria-label="Container port"
+                value={docker.texts.containerPort}
+                inputMode="numeric"
+                autoComplete="off"
+                aria-invalid={!docker.parsed.containerPort.ok}
+                onChange={(event) => docker.setText({ key: 'containerPort', text: event.target.value })}
+                className="w-24"
+              />
+            </span>
             <span>shop-web</span>
           </div>
           {_map(dockerProblems, ([name, parse]) => (
