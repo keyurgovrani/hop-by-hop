@@ -19,6 +19,11 @@ export function matchesQuery({ haystack, query }: { haystack: string; query: str
   return _every(_compact(_toLower(query).split(/\s+/)), (word) => _includes(lowered, word));
 }
 
+// How many of a group's entries match the query. The jump list shows this instead of the group total.
+export function countMatches({ haystacks, query }: { haystacks: readonly string[]; query: string }): number {
+  return _filter(haystacks, (haystack) => matchesQuery({ haystack, query })).length;
+}
+
 // True when the command's lines appear back to back in the lesson. Leading
 // whitespace is ignored, because lessons indent code inside lists.
 export function lessonHasCommand({ command, lessonText }: { command: string; lessonText: string }): boolean {
