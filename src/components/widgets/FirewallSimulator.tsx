@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowDown, ArrowUp, Plus, RotateCcw, Send, X } from 'lucide-react';
 import _map from 'lodash/map';
 import _reject from 'lodash/reject';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,6 +31,7 @@ import {
 } from '@lib/net/firewall';
 import { NetMotion, useTransition } from './shared/net/motion';
 import { Tip } from './shared/net/Tip';
+import { VerdictBadge } from './shared/net/VerdictBadge';
 
 interface PacketForm {
   direction: Direction;
@@ -423,14 +423,14 @@ export default function FirewallSimulator() {
               <p className="mb-2 text-sm text-muted-foreground">{describePacket(sent.packet)}</p>
               <ul className="grid gap-2">
                 <li className="flex flex-wrap items-start gap-2 leading-snug">
-                  <Badge variant={exchange.request.action === 'allow' ? 'default' : 'destructive'}>Request {exchange.request.action === 'allow' ? 'allowed' : 'denied'}</Badge>
+                  <VerdictBadge allowed={exchange.request.action === 'allow'}>Request {exchange.request.action === 'allow' ? 'allowed' : 'denied'}</VerdictBadge>
                   <span className="min-w-0 flex-1 basis-60">{explanation.request}</span>
                 </li>
                 {exchange.reply && explanation.reply && (
                   <li className="flex flex-wrap items-start gap-2 leading-snug">
-                    <Badge variant={exchange.reply.decision.action === 'allow' ? 'default' : 'destructive'}>
+                    <VerdictBadge allowed={exchange.reply.decision.action === 'allow'}>
                       Reply {exchange.reply.decision.action === 'allow' ? 'allowed' : 'denied'}
-                    </Badge>
+                    </VerdictBadge>
                     <span className="min-w-0 flex-1 basis-60">{explanation.reply}</span>
                   </li>
                 )}

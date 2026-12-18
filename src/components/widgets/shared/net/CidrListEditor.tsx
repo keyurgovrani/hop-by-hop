@@ -33,7 +33,7 @@ export function CidrListEditor({ entries, onChange, itemLabel, matches }: CidrLi
 
   return (
     <div>
-      <ul className="grid gap-2">
+      <ul className="grid list-none gap-2">
         {_map(entries, (entry, index) => {
           const parsed = parseCidr(entry);
           const message = !parsed.ok && !_isEmpty(entry.trim()) ? parsed.error.message : null;
