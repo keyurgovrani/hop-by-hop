@@ -40,7 +40,7 @@ describe('describeReach', () => {
   it('follows the Service ports the reader changes', () => {
     const { outside } = describeReach({ type: 'NodePort', service: { ...SHOP_API, port: 8000, targetPort: 9000, nodePort: 31000 } });
     expect(outside.calls).toBe('192.0.2.11:31000');
-    expect(_map(outside.hops, 'address')).toEqual(['192.0.2.11:31000', '10.96.0.20:8000', '10.244.1.5:9000']);
+    expect(_map(outside.hops, 'address')).toEqual(['192.0.2.11:31000', 'shop-api', '10.244.1.5:9000']);
   });
 });
 

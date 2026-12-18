@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import _findIndex from 'lodash/findIndex';
@@ -70,29 +70,32 @@ interface RuleRowProps {
   rule: IngressRule;
   number: number;
   status: 'winner' | 'loser' | 'none';
+  /** Shared by every row, so the bar slides to whichever row wins. Unique per widget. */
+  markerId: string;
   autoFocus: boolean;
   onChange: (patch: Partial<IngressRule>) => void;
   onRemove: () => void;
 }
 
-function RuleRow({ rule, number, status, autoFocus, onChange, onRemove }: RuleRowProps) {
+function RuleRow({ rule, number, status, markerId, autoFocus, onChange, onRemove }: RuleRowProps) {
+  const rowId = useId();
   const transition = useAnswerTransition();
   const problems = validateRule(rule);
   const fieldClass = 'min-w-0';
   const labelClass = 'mb-1 text-muted-foreground md:sr-only';
   return (
     <li className="relative border-b py-3 pl-4 last:border-b-0">
-      {status === 'winner' && <motion.span layoutId="ingress-match" transition={transition} className="absolute inset-y-0 left-0 w-1 bg-primary" aria-hidden="true" />}
+      {status === 'winner' && <motion.span layoutId={markerId} transition={transition} className="absolute inset-y-0 left-0 w-1 bg-primary" aria-hidden="true" />}
       <fieldset aria-label={`Rule ${number}`} className="grid min-w-0 gap-2 md:grid-cols-[1.5rem_minmax(0,1.5fr)_minmax(0,1fr)_7rem_9rem_auto] md:items-start">
         <span className="hidden pt-2 font-semibold md:block" aria-hidden="true">
           {number}
         </span>
         <div className={fieldClass}>
-          <Label htmlFor={`${rule.id}-host`} className={labelClass}>
+          <Label htmlFor={`${rowId}-host`} className={labelClass}>
             Rule {number} host
           </Label>
           <Input
-            id={`${rule.id}-host`}
+            id={`${rowId}-host`}
             value={rule.host}
             placeholder="any host"
             autoFocus={autoFocus}
@@ -100,32 +103,32 @@ function RuleRow({ rule, number, status, autoFocus, onChange, onRemove }: RuleRo
             autoComplete="off"
             autoCapitalize="none"
             aria-invalid={problems.host}
-            aria-describedby={problems.host ? `${rule.id}-host-problem` : undefined}
+            aria-describedby={problems.host ? `${rowId}-host-problem` : undefined}
             onChange={(event) => onChange({ host: event.target.value })}
           />
         </div>
         <div className={fieldClass}>
-          <Label htmlFor={`${rule.id}-path`} className={labelClass}>
+          <Label htmlFor={`${rowId}-path`} className={labelClass}>
             Rule {number} path
           </Label>
           <Input
-            id={`${rule.id}-path`}
+            id={`${rowId}-path`}
             value={rule.path}
             placeholder="/path"
             spellCheck={false}
             autoComplete="off"
             autoCapitalize="none"
             aria-invalid={problems.path}
-            aria-describedby={problems.path ? `${rule.id}-path-problem` : undefined}
+            aria-describedby={problems.path ? `${rowId}-path-problem` : undefined}
             onChange={(event) => onChange({ path: event.target.value })}
           />
         </div>
         <div className={fieldClass}>
-          <Label htmlFor={`${rule.id}-type`} className={labelClass}>
+          <Label htmlFor={`${rowId}-type`} className={labelClass}>
             Rule {number} path type
           </Label>
           <Select value={rule.pathType} onValueChange={(pathType) => onChange({ pathType: pathType as PathType })}>
-            <SelectTrigger id={`${rule.id}-type`} className="w-full">
+            <SelectTrigger id={`${rowId}-type`} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -138,11 +141,11 @@ function RuleRow({ rule, number, status, autoFocus, onChange, onRemove }: RuleRo
           </Select>
         </div>
         <div className={fieldClass}>
-          <Label htmlFor={`${rule.id}-service`} className={labelClass}>
+          <Label htmlFor={`${rowId}-service`} className={labelClass}>
             Rule {number} Service
           </Label>
           <Select value={rule.service} onValueChange={(service) => onChange({ service: service as ServiceName })}>
-            <SelectTrigger id={`${rule.id}-service`} className="w-full">
+            <SelectTrigger id={`${rowId}-service`} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -159,13 +162,13 @@ function RuleRow({ rule, number, status, autoFocus, onChange, onRemove }: RuleRo
         </Button>
       </fieldset>
       {problems.host && (
-        <p id={`${rule.id}-host-problem`} className="mt-1 text-destructive">
-          Rule {number} is skipped. A host is a name like shop.example.com or *.example.com.
+        <p id={`${rowId}-host-problem`} className="mt-1 text-destructive">
+          Rule {number} is skipped. A host is a name like shop.example.com or *.example.com, not an IP address.
         </p>
       )}
       {problems.path && (
-        <p id={`${rule.id}-path-problem`} className="mt-1 text-destructive">
-          Rule {number} is skipped. A path has to start with a slash.
+        <p id={`${rowId}-path-problem`} className="mt-1 text-destructive">
+          Rule {number} is skipped. A path starts with a slash and has no //, /./ or /../ in it.
         </p>
       )}
       {status !== 'none' && (
@@ -178,6 +181,9 @@ function RuleRow({ rule, number, status, autoFocus, onChange, onRemove }: RuleRo
 }
 
 export default function IngressRouter() {
+  const baseId = useId();
+  const urlId = `${baseId}-url`;
+  const resultId = `${baseId}-result`;
   const nextId = useRef(STARTER_RULES.length);
   const [rules, setRules] = useState<IngressRule[]>(STARTER_RULES);
   const [url, setUrl] = useState('shop.example.com/api/orders');
@@ -190,7 +196,7 @@ export default function IngressRouter() {
   const result = request.ok && match ? describeMatch({ match, request, rules }) : undefined;
   const matchedIds = _map(match?.matched, 'id');
 
-  const updateRule = (id: string, patch: Partial<IngressRule>) => setRules(_map(rules, (rule) => (rule.id === id ? { ...rule, ...patch } : rule)));
+  const updateRule = ({ id, patch }: { id: string; patch: Partial<IngressRule> }) => setRules(_map(rules, (rule) => (rule.id === id ? { ...rule, ...patch } : rule)));
   const addRule = () => {
     nextId.current += 1;
     const id = `rule-${nextId.current}`;
@@ -205,23 +211,23 @@ export default function IngressRouter() {
   return (
     <WidgetPanel title="Ingress router" description="Edit the rules, then type a URL to see which rule and Service get the request.">
       <div>
-        <Label htmlFor="ingress-url" className="mb-1">
+        <Label htmlFor={urlId} className="mb-1">
           Request URL
         </Label>
         <Input
-          id="ingress-url"
+          id={urlId}
           value={url}
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="none"
           aria-invalid={!request.ok}
-          aria-describedby="ingress-result"
+          aria-describedby={resultId}
           onChange={(event) => setUrl(event.target.value)}
           className="font-mono"
         />
       </div>
 
-      <div id="ingress-result" role="status" aria-live="polite" className={cn('mt-3 border-l-4 bg-background px-4 py-3 leading-snug', request.ok ? 'border-primary' : 'border-destructive')}>
+      <div id={resultId} role="status" aria-live="polite" className={cn('mt-3 border-l-4 bg-background px-4 py-3 leading-snug', request.ok ? 'border-primary' : 'border-destructive')}>
         {result ? (
           <>
             <p className="font-semibold">{result.headline}</p>
@@ -252,8 +258,9 @@ export default function IngressRouter() {
               key={rule.id}
               rule={rule}
               number={index + 1}
+              markerId={`${baseId}-match`}
               status={match?.winner?.id === rule.id ? 'winner' : _includes(matchedIds, rule.id) ? 'loser' : 'none'}
-              onChange={(patch) => updateRule(rule.id, patch)}
+              onChange={(patch) => updateRule({ id: rule.id, patch })}
               autoFocus={rule.id === addedId}
               onRemove={() => removeRule(rule)}
             />

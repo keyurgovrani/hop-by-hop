@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Play, RotateCcw, Pause, SkipForward } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import _filter from 'lodash/filter';
@@ -90,7 +90,6 @@ export default function RolloutStrategies() {
   const [strategy, setStrategy] = useState<Strategy>('rolling');
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const resetButton = useRef<HTMLButtonElement>(null);
 
   const steps = buildRollout({ strategy });
   const step = steps[stepIndex];
@@ -112,11 +111,7 @@ export default function RolloutStrategies() {
     setPlaying(false);
   };
 
-  const stepForward = () => {
-    setStepIndex(clampStep({ step: stepIndex + 1, total: steps.length }));
-    // Step turns off on the last step, so keyboard focus moves to a button that still works.
-    if (stepIndex + 1 === steps.length - 1) resetButton.current?.focus();
-  };
+  const stepForward = () => setStepIndex(clampStep({ step: stepIndex + 1, total: steps.length }));
 
   const togglePlay = () => {
     if (atEnd) setStepIndex(0);
@@ -151,11 +146,12 @@ export default function RolloutStrategies() {
           <PlayIcon aria-hidden="true" />
           {playLabel}
         </Button>
-        <Button size="sm" variant="outline" onClick={stepForward} disabled={atEnd}>
+        {/* aria-disabled keeps Step focusable, so focus is not lost when the last step arrives. */}
+        <Button size="sm" variant="outline" onClick={stepForward} aria-disabled={atEnd} className="aria-disabled:pointer-events-none aria-disabled:opacity-50">
           <SkipForward aria-hidden="true" />
           Step
         </Button>
-        <Button ref={resetButton} size="sm" variant="outline" onClick={reset}>
+        <Button size="sm" variant="outline" onClick={reset}>
           <RotateCcw aria-hidden="true" />
           Reset
         </Button>

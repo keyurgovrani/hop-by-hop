@@ -63,7 +63,9 @@ export function describeReach({ type, service }: { type: ServiceType; service: S
   const nodeHop = { label: 'Node port', address: `${firstNode.ip}:${service.nodePort}` };
   const balancerHop = { label: 'Load balancer', address: `${TOPOLOGY.loadBalancerIp}:${service.port}` };
 
-  const outsideHops = [...(loadBalancer ? [balancerHop] : []), ...(nodePort ? [nodeHop] : []), serviceHop, podHop];
+  // kube-proxy turns nodeIP:nodePort straight into podIP:targetPort, so the ClusterIP never appears on this route.
+  const outsideServiceHop = { label: 'Service', address: service.name };
+  const outsideHops = [...(loadBalancer ? [balancerHop] : []), ...(nodePort ? [nodeHop] : []), outsideServiceHop, podHop];
   const outsideCalls = loadBalancer ? balancerHop.address : nodeHop.address;
 
   return {

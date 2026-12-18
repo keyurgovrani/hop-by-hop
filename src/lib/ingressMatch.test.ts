@@ -67,6 +67,13 @@ describe('precedence between rules', () => {
     expect(match.reason).toBe('longest-path');
   });
 
+  it('compares paths by element, so Exact /foo beats Prefix /foo/ for /foo', () => {
+    const rules = [rule('/foo/', 'Prefix', 'shop-web'), rule('/foo', 'Exact', 'checkout')];
+    const match = route({ rules, url: 'shop.example.com/foo' });
+    expect(match.backend.service).toBe('checkout');
+    expect(match.reason).toBe('exact-over-prefix');
+  });
+
   it('prefers Exact over Prefix at the same path, in either list order', () => {
     const exactFirst = route({ rules: [rule('/foo', 'Exact', 'shop-api'), rule('/foo', 'Prefix', 'shop-web')], url: 'shop.example.com/foo' });
     const prefixFirst = route({ rules: [rule('/foo', 'Prefix', 'shop-web'), rule('/foo', 'Exact', 'shop-api')], url: 'shop.example.com/foo' });
@@ -169,6 +176,7 @@ describe('parseRequestUrl', () => {
     ['sh*p.example.com/x', 'invalid'],
     ['http://', 'invalid'],
     ['shop.example.com:notaport/x', 'invalid'],
+    ['*.example.com/', 'invalid'],
   ])('refuses %j', (text, problem) => {
     expect(parseRequestUrl(text)).toEqual({ ok: false, problem });
   });
@@ -182,6 +190,20 @@ describe('validateRule and skipped rules', () => {
     expect(validateRule(rule('/', 'Prefix', 'shop-web', 'not a host'))).toEqual({ host: true, path: false });
     expect(validateRule(rule('/', 'Prefix', 'shop-web', '*.example.com'))).toEqual({ host: false, path: false });
     expect(validateRule(rule('/', 'Prefix', 'shop-web', ''))).toEqual({ host: false, path: false });
+  });
+
+  it.each(['//foo', '/a//b', '/a/./b', '/a/../b', '/a/.', '/a/..', '/%2f', '/a%2Fb'])('flags the path %j that the API server refuses', (path) => {
+    expect(validateRule(rule(path, 'Prefix')).path).toBe(true);
+  });
+
+  it.each(['/', '/api/v1', '/.well-known/x', '/a.b/c..d', '/a/b/'])('accepts the path %j', (path) => {
+    expect(validateRule(rule(path, 'Prefix')).path).toBe(false);
+  });
+
+  it('flags an IP address and a label longer than 63 characters as a host', () => {
+    expect(validateRule(rule('/', 'Prefix', 'shop-web', '198.51.100.7')).host).toBe(true);
+    expect(validateRule(rule('/', 'Prefix', 'shop-web', `${'a'.repeat(64)}.example.com`)).host).toBe(true);
+    expect(validateRule(rule('/', 'Prefix', 'shop-web', `${'a'.repeat(63)}.example.com`)).host).toBe(false);
   });
 
   it('does not match or write a rule the API server would reject', () => {

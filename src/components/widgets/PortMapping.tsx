@@ -123,9 +123,10 @@ export default function PortMapping() {
     limits: { nodePort: NODE_PORT, port: ANY_PORT, targetPort: ANY_PORT, appPort: ANY_PORT },
   });
 
+  const dockerErrorId = useId();
   const dockerProblems = _compact([
-    docker.parsed.hostPort.ok ? undefined : ['Host port', docker.parsed.hostPort] as const,
-    docker.parsed.containerPort.ok ? undefined : ['Container port', docker.parsed.containerPort] as const,
+    docker.parsed.hostPort.ok ? undefined : (['hostPort', 'Host port', docker.parsed.hostPort] as const),
+    docker.parsed.containerPort.ok ? undefined : (['containerPort', 'Container port', docker.parsed.containerPort] as const),
   ]);
 
   return (
@@ -147,6 +148,7 @@ export default function PortMapping() {
                 inputMode="numeric"
                 autoComplete="off"
                 aria-invalid={!docker.parsed.hostPort.ok}
+                aria-describedby={docker.parsed.hostPort.ok ? undefined : `${dockerErrorId}-hostPort`}
                 onChange={(event) => docker.setText({ key: 'hostPort', text: event.target.value })}
                 className="w-24"
               />
@@ -157,14 +159,15 @@ export default function PortMapping() {
                 inputMode="numeric"
                 autoComplete="off"
                 aria-invalid={!docker.parsed.containerPort.ok}
+                aria-describedby={docker.parsed.containerPort.ok ? undefined : `${dockerErrorId}-containerPort`}
                 onChange={(event) => docker.setText({ key: 'containerPort', text: event.target.value })}
                 className="w-24"
               />
             </span>
             <span>shop-web</span>
           </div>
-          {_map(dockerProblems, ([name, parse]) => (
-            <p key={name} className="mt-1 text-destructive">
+          {_map(dockerProblems, ([key, name, parse]) => (
+            <p key={key} id={`${dockerErrorId}-${key}`} className="mt-1 text-destructive">
               {name}: {PROBLEM_TEXT[problemOf(parse)!](ANY_PORT)}
             </p>
           ))}

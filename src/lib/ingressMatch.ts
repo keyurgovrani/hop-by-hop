@@ -70,16 +70,20 @@ export type ParsedRequest = { ok: true; host: string; path: string } | { ok: fal
 const HOST_RANK_ORDER: Record<HostRank, number> = { exact: 2, wildcard: 1, any: 0 };
 
 const HOST_LABEL = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
+const IPV4_ADDRESS = /^\d+(\.\d+){3}$/;
+// The API server refuses these in a path: empty, dot and dot-dot elements, an encoded slash.
+const BAD_PATH_PART = /\/\/|\/\.\.?(\/|$)|%2f/i;
 
 const normalizeHost = (host: string) => host.trim().toLowerCase();
 
 function isValidHost(host: string): boolean {
   const name = host.startsWith('*.') ? host.slice(2) : host;
-  return host === '' || (name.length <= 253 && _every(name.split('.'), (label) => HOST_LABEL.test(label)));
+  return host === '' || (name.length <= 253 && _every(name.split('.'), (label) => label.length <= 63 && HOST_LABEL.test(label)));
 }
 
 export function validateRule(rule: IngressRule): { host: boolean; path: boolean } {
-  return { host: !isValidHost(normalizeHost(rule.host)), path: !rule.path.startsWith('/') };
+  const host = normalizeHost(rule.host);
+  return { host: !isValidHost(host) || IPV4_ADDRESS.test(host), path: !rule.path.startsWith('/') || BAD_PATH_PART.test(rule.path) };
 }
 
 // The API server rejects a bad rule, so the widget skips it for matching and for the manifest.
@@ -100,7 +104,7 @@ export function parseRequestUrl(text: string): ParsedRequest {
     const url = new URL(withScheme);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return { ok: false, problem: 'invalid' };
     // Browsers and Node disagree about spaces in a host, so the host gets its own check.
-    if (url.hostname === '' || !isValidHost(url.hostname)) return { ok: false, problem: 'invalid' };
+    if (url.hostname === '' || url.hostname.startsWith('*') || !isValidHost(url.hostname)) return { ok: false, problem: 'invalid' };
     // hostname is lower case and has no port. pathname has no query or fragment.
     return { ok: true, host: url.hostname, path: url.pathname };
   } catch {
@@ -145,22 +149,25 @@ export function matchIngress({ rules, host, path }: { rules: IngressRule[]; host
   if (!best) return toDefault({ reason: 'no-host' });
 
   const inBestHost = _map(_filter(hostMatches, { rank: best.rank }), 'rule');
-  // Longest path first. Exact beats Prefix at the same length. The sort is stable, so list order breaks a tie.
+  // Matching works element by element, so the path with more elements wins. Exact beats Prefix at the same
+  // element count. A trailing slash only breaks what is left. The sort is stable, so list order breaks a tie.
   const matched = _orderBy(
     _filter(inBestHost, (rule) => pathMatches({ rule, requestPath: path })),
-    [(rule) => rule.path.length, (rule) => (rule.pathType === 'Exact' ? 1 : 0)],
-    ['desc', 'desc'],
+    [(rule) => pathElements(rule.path).length, (rule) => (rule.pathType === 'Exact' ? 1 : 0), (rule) => rule.path.length],
+    ['desc', 'desc', 'desc'],
   );
   const [winner, runnerUp] = matched;
   if (!winner) return toDefault({ reason: 'no-path', hostRank: best.rank });
 
   const reason: RuleReason = !runnerUp
     ? 'only-match'
-    : winner.path.length !== runnerUp.path.length
+    : pathElements(winner.path).length !== pathElements(runnerUp.path).length
       ? 'longest-path'
       : winner.pathType !== runnerUp.pathType
         ? 'exact-over-prefix'
-        : 'tie';
+        : winner.path.length !== runnerUp.path.length
+          ? 'longest-path'
+          : 'tie';
   return { outcome: 'rule', backend: { service: winner.service, port: SERVICE_PORTS[winner.service] }, winner, matched, hostRank: best.rank, reason };
 }
 
