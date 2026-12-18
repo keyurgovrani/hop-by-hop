@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { LINES } from '@data/lines';
 import { parseCurriculum } from './curriculumFixture';
 import { findOverlaps, layoutMap, MAP_WIDTH, type MapInput } from './mapLayout';
-import { isOctilinear } from './mapShapes';
+import { isOctilinear, type Point } from './mapShapes';
 import { expressRoute, stationsForLine } from './stations';
 
 const entries = parseCurriculum();
@@ -28,7 +28,7 @@ const full = layoutMap(inputFor(entries));
 describe('line geometry', () => {
   it('uses only horizontal, vertical and 45 degree segments', () => {
     _forEach(LINES, (line) => {
-      const { waypoints } = line.geometry;
+      const waypoints: readonly Point[] = line.geometry.waypoints;
       _forEach(waypoints.slice(1), (to, index) => {
         expect(isOctilinear({ from: waypoints[index], to }), `${line.id} segment ${index}`).toBe(true);
       });
