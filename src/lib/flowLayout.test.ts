@@ -391,4 +391,11 @@ describe('readable diagrams from real lessons', () => {
       expect(layoutProblems(layoutFlow(flow))).toEqual([]);
     });
   });
+
+  // The row layout is 1643px wide and scrolls at 1440px. The lesson can set direction="column".
+  it('a-partner-asks-for-your-ip is readable and narrow as a column', () => {
+    const layout = layoutFlow({ ...brokenLessons['a-partner-asks-for-your-ip'], direction: 'column' });
+    expect(layoutProblems(layout)).toEqual([]);
+    expect(layout.width).toBeLessThan(600);
+  });
 });

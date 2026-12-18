@@ -420,11 +420,11 @@ export function layoutFlow({
   // Edges that fan out of one box (or into one) share a trunk. Each trunk gets its own riser track,
   // so the trunks of unrelated edges never run along each other.
   const joinsAtTarget = (edge: FlowEdgeInput) =>
-    nextRankEdges.filter((other) => other.to === edge.to).length > nextRankEdges.filter((other) => other.from === edge.from).length;
+    _filter(nextRankEdges, (other) => other.to === edge.to).length > _filter(nextRankEdges, (other) => other.from === edge.from).length;
   const centreCross = (id: string) => placed[id].cross + crossSize / 2;
   const trunkKey = (edge: FlowEdgeInput) => `${ranks[edge.from]}:${joinsAtTarget(edge) ? `to:${edge.to}` : `from:${edge.from}`}`;
   const trunks = _groupBy(
-    nextRankEdges.filter((edge) => centreCross(edge.from) !== centreCross(edge.to)),
+    _filter(nextRankEdges, (edge) => centreCross(edge.from) !== centreCross(edge.to)),
     trunkKey,
   );
   const tracks: Record<string, number> = {};
@@ -536,7 +536,7 @@ export function layoutFlow({
   });
 
   const arrowBoxes = _flatMap(placedEdges, (edge) =>
-    edge.points.slice(1).map((end, index) => {
+    _map(edge.points.slice(1), (end, index) => {
       const start = edge.points[index];
       return {
         key: edge.key,
@@ -558,13 +558,13 @@ export function layoutFlow({
   });
   // An arrow that enters a boundary from above can land on its label. Grow the border outwards
   // so the label slides left of the arrow, unless that would swallow a box or cut another border.
-  const boundaryRects = grownBoundaryRects.map((rect) => {
+  const boundaryRects = _map(grownBoundaryRects, (rect) => {
     const labelBox = boundaryLabelBox(rect);
-    const hits = arrowBoxes.filter(({ box }) => boxesOverlap({ first: labelBox, second: growBox({ box, by: BOUNDARY_LABEL_CLEARANCE }) }));
+    const hits = _filter(arrowBoxes, ({ box }) => boxesOverlap({ first: labelBox, second: growBox({ box, by: BOUNDARY_LABEL_CLEARANCE }) }));
     if (hits.length === 0) return rect;
-    const slide = (_max(hits.map(({ box }) => labelBox.right - (box.left - BOUNDARY_LABEL_CLEARANCE))) ?? 0);
+    const slide = _max(_map(hits, ({ box }) => labelBox.right - (box.left - BOUNDARY_LABEL_CLEARANCE))) ?? 0;
     const wider = { ...rect, x: rect.x - slide, width: rect.width + slide };
-    const swallowsBox = _some(nodeRects, (node) => !rect.members.includes(node.id) && boxesOverlap({ first: boxOf(wider), second: boxOf({ ...node }) }));
+    const swallowsBox = _some(nodeRects, (node) => !rect.members.includes(node.id) && boxesOverlap({ first: boxOf(wider), second: boxOf(node) }));
     const cutsBorder = _some(
       grownBoundaryRects,
       (other) =>
@@ -582,9 +582,12 @@ export function layoutFlow({
     boundaryLabels: _map(boundaryRects, boundaryLabelBox),
     boundaries: _map(boundaryRects, boxOf),
   };
-  const spotsByEdge = placedEdges.map((edge) => (edge.label ? [edge.label, ...labelSpotsAlong({ points: edge.points })] : []));
+  const spotsByEdge = _map(placedEdges, (edge) => (edge.label ? [edge.label, ...labelSpotsAlong({ points: edge.points })] : []));
   // An edge with few places to put its label chooses first, so it is not left with none.
-  const order = _sortBy(_range(placedEdges.length), (index) => spotsByEdge[index].length).filter((index) => placedEdges[index].label);
+  const order = _filter(
+    _sortBy(_range(placedEdges.length), (index) => spotsByEdge[index].length),
+    (index) => Boolean(placedEdges[index].label),
+  );
   const crowding = ({ index, spot, taken }: { index: number; spot: LabelSpot; taken: readonly Box[] }) => {
     const box = labelBoxOf({ text: placedEdges[index].label!.text, spot });
     return (
@@ -612,17 +615,18 @@ export function layoutFlow({
     );
   };
   // With no way to clear every label, each takes the spot where it is least crowded.
-  const leastCrowded = _reduce(
-    order,
-    (chosen, index) => {
-      const taken = _map(chosen, (spot, other) => labelBoxOf({ text: placedEdges[Number(other)].label!.text, spot }));
-      return { ...chosen, [index]: _minBy(spotsByEdge[index], (spot) => crowding({ index, spot, taken }))! };
-    },
-    {} as Record<number, LabelSpot>,
-  );
+  const leastCrowded = () =>
+    _reduce(
+      order,
+      (chosen, index) => {
+        const taken = _map(chosen, (spot, other) => labelBoxOf({ text: placedEdges[Number(other)].label!.text, spot }));
+        return { ...chosen, [index]: _minBy(spotsByEdge[index], (spot) => crowding({ index, spot, taken }))! };
+      },
+      {} as Record<number, LabelSpot>,
+    );
   const cleared = fill({ depth: 0, taken: [] });
-  const chosenSpots: Record<number, LabelSpot> = cleared ? _fromPairs(_map(order, (index, depth) => [index, cleared[depth]])) : leastCrowded;
-  const placedLabelEdges = placedEdges.map((edge, index) => ({
+  const chosenSpots: Record<number, LabelSpot> = cleared ? _fromPairs(_map(order, (index, depth) => [index, cleared[depth]])) : leastCrowded();
+  const placedLabelEdges = _map(placedEdges, (edge, index) => ({
     ...edge,
     label: edge.label && { text: edge.label.text, x: chosenSpots[index].x, y: chosenSpots[index].y, anchor: chosenSpots[index].anchor },
   }));
