@@ -144,4 +144,4 @@ A line is a topic with its own colour, a folder of lessons and a track on the ho
 
    Open `/` and check that the new track and its labels sit clear of the others. Open `/<id>/` and one lesson in both themes and at 390px wide.
 
-The sidebar, rail, accent colour and `check:content` need nothing more. Two lists name the lines by hand and stay with you. The Lines table in `docs/design.md` and the site description in `src/pages/index.astro`.
+The sidebar, rail, accent colour and `check:content` need nothing more. Two places name the lines by hand, so update them yourself: the Lines table in `docs/design.md` and the site description in `src/pages/index.astro`.

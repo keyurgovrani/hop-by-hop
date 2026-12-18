@@ -46,7 +46,7 @@ const groups =
   {
     tour ? (
       <p class="hbh-overview-actions">
-        <a class="hbh-button hbh-start" href={tour.station.href}>Start with {tour.station.title}</a>
+        <a class="hbh-button hbh-start" href={tour.station.href}>{line === 'express' ? 'Start the tour' : `Start with ${tour.station.title}`}</a>
         <a class="hbh-button hbh-continue" href={tour.station.href} data-continue hidden></a>
       </p>
     ) : (
