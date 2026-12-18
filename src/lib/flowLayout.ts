@@ -1,0 +1,343 @@
+import _flatMap from 'lodash/flatMap';
+import _forEach from 'lodash/forEach';
+import _fromPairs from 'lodash/fromPairs';
+import _groupBy from 'lodash/groupBy';
+import _keyBy from 'lodash/keyBy';
+import _map from 'lodash/map';
+import _max from 'lodash/max';
+import _min from 'lodash/min';
+import _sum from 'lodash/sum';
+import _times from 'lodash/times';
+
+export interface FlowNodeInput {
+  id: string;
+  label: string;
+  detail?: string;
+  highlight?: boolean;
+}
+
+export interface FlowEdgeInput {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+export interface FlowBoundaryInput {
+  id: string;
+  label: string;
+  nodes: readonly string[];
+}
+
+export type FlowDirection = 'row' | 'column';
+
+export interface PlacedFlowNode {
+  id: string;
+  lines: string[];
+  detailLines: string[];
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  highlight: boolean;
+}
+
+export interface PlacedFlowEdge {
+  key: string;
+  path: string;
+  label?: { text: string; x: number; y: number; anchor: 'start' | 'middle' };
+}
+
+export interface PlacedFlowBoundary {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface FlowLayout {
+  width: number;
+  height: number;
+  nodes: PlacedFlowNode[];
+  edges: PlacedFlowEdge[];
+  boundaries: PlacedFlowBoundary[];
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+const LABEL_CHAR_WIDTH = 7.6;
+const DETAIL_CHAR_WIDTH = 6.4;
+const EDGE_LABEL_CHAR_WIDTH = 6.8;
+const MAX_LABEL_CHARS = 18;
+const MAX_DETAIL_CHARS = 26;
+const NODE_PAD_X = 14;
+const NODE_PAD_Y = 12;
+const LABEL_LINE_HEIGHT = 18;
+const DETAIL_LINE_HEIGHT = 16;
+const MIN_NODE_WIDTH = 112;
+const MAIN_GAP = 56;
+const CROSS_GAP = 24;
+const EDGE_LABEL_ROOM = 28;
+const BOUNDARY_PAD = 16;
+const BOUNDARY_LABEL_ROW = 22;
+const LANE_START = 20;
+const LANE_GAP = 22;
+const CORNER_RADIUS = 8;
+const MARGIN = 6;
+
+// Greedy word wrap. A word longer than the limit keeps its own line.
+export function wrapText({ text, maxChars }: { text: string; maxChars: number }): string[] {
+  return text.split(/\s+/).reduce<string[]>((lines, word) => {
+    const last = lines[lines.length - 1];
+    if (last !== undefined && `${last} ${word}`.length <= maxChars) {
+      return [...lines.slice(0, -1), `${last} ${word}`];
+    }
+    return [...lines, word];
+  }, []);
+}
+
+// A node sits one rank after the latest node that points at it. Only edges that
+// run forward in the node list count, so list nodes in the order the request travels.
+export function assignRanks({
+  nodes,
+  edges,
+}: {
+  nodes: readonly FlowNodeInput[];
+  edges: readonly FlowEdgeInput[];
+}): Record<string, number> {
+  const position = _keyBy(_map(nodes, (node, index) => ({ id: node.id, index })), 'id');
+  const forwardEdges = edges.filter((edge) => position[edge.from].index < position[edge.to].index);
+  const ranks: Record<string, number> = _fromPairs(_map(nodes, (node) => [node.id, 0]));
+  // One pass per node is enough for the longest chain to settle.
+  _times(nodes.length, () =>
+    _forEach(forwardEdges, (edge) => {
+      ranks[edge.to] = Math.max(ranks[edge.to], ranks[edge.from] + 1);
+    }),
+  );
+  return ranks;
+}
+
+// A boundary that holds other boundaries needs more padding so the borders do not touch.
+function boundaryLevels(boundaries: readonly FlowBoundaryInput[]): Record<string, number> {
+  const levels: Record<string, number> = {};
+  const levelOf = (boundary: FlowBoundaryInput): number => {
+    if (boundary.id in levels) return levels[boundary.id];
+    const inner = boundaries.filter(
+      (other) =>
+        other.id !== boundary.id &&
+        other.nodes.length < boundary.nodes.length &&
+        other.nodes.every((nodeId) => boundary.nodes.includes(nodeId)),
+    );
+    levels[boundary.id] = inner.length === 0 ? 0 : 1 + (_max(inner.map(levelOf)) ?? 0);
+    return levels[boundary.id];
+  };
+  boundaries.forEach(levelOf);
+  return levels;
+}
+
+function roundedPath(points: readonly Point[]): string {
+  const format = (point: Point) => `${Math.round(point.x * 10) / 10} ${Math.round(point.y * 10) / 10}`;
+  const towards = ({ from, to, distance }: { from: Point; to: Point; distance: number }): Point => {
+    const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+    return { x: from.x + ((to.x - from.x) / length) * distance, y: from.y + ((to.y - from.y) / length) * distance };
+  };
+  const corners = points.slice(1, -1).map((corner, index) => {
+    const before = points[index];
+    const after = points[index + 2];
+    const radius = Math.min(
+      CORNER_RADIUS,
+      Math.hypot(corner.x - before.x, corner.y - before.y) / 2,
+      Math.hypot(after.x - corner.x, after.y - corner.y) / 2,
+    );
+    return `L${format(towards({ from: corner, to: before, distance: radius }))}Q${format(corner)} ${format(
+      towards({ from: corner, to: after, distance: radius }),
+    )}`;
+  });
+  return `M${format(points[0])}${corners.join('')}L${format(points[points.length - 1])}`;
+}
+
+export function layoutFlow({
+  nodes,
+  edges,
+  boundaries = [],
+  direction = 'row',
+}: {
+  nodes: readonly FlowNodeInput[];
+  edges: readonly FlowEdgeInput[];
+  boundaries?: readonly FlowBoundaryInput[];
+  direction?: FlowDirection;
+}): FlowLayout {
+  const nodeIds = new Set(nodes.map((node) => node.id));
+  edges.forEach((edge) => {
+    [edge.from, edge.to].forEach((id) => {
+      if (!nodeIds.has(id)) throw new Error(`Flow edge ${edge.from} -> ${edge.to} uses unknown node "${id}"`);
+    });
+    if (edge.from === edge.to) throw new Error(`Flow edge ${edge.from} -> ${edge.to} points at itself`);
+  });
+  boundaries.forEach((boundary) =>
+    boundary.nodes.forEach((id) => {
+      if (!nodeIds.has(id)) throw new Error(`Flow boundary "${boundary.id}" uses unknown node "${id}"`);
+    }),
+  );
+
+  const isRow = direction === 'row';
+  const labelLines = nodes.map((node) => wrapText({ text: node.label, maxChars: MAX_LABEL_CHARS }));
+  const detailLines = nodes.map((node) => (node.detail ? wrapText({ text: node.detail, maxChars: MAX_DETAIL_CHARS }) : []));
+  const longest = (lines: string[][], charWidth: number) =>
+    _max(_flatMap(lines, (group) => group.map((line) => line.length * charWidth))) ?? 0;
+  const nodeWidth = Math.max(
+    MIN_NODE_WIDTH,
+    Math.ceil(Math.max(longest(labelLines, LABEL_CHAR_WIDTH), longest(detailLines, DETAIL_CHAR_WIDTH))) + 2 * NODE_PAD_X,
+  );
+  const maxDetailRows = _max(detailLines.map((lines) => lines.length)) ?? 0;
+  const nodeHeight =
+    2 * NODE_PAD_Y +
+    (_max(labelLines.map((lines) => lines.length)) ?? 1) * LABEL_LINE_HEIGHT +
+    (maxDetailRows ? maxDetailRows * DETAIL_LINE_HEIGHT + 2 : 0);
+  const mainSize = isRow ? nodeWidth : nodeHeight;
+  const crossSize = isRow ? nodeHeight : nodeWidth;
+
+  const ranks = assignRanks({ nodes, edges });
+  const rankCount = (_max(Object.values(ranks)) ?? 0) + 1;
+  const nodesByRank = _groupBy(nodes, (node) => ranks[node.id]);
+  const levels = boundaryLevels(boundaries);
+  const padOf = (boundary: FlowBoundaryInput) => BOUNDARY_PAD + levels[boundary.id] * (BOUNDARY_PAD + BOUNDARY_LABEL_ROW);
+  const maxPad = _max(boundaries.map(padOf)) ?? 0;
+  const roomMain = boundaries.length ? 2 * maxPad + (isRow ? 0 : BOUNDARY_LABEL_ROW) : 0;
+  const roomCross = boundaries.length ? 2 * maxPad + (isRow ? BOUNDARY_LABEL_ROW : 0) : 0;
+
+  // Space between ranks grows to fit the longest label on an edge that crosses it.
+  const rankGaps = _times(Math.max(rankCount - 1, 0), (rank) => {
+    const labelWidth =
+      _max(
+        edges
+          .filter((edge) => edge.label && ranks[edge.from] === rank && ranks[edge.to] === rank + 1)
+          .map((edge) => (edge.label as string).length * EDGE_LABEL_CHAR_WIDTH),
+      ) ?? 0;
+    return Math.max(MAIN_GAP + roomMain, isRow ? labelWidth + EDGE_LABEL_ROOM : 0);
+  });
+  const mainStart = _times(rankCount, (rank) => rank * mainSize + _sum(rankGaps.slice(0, rank)));
+  const crossStep = crossSize + CROSS_GAP + roomCross;
+  const rankExtent = (rank: number) => (nodesByRank[rank]?.length ?? 0) * crossStep - CROSS_GAP - roomCross;
+  const maxExtent = _max(_times(rankCount, rankExtent)) ?? 0;
+
+  // Abstract coordinates: main runs along the ranks, cross runs across them.
+  const placed: Record<string, { main: number; cross: number }> = _fromPairs(
+    _flatMap(nodesByRank, (rankNodes, rank) =>
+      _map(rankNodes, (node, index) => [
+        node.id,
+        { main: mainStart[Number(rank)], cross: (maxExtent - rankExtent(Number(rank))) / 2 + index * crossStep },
+      ]),
+    ),
+  );
+  const toPoint = ({ main, cross }: { main: number; cross: number }): Point =>
+    isRow ? { x: main, y: cross } : { x: cross, y: main };
+
+  const laneEdges = edges.filter((edge) => ranks[edge.to] - ranks[edge.from] > 1 || ranks[edge.to] < ranks[edge.from]);
+  const laneCross = (index: number) => maxExtent + LANE_START + index * LANE_GAP;
+
+  const placedEdges = edges.map((edge) => {
+    const from = placed[edge.from];
+    const to = placed[edge.to];
+    const labelText = edge.label;
+    const laneIndex = laneEdges.indexOf(edge);
+    let corners: { main: number; cross: number }[];
+    let labelAt: { main: number; cross: number };
+    if (laneIndex >= 0) {
+      const lane = laneCross(laneIndex);
+      corners = [
+        { main: from.main + mainSize / 2, cross: from.cross + crossSize },
+        { main: from.main + mainSize / 2, cross: lane },
+        { main: to.main + mainSize / 2, cross: lane },
+        { main: to.main + mainSize / 2, cross: to.cross + crossSize },
+      ];
+      labelAt = { main: (corners[1].main + corners[2].main) / 2, cross: lane };
+    } else if (ranks[edge.from] === ranks[edge.to]) {
+      const downward = from.cross < to.cross;
+      corners = [
+        { main: from.main + mainSize / 2, cross: downward ? from.cross + crossSize : from.cross },
+        { main: to.main + mainSize / 2, cross: downward ? to.cross : to.cross + crossSize },
+      ];
+      labelAt = { main: corners[0].main, cross: (corners[0].cross + corners[1].cross) / 2 };
+    } else {
+      const startMain = from.main + mainSize;
+      const startCross = from.cross + crossSize / 2;
+      const endCross = to.cross + crossSize / 2;
+      const middle = (startMain + to.main) / 2;
+      corners =
+        startCross === endCross
+          ? [
+              { main: startMain, cross: startCross },
+              { main: to.main, cross: endCross },
+            ]
+          : [
+              { main: startMain, cross: startCross },
+              { main: middle, cross: startCross },
+              { main: middle, cross: endCross },
+              { main: to.main, cross: endCross },
+            ];
+      labelAt = { main: middle, cross: (startCross + endCross) / 2 };
+    }
+    const label = labelText
+      ? {
+          text: labelText,
+          ...toPoint(isRow ? { main: labelAt.main, cross: labelAt.cross - 8 } : { main: labelAt.main, cross: labelAt.cross + 8 }),
+          anchor: (isRow ? 'middle' : 'start') as 'middle' | 'start',
+        }
+      : undefined;
+    return { key: `${edge.from}->${edge.to}`, points: corners.map(toPoint), label };
+  });
+
+  const nodeRects = nodes.map((node, index) => ({
+    id: node.id,
+    ...toPoint(placed[node.id]),
+    width: nodeWidth,
+    height: nodeHeight,
+    lines: labelLines[index],
+    detailLines: detailLines[index],
+    highlight: Boolean(node.highlight),
+  }));
+  const rectsById = _keyBy(nodeRects, 'id');
+  const boundaryRects = boundaries.map((boundary) => {
+    const members = boundary.nodes.map((id) => rectsById[id]);
+    const pad = padOf(boundary);
+    const left = (_min(members.map((member) => member.x)) ?? 0) - pad;
+    const top = (_min(members.map((member) => member.y)) ?? 0) - pad - BOUNDARY_LABEL_ROW;
+    const right = (_max(members.map((member) => member.x + member.width)) ?? 0) + pad;
+    const bottom = (_max(members.map((member) => member.y + member.height)) ?? 0) + pad;
+    return { id: boundary.id, label: boundary.label, x: left, y: top, width: right - left, height: bottom - top };
+  });
+
+  const labelBox = (label: NonNullable<(typeof placedEdges)[number]['label']>) => {
+    const width = label.text.length * EDGE_LABEL_CHAR_WIDTH;
+    const left = label.anchor === 'middle' ? label.x - width / 2 : label.x;
+    return { left, right: left + width, top: label.y - 14, bottom: label.y + 4 };
+  };
+  const extents = [
+    ..._map(nodeRects, (rect) => ({ left: rect.x, right: rect.x + rect.width, top: rect.y, bottom: rect.y + rect.height })),
+    ..._map(boundaryRects, (rect) => ({ left: rect.x, right: rect.x + rect.width, top: rect.y, bottom: rect.y + rect.height })),
+    ..._flatMap(placedEdges, (edge) => [
+      ..._map(edge.points, (point) => ({ left: point.x, right: point.x, top: point.y, bottom: point.y })),
+      ...(edge.label ? [labelBox(edge.label)] : []),
+    ]),
+  ];
+  const shiftX = MARGIN - (_min(_map(extents, 'left')) ?? 0);
+  const shiftY = MARGIN - (_min(_map(extents, 'top')) ?? 0);
+  const shift = (point: Point): Point => ({ x: point.x + shiftX, y: point.y + shiftY });
+
+  return {
+    width: Math.ceil((_max(_map(extents, 'right')) ?? 0) + shiftX + MARGIN),
+    height: Math.ceil((_max(_map(extents, 'bottom')) ?? 0) + shiftY + MARGIN),
+    nodes: _map(nodeRects, (rect) => ({ ...rect, ...shift(rect) })),
+    boundaries: _map(boundaryRects, (rect) => ({ ...rect, ...shift(rect) })),
+    edges: _map(placedEdges, (edge) => ({
+      key: edge.key,
+      path: roundedPath(_map(edge.points, shift)),
+      label: edge.label && { ...edge.label, ...shift(edge.label) },
+    })),
+  };
+}
