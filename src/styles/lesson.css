@@ -334,4 +334,9 @@
   .hbh-glossary-entry {
     grid-template-columns: 1fr;
   }
+
+  .hbh-letters a {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
 }

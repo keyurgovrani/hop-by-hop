@@ -14,3 +14,14 @@ const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
   <a href="/cheatsheet/">Cheat sheet</a>
   <a href="/glossary/">Glossary</a>
 </nav>
+<nav class="hbh-menu-links" aria-label="Reference pages">
+  <a href="/cheatsheet/">Cheat sheet</a>
+  <a href="/glossary/">Glossary</a>
+</nav>
+
+<script>
+  // The open phone menu is a popover outside the header, so the links move into it.
+  const menuLinks = document.querySelector('.hbh-menu-links');
+  const menuContent = document.querySelector('.sidebar-content');
+  if (menuLinks && menuContent) menuContent.append(menuLinks);
+</script>
