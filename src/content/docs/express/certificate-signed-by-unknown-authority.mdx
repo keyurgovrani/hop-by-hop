@@ -173,5 +173,17 @@ The browser trusts the company CA because IT put it in the browser's store. Each
       answer: 2,
       explanation: 'The proxy decided before TLS began. Only a rule on the proxy, or another route, fixes it.',
     },
+    {
+      id: 'cafile-at-home',
+      question: 'A teammate runs `npm config set cafile` with the company CA file, and npm works at the office. What happens when they run `npm install` at home?',
+      options: [
+        'It fails, because npm now trusts only the CAs in that file',
+        'It works, because npm still trusts the public CAs too',
+        'It works, because npm skips the check off the company network',
+        'It fails, because the company CA expires off the company network',
+      ],
+      answer: 0,
+      explanation: 'The `cafile` setting replaces npm\'s list with that one file. At home the registry sends its real certificate from Example Trust, which is not in the file. `NODE_EXTRA_CA_CERTS` adds the company CA and keeps the rest.',
+    },
   ]}
 />

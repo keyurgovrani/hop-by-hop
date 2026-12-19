@@ -165,5 +165,17 @@ That is also why only some people hit the error. Teammates who already send git 
       answer: 3,
       explanation: 'Proxy settings belong to each program. The browser uses the gateway and leaves from its address, while curl goes straight out.',
     },
+    {
+      id: 'office-address',
+      question: 'A teammate gets the same IP error over SSH while working from home. Would adding the office address `203.0.113.7` to the allowlist fix it for them?',
+      options: [
+        'No, their SSH leaves from their home address',
+        'Yes, the office address covers every company laptop',
+        'Yes, SSH always goes out through the office router',
+        'No, the host needs a new SSH key from them first',
+      ],
+      answer: 0,
+      explanation: 'At home, SSH goes straight out through the home router and carries the home address. Sending git through the gateway gives everyone the one allowlisted address.',
+    },
   ]}
 />

@@ -179,5 +179,17 @@ In a pull deploy, every connection starts inside your network and goes out. The 
       answer: 3,
       explanation: 'CI builds, pushes the image and commits the new tag. The controller inside the cluster does the rest.',
     },
+    {
+      id: 'self-hosted-runner',
+      question: 'Your team runs a self-hosted runner inside the VPC. Why does its `kubectl apply` reach the API server when the hosted runner\'s timed out?',
+      options: [
+        'It logs in with the restored kubeconfig secret',
+        'GitHub gives self-hosted runners one fixed address',
+        'It reaches the private endpoint inside the VPC',
+        'The API server accepts any job that GitHub starts',
+      ],
+      answer: 2,
+      explanation: 'The allowlist guards the public endpoint. A runner inside the VPC reaches the private endpoint over the internal network, and it logs in with a ServiceAccount.',
+    },
   ]}
 />

@@ -166,5 +166,17 @@ The same thing happens on a phone hotspot, in a hotel or in a café. Each networ
       answer: 2,
       explanation: 'A split tunnel only carries the addresses on its list. Traffic to anything else still leaves through your home router with your home address.',
     },
+    {
+      id: 'hotel-vpn',
+      question: 'A colleague in a hotel connects to the VPN, and `ip route get 203.0.113.60` names `wg0`. Which address does nginx compare with its list?',
+      options: [
+        'The hotel network\'s public address',
+        'The VPN exit address, 198.51.100.8',
+        'The laptop\'s VPN address, 10.8.0.5',
+        'The office network range, 192.0.2.0/24',
+      ],
+      answer: 1,
+      explanation: 'The tunnel carries the request into the company network, and it leaves from the VPN exit address. nginx sees that address wherever the colleague sits, and it is on the list.',
+    },
   ]}
 />

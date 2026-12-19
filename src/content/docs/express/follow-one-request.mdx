@@ -15,7 +15,7 @@ A reader opens the shop and the page runs one line of JavaScript.
 const response = await fetch('https://shop.example.com/api/orders');
 ```
 
-The request leaves the browser and passes nine stops before an answer comes back. At the seventh stop, `shop-api` runs in a pod, the smallest unit Kubernetes runs, on a cluster, a group of machines that Kubernetes manages. It calls a payment partner's API to check each order. The partner accepts calls only from IP addresses on its list. This tour follows the request through every hop and links each one to the lesson that explains it.
+The request leaves the browser and passes nine stops before an answer comes back. At the seventh stop, `shop-api` runs in a pod, the smallest unit Kubernetes runs, on a cluster, a group of machines that Kubernetes manages. It calls a payment partner's API to check each order. The partner accepts calls only from addresses on its list, called an allowlist. This tour follows the request through every hop and links each one to the lesson that explains it.
 
 <RequestJourney client:visible />
 
@@ -70,7 +70,7 @@ The edge sends the request to the load balancer, the public front door of your V
 
 ## Stop 5. Ingress
 
-Inside the cluster, an ingress controller, a reverse proxy that runs as pods, reads the host name and the path. Its rules say that `shop.example.com/api/orders` goes to the Service `shop-api`, and every other path goes to `shop-web`. Read [Ingress](/kubernetes/ingress/).
+Inside the cluster, an ingress controller, a reverse proxy that runs as pods, reads the host name and the path. Its rules say that every path under `shop.example.com/api` goes to the Service `shop-api`, so `/api/orders` does too, and every other path goes to `shop-web`. Read [Ingress](/kubernetes/ingress/).
 
 ## Stop 6. Service
 
@@ -78,15 +78,15 @@ A Service is a stable name and address, here `10.96.0.20` on port 80, in front o
 
 ## Stop 7. Pod
 
-The request reaches the pod at `10.244.1.5` on port 8080, a private address the cluster's network plugin gave it, and `shop-api` finally runs your code. To check payment status, the code makes its own call out of the cluster to `payments.example.org`. Read [Pod networking](/kubernetes/pod-networking/).
+The request reaches the pod at `10.244.1.5` on port 8080, and `shop-api` finally runs your code. The cluster's network plugin gives each node, a machine in the cluster, a slice of pod addresses, and this pod got `10.244.1.5` from its node's slice. To check payment status, the code makes its own call out of the cluster to `payments.example.org`. Read [Pod networking](/kubernetes/pod-networking/).
 
 ## Stop 8. NAT gateway
 
-The pod's address is private, so the internet cannot send replies to it. The call leaves the VPC through a NAT gateway, a cloud service that performs network address translation. A VPC usually has one NAT gateway per availability zone, and the call uses the one in the pod's zone. It swaps the private source address for its own public one, here `203.0.113.10`, and swaps it back on the reply. Read [NAT gateways and egress IPs](/cloud/nat-gateways-and-egress-ips/).
+The pod's address is private, so the internet cannot send replies to it. It is not even a VPC address, so the node first swaps it for the node's own private VPC address. The call then leaves the VPC through a NAT gateway, a cloud service that performs network address translation. A VPC usually has one NAT gateway per [availability zone](/cloud/regions-and-zones/), one of the separate data centers in a cloud region, and the call uses the one in the pod's zone. The gateway swaps the private source address for its own public one, here `203.0.113.10`, and swaps it back on the reply. Read [NAT gateways and egress IPs](/cloud/nat-gateways-and-egress-ips/).
 
 ## Stop 9. Partner allowlist
 
-The partner checks the source address of every call against its allowlist. It sees `203.0.113.10`, which stays the same because the NAT gateway holds a static address, so the call goes through. A pod in another zone leaves through that zone's NAT gateway and its own address, so the allowlist needs the address of every NAT gateway. The partner's answer comes back through the NAT gateway to the pod. The response from `shop-api` then goes back the way the request came, through the ingress controller, the load balancer and the edge, to your `fetch()`. Read [IP allowlisting](/security/ip-allowlisting/).
+The partner checks the source address of every call against its allowlist. It sees `203.0.113.10`, which stays the same because the NAT gateway holds a static address, so the call goes through. A pod in another zone leaves through the NAT gateway in its own zone, which has a different address, so the allowlist needs the address of every NAT gateway. The partner's answer comes back through the NAT gateway to the pod. The response from `shop-api` then goes back the way the request came, through the ingress controller, the load balancer and the edge, to your `fetch()`. Read [IP allowlisting](/security/ip-allowlisting/).
 
 <Quiz
   client:visible
@@ -101,14 +101,14 @@ The partner checks the source address of every call against its allowlist. It se
         'The pod that runs shop-api',
       ],
       answer: 1,
-      explanation: 'The ingress controller has the rules. `shop.example.com/api/orders` goes to the Service `shop-api`, and every other path goes to `shop-web`.',
+      explanation: 'The ingress controller has the rules. Every path under `shop.example.com/api` goes to the Service `shop-api`, and every other path goes to `shop-web`.',
     },
     {
       id: 'tour-partner-sees',
       question: 'When shop-api calls the payment partner, which source address does the partner see?',
       options: ['10.244.1.5', '10.96.0.20', '203.0.113.50', '203.0.113.10'],
       answer: 3,
-      explanation: 'The pod address 10.244.1.5 is private. The NAT gateway swaps it for its own public address, 203.0.113.10, before the call leaves the VPC.',
+      explanation: 'The pod address 10.244.1.5 is private. The node swaps it for its own private address, and the NAT gateway swaps that for its public address, 203.0.113.10, before the call leaves the VPC.',
     },
     {
       id: 'tour-one-zone',
