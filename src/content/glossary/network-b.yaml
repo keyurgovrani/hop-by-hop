@@ -210,10 +210,6 @@
   term: SSH config file
   short: The file ~/.ssh/config, which gives hosts short names and settings such as user, key, jump host and forwarded ports.
   lesson: /network/ssh/
-- id: jump-host
-  term: Bastion host
-  short: A machine that accepts SSH from outside so you can hop through it to private machines. Also called a jump host.
-  lesson: /network/ssh/
 - id: local-port-forwarding
   term: Local port forwarding (SSH)
   short: An SSH feature that opens a port on your machine and carries its traffic through SSH to an address reachable from the far side.

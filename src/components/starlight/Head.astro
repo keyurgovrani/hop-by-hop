@@ -1,5 +1,6 @@
 ---
 import Default from '@astrojs/starlight/components/Head.astro';
+import _find from 'lodash/find';
 import { LINES } from '@data/lines';
 import { lineColourCss } from '@lib/lineCss';
 import { lineIdOf } from '@lib/stations';
@@ -13,6 +14,11 @@ const css = lineColourCss(LINES) + (lineId ? `:root{--hbh-line-current:var(--hbh
 // image URL a pasted link shows no preview in chat apps.
 const image = new URL('/og.png', Astro.site).href;
 const imageAlt = 'Hop by Hop: nine coloured transit lines drawn as a map, under the line "Follow one request from your browser to a pod, and back."';
+// Starlight marks every page og:type article. The home page, cheat sheet and glossary are not articles.
+if (['', 'cheatsheet', 'glossary'].includes(Astro.locals.starlightRoute.entry.id)) {
+  const ogType = _find(Astro.locals.starlightRoute.head, (tag) => tag.attrs?.property === 'og:type');
+  if (ogType?.attrs) ogType.attrs.content = 'website';
+}
 Astro.locals.starlightRoute.head.push(
   { tag: 'meta', attrs: { property: 'og:image', content: image } },
   { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },

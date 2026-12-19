@@ -69,7 +69,7 @@ Host db-admin
 
 ### Jump hosts
 
-Most servers have only private addresses. One machine, a <Term id="jump-host">jump host</Term> or bastion, accepts SSH from outside, and you hop through it. `ssh -J deploy@bastion deploy@10.0.2.15` does the hop in one command, and `ProxyJump` above does it from the config file. The [admin tools lesson](/security/exposed-admin-tools/) explains why one guarded door beats many open ones.
+Most servers have only private addresses. One machine, a <Term id="bastion-host">jump host</Term> or bastion, accepts SSH from outside, and you hop through it. `ssh -J deploy@bastion deploy@10.0.2.15` does the hop in one command, and `ProxyJump` above does it from the config file. The [admin tools lesson](/security/exposed-admin-tools/) explains why one guarded door beats many open ones.
 
 ### Local port forwarding
 
@@ -160,7 +160,7 @@ Connection to localhost (127.0.0.1) 5433 port [tcp/*] succeeded!
 
 ## Words to know
 
-<Terms ids={['ssh', 'ssh-key-pair', 'host-key', 'known-hosts', 'ssh-config', 'jump-host', 'local-port-forwarding']} />
+<Terms ids={['ssh', 'ssh-key-pair', 'host-key', 'known-hosts', 'ssh-config', 'bastion-host', 'local-port-forwarding']} />
 
 <Quiz
   client:visible
