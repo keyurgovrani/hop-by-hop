@@ -156,7 +156,7 @@ The volume is not in that list. It stays for the next `up`.
       question: '`web` has `depends_on: [db]` but still crashes with `ECONNREFUSED` on the first start. Why?',
       options: [
         'Compose started the containers in the wrong order',
-        'The services are on different networks, so the app cannot find the database',
+        'Compose puts each service on a separate network',
         'Postgres had started but was not ready for connections yet',
         'The volume was deleted',
       ],

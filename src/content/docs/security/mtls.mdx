@@ -139,7 +139,7 @@ server {
       id: 'public-ca',
       question: 'Why does a partner check client certificates against its own private CA, not a public one?',
       options: [
-        'Browsers reject client certificates from public CAs',
+        'Public CA certificates cannot be used with TLS 1.3',
         'A private CA encrypts the traffic a second time',
         'Private CAs are faster',
         'A public CA signs for anyone who owns a domain',

@@ -189,7 +189,7 @@ Read it left to right. It names the subject, the verb, the resource, the API gro
       question: 'A pod spec has no `serviceAccountName`. Which identity does its token carry?',
       options: [
         'The node\'s identity',
-        'No identity, because a pod gets no token unless you add one',
+        'No identity, so the pod runs with no token',
         'The user who ran `kubectl apply`',
         'The `default` ServiceAccount of its namespace',
       ],

@@ -148,7 +148,7 @@ A passing test does not prove the agent is safe. It catches the case where a pro
       options: [
         'Nothing, both are equally exposed',
         'Only the first reads the hidden text, because it has no tools',
-        'Only the second has a tool that sends admin email',
+        'The second can be steered into sending admin email',
         'The first is more exposed because it has fewer tools',
       ],
       answer: 2,
@@ -170,7 +170,7 @@ A passing test does not prove the agent is safe. It catches the case where a pro
       id: 'sandbox-network',
       question: 'Model-written code runs in a container with network access and your API key in an environment variable. What is the main risk?',
       options: [
-        'The code running slower inside a container than on the host',
+        'The container wiping the host disk when it exits',
         'The container using too much disk',
         'Injected instructions making the code send the key out',
         'The model forgetting the conversation once the code finishes',

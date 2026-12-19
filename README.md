@@ -4,6 +4,10 @@ A static course site that teaches networking, containers, Kubernetes, cloud, sec
 
 Built with Astro and Starlight. Interactive pieces are React islands styled with Tailwind v4 and shadcn/ui. The Astro shell and the lesson components use plain CSS. `docs/design.md` is the contract, and `docs/curriculum.md` lists every station.
 
+## Where it runs
+
+The site is live at https://hop-by-hop.vercel.app. Vercel builds and deploys every push to `main`, and it runs `pnpm build` with no extra settings. The `site` value in `astro.config.mjs` holds that URL, so change it there if the address changes.
+
 ## Run it
 
 Node 22.23 or newer and pnpm.

@@ -148,7 +148,7 @@ Each platform has its own digest. Scan each one, because a clean result for `lin
       options: [
         'The lockfile was not committed',
         'build-cli bundles its own copy of the parser',
-        'npm caches old versions forever and reuses them in every install',
+        'npm installs the old cached version again on every install',
         'The scanner reads package.json, not the lockfile',
       ],
       answer: 1,
@@ -158,7 +158,7 @@ Each platform has its own digest. Scan each one, because a clean result for `lin
       id: 'arch-fix',
       question: 'The fixed image is out and CI on amd64 is clean. An arm64 laptop pulling the same tag still runs the old library. What happened?',
       options: [
-        'Docker keeps a tag on the laptop forever and never checks for a new one',
+        'Docker on every laptop always pulls the amd64 image',
         'Only the amd64 image behind the tag was rebuilt',
         'arm64 cannot run patched code',
         'The registry is down',

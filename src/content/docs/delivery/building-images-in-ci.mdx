@@ -156,7 +156,7 @@ a41c7b5e2d90: Pushed
         'They restart with the new image within a few minutes',
         'Half of them update',
         'Nothing, because the manifest did not change',
-        'The registry rejects the push because the tag already exists',
+        'The registry rejects the push, because `latest` is a reserved tag',
       ],
       answer: 2,
       explanation: 'Kubernetes acts on changes to the manifest. Same text, no rollout. A commit tag changes the text on every build.',

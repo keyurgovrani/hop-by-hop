@@ -206,7 +206,7 @@ The app itself says it is not ready. Its logs will say why.
       question: 'Behind a layer 7 load balancer, where does your app find the browser\'s address?',
       options: [
         'In the TLS certificate',
-        'In the connection\'s source address, which the load balancer keeps',
+        'In the connection\'s source address, since TCP runs from browser to app',
         'In the `X-Forwarded-For` header the load balancer adds',
         'It cannot find it',
       ],

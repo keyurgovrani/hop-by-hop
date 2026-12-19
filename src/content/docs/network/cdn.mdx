@@ -193,7 +193,7 @@ The status moves to `Completed` once every edge location has dropped its copy.
       id: 'what-to-purge',
       question: 'You deploy a new build with hashed asset names. What do you need to purge?',
       options: [
-        'Nothing, because the CDN purges itself on every deploy',
+        'Nothing, because hashed names also change the HTML URLs',
         'Every file on the CDN',
         'Only the JavaScript files, since their old copies are stale',
         'Only the HTML pages that name the assets',
