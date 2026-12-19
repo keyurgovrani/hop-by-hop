@@ -183,5 +183,13 @@
 
   .hbh-cs-copy {
     align-self: flex-start;
+    min-height: 2.5rem;
+  }
+
+  .hbh-cs-jump a,
+  .hbh-cs-lesson a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
   }
 }
