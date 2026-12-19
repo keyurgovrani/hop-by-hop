@@ -77,8 +77,8 @@ const lessonTitle = (lesson: string) => titles[lesson.replace(/^\/|\/$/g, '')] ?
   <script>
     import _forEach from 'lodash/forEach';
     import _reject from 'lodash/reject';
-    import _some from 'lodash/some';
-    import { matchesQuery } from '@lib/cheatsheet';
+    import _map from 'lodash/map';
+    import { countMatches, matchesQuery } from '@lib/cheatsheet';
 
     const input = document.querySelector<HTMLInputElement>('#cheatsheet-filter');
     const status = document.querySelector<HTMLElement>('#cheatsheet-status');
@@ -94,10 +94,13 @@ const lessonTitle = (lesson: string) => titles[lesson.replace(/^\/|\/$/g, '')] ?
         entry.hidden = !matchesQuery({ haystack: entry.dataset.search ?? '', query: input.value });
       });
       _forEach(groups, (group) => {
-        const hasMatch = _some(group.querySelectorAll<HTMLElement>('[data-cs-entry]'), (entry) => !entry.hidden);
-        group.hidden = !hasMatch;
+        const haystacks = _map(group.querySelectorAll<HTMLElement>('[data-cs-entry]'), (entry) => entry.dataset.search ?? '');
+        const count = countMatches({ haystacks, query: input.value });
+        group.hidden = count === 0;
         const jump = document.querySelector<HTMLElement>(`[data-cs-jump="${group.dataset.csGroup}"]`);
-        if (jump) jump.hidden = !hasMatch;
+        if (jump) jump.hidden = count === 0;
+        const jumpCount = jump?.querySelector<HTMLElement>('.hbh-cs-count');
+        if (jumpCount) jumpCount.textContent = String(count);
       });
       const shown = _reject(entries, (entry) => entry.hidden).length;
       if (status) status.textContent = shown === 0 ? 'No commands match.' : `${shown} of ${entries.length} commands`;

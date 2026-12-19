@@ -7,6 +7,21 @@ import { lineIdOf } from '@lib/stations';
 // Colours for every line come from lines.ts. A page inside a line folder takes that line as its accent.
 const lineId = lineIdOf(Astro.locals.starlightRoute.entry.id);
 const css = lineColourCss(LINES) + (lineId ? `:root{--hbh-line-current:var(--hbh-line-${lineId})}` : '');
+
+// Starlight already emits og:title, og:type, og:url, og:description, og:site_name and twitter:card.
+// These are the tags it leaves out: the preview image and the home-screen icon. Without an absolute
+// image URL a pasted link shows no preview in chat apps.
+const image = new URL('/og.png', Astro.site).href;
+const imageAlt = 'Hop by Hop: nine coloured transit lines drawn as a map, under the line "Follow one request from your browser to a pod, and back."';
+Astro.locals.starlightRoute.head.push(
+  { tag: 'meta', attrs: { property: 'og:image', content: image } },
+  { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+  { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+  { tag: 'meta', attrs: { property: 'og:image:alt', content: imageAlt } },
+  { tag: 'meta', attrs: { name: 'twitter:image', content: image } },
+  { tag: 'meta', attrs: { name: 'twitter:image:alt', content: imageAlt } },
+  { tag: 'link', attrs: { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' } },
+);
 ---
 
 <Default><slot /></Default>

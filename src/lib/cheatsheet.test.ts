@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lessonHasCommand, matchesQuery, splitInlineCode, toolOf } from './cheatsheet';
+import { countMatches, lessonHasCommand, matchesQuery, splitInlineCode, toolOf } from './cheatsheet';
 
 describe('toolOf', () => {
   it('returns the first word and skips sudo', () => {
@@ -16,6 +16,20 @@ describe('matchesQuery', () => {
   });
   it('matches everything for an empty query', () => {
     expect(matchesQuery({ haystack, query: '  ' })).toBe(true);
+  });
+});
+
+describe('countMatches', () => {
+  const haystacks = ['Which pods run? kubectl get pods', 'Is DNS answering? dig example.com', 'What does the pod log? kubectl logs shop-api'];
+  it('counts every entry for an empty query', () => {
+    expect(countMatches({ haystacks, query: '' })).toBe(3);
+  });
+  it('counts only the entries that match every word', () => {
+    expect(countMatches({ haystacks, query: 'kubectl' })).toBe(2);
+    expect(countMatches({ haystacks, query: 'kubectl logs' })).toBe(1);
+  });
+  it('returns 0 when nothing matches, so the group can hide', () => {
+    expect(countMatches({ haystacks, query: 'openssl' })).toBe(0);
   });
 });
 
