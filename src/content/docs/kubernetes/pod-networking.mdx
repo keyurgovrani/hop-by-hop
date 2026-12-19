@@ -36,6 +36,8 @@ Most plugins give each node a slice of addresses, its <Term id="pod-cidr">pod CI
 |---|---|---|---|
 | Default plugin | Amazon VPC CNI, pods get addresses from the VPC, the cloud's private network | VPC-native networking with alias IP ranges | Azure CNI, overlay or with addresses from a subnet |
 
+The examples in this lesson show a cluster whose plugin gives each node its own `/24` slice, as Flannel does, so node 1's pods sit in `10.0.1.0/24` and node 2's in `10.0.2.0/24`. With the Amazon VPC CNI, pods take addresses from the node's subnet instead, so they do not line up by node.
+
 ### A Service address is a set of rules
 
 A Service of type ClusterIP gets a virtual address such as `10.96.0.20`. No machine owns it. Instead, <Term id="kube-proxy">kube-proxy</Term>, an agent that runs on every node, watches the API for Services and their endpoints, the list of ready pod addresses behind each one. It writes kernel rules on its node. When a packet leaves a pod with destination `10.96.0.20:80`, the rules swap it for one pod, such as `10.0.2.15:8080`. That swap is destination <Term id="nat">NAT</Term>, network address translation, explained in the [NAT](/network/nat/) lesson.
@@ -44,7 +46,7 @@ kube-proxy can write those rules with iptables, or with nftables, the newer repl
 
 <Flow
   title="A request from shop-web to a shop-api pod"
-  caption="shop-web sends to the Service address. Rules on node 1 rewrite it to a pod address on node 2, and the CNI plugin carries it there. An NGINX-based ingress controller skips these rules. It reads the pod addresses from the Service's endpoints and connects to a pod directly."
+  caption="shop-web sends to the Service address. Rules on node 1 rewrite it to a pod address on node 2, and the CNI plugin carries it there. An NGINX-based ingress controller, not drawn here, skips these rules by default. It reads the pod addresses from the Service's endpoints and connects to a pod directly."
   nodes={[
     { id: 'web', label: 'shop-web pod', detail: '10.0.1.23' },
     { id: 'rules', label: 'kube-proxy rules', detail: 'Service 10.96.0.20:80' },

@@ -14,7 +14,7 @@ import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 import IngressRouter from '@components/widgets/IngressRouter.tsx';
 
-An <Term id="ingress-resource">Ingress</Term> is a set of rules that sends HTTP and HTTPS traffic from outside the cluster to Services inside it, by host name and URL path. It is often the hop just before your Service. `shop.example.com/` goes to `shop-web`, and `shop.example.com/api` goes to `shop-api`. A 404, 502 or 503 page with no branding from your app often comes from this hop.
+An <Term id="ingress-resource">Ingress</Term> is a set of rules that sends HTTP and HTTPS traffic from outside the cluster to Services inside it, by host name and URL path. It is often the hop just before your app's pods. `shop.example.com/` goes to `shop-web`, and `shop.example.com/api` goes to `shop-api`. A 404, 502 or 503 page with no branding from your app often comes from this hop.
 
 <FrontendTerms to="rewrites in vercel.json">
   A rewrite rule in `vercel.json` or `netlify.toml` maps a URL path to a destination, such as `/api/:path*` to a backend. An Ingress is a list of rules like that, with a host name added, and each rule's destination is a Service.
@@ -33,8 +33,8 @@ An <Term id="ingress-controller">ingress controller</Term> is a reverse proxy, a
     { id: 'browser', label: 'Browser', detail: 'shop.example.com' },
     { id: 'lb', label: 'Cloud load balancer', detail: '203.0.113.40:443' },
     { id: 'controller', label: 'Ingress controller', detail: 'TLS ends here', highlight: true },
-    { id: 'api', label: 'shop-api pods', detail: 'Service shop-api, port 8080' },
-    { id: 'web', label: 'shop-web pods', detail: 'Service shop-web, port 3000' },
+    { id: 'api', label: 'shop-api pods', detail: 'Service shop-api, pod port 8080' },
+    { id: 'web', label: 'shop-web pods', detail: 'Service shop-web, pod port 3000' },
   ]}
   edges={[
     { from: 'browser', to: 'lb', label: 'HTTPS' },
