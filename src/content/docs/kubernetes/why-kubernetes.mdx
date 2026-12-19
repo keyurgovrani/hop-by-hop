@@ -158,7 +158,7 @@ The pod you deleted is gone, and a new one with a different name is 4 seconds ol
       options: [
         'A controller saw fewer copies than desired and created one',
         'kubectl retried the request',
-        'The node restarted the old container',
+        'The node restarted the old container, since the delete only stops it',
         'The delete command failed',
       ],
       answer: 0,
@@ -190,7 +190,7 @@ The pod you deleted is gone, and a new one with a different name is 4 seconds ol
         'Keeps restarting the container, which keeps crashing',
         'Stops the cluster',
         'Fixes the bug by rolling back the code',
-        'Moves the pod to a bigger machine until it works',
+        'Moves the pod to a bigger machine and retries until it works',
       ],
       answer: 0,
       explanation: 'Reconciliation restores the desired state. It cannot make a broken container healthy.',

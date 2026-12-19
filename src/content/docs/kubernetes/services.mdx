@@ -149,7 +149,7 @@ kubectl run curl-test -n shop --rm -i -q --restart=Never --image=curlimages/curl
       id: 'empty-endpoints',
       question: 'The pods run fine, but the Service has no endpoints. What is the most likely cause?',
       options: [
-        'The Service type is ClusterIP',
+        'The Service type is ClusterIP, which never lists endpoints',
         'The port is too low',
         'The cluster DNS is down',
         'The Service selector does not match the pod labels',
@@ -161,7 +161,7 @@ kubectl run curl-test -n shop --rm -i -q --restart=Never --image=curlimages/curl
       id: 'browser-cluster-ip',
       question: 'Can a browser on a user laptop call a ClusterIP Service directly?',
       options: [
-        'Yes, ClusterIP addresses are public',
+        'Yes, ClusterIP addresses are public and reachable from any network',
         'No, a ClusterIP address only works inside the cluster',
         'Yes, if the user knows the pod IP',
         'Only over HTTPS',

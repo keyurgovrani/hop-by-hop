@@ -130,9 +130,9 @@ Read the query string. `X-Amz-Credential` names the access key that signed it, `
       question: 'A presigned download URL with a 7-day expiry appears in your frontend analytics. Why is that a problem?',
       options: [
         'Analytics tools cannot store long URLs',
-        'Anyone who reads the analytics can download the file until the URL expires',
+        'Anyone who reads the analytics can download the file until it expires',
         'It breaks the CORS rule',
-        'The URL stops working once it is logged',
+        'The URL stops working once an analytics tool has logged it the first time',
       ],
       answer: 1,
       explanation: 'A presigned URL is a credential for one object. Anyone holding it can perform the signed action on that object until it expires.',
@@ -141,10 +141,10 @@ Read the query string. `X-Amz-Credential` names the access key that signed it, `
       id: 'folders',
       question: 'You "delete the folder" `images/` but `aws s3 ls` still lists `images/logo.png`. Why?',
       options: [
-        'S3 keeps folders for 30 days',
+        'S3 keeps a deleted folder for 30 days before it removes the objects',
         'Objects cannot be deleted',
         'The CLI caches results',
-        'Folders do not exist. `images/` is only a prefix shared by object keys',
+        'Folders do not exist. `images/` is only a key prefix',
       ],
       answer: 3,
       explanation: 'A bucket is a flat list of keys. A folder disappears only when every object with that prefix is gone.',
@@ -165,7 +165,7 @@ Read the query string. `X-Amz-Credential` names the access key that signed it, `
       id: 'upload-cors',
       question: 'A direct browser upload to a valid presigned URL fails with a CORS error. Where is the fix?',
       options: [
-        'Sign the URL again with a longer expiry',
+        'Sign the URL again with a longer expiry, so the browser stops blocking it',
         'Move the upload to a GET request',
         'Add a CORS rule on the bucket for your origin and the PUT method',
         'Make the bucket public',

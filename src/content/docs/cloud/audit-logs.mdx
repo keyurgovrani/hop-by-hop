@@ -146,8 +146,8 @@ To search audit entries next to your app logs, send them to the same tool. The [
       question: 'A leaked key may have downloaded objects from a bucket last week. Data events were never turned on. What does CloudTrail show about those downloads?',
       options: [
         'Only the downloads that failed',
-        'Every download, with the key that made it',
-        'Nothing, because object reads are data events and were not recorded',
+        'Every download, with the key that made it and the address it came from',
+        'Nothing. Object reads are data events and were not recorded',
         'The downloads, but without times',
       ],
       answer: 2,
@@ -159,8 +159,8 @@ To search audit entries next to your app logs, send them to the same tool. The [
       options: [
         'Whether the audit log was deleted',
         'Whether the change was a data event',
-        'Whether the CLI points at the Region where the change happened',
-        'Whether you need to wait 90 days',
+        'Whether the CLI points at the Region of the change',
+        'Whether you need to wait 90 days before an event shows up',
       ],
       answer: 2,
       explanation: 'Event history covers one Region at a time. A search in the wrong Region returns an empty list.',
@@ -169,8 +169,8 @@ To search audit entries next to your app logs, send them to the same tool. The [
       id: 'assumed-role',
       question: 'An audit entry shows `type` of `AssumedRole` and a session issuer of `deploy-role`. What does that tell you?',
       options: [
-        'A person logged in with a password as deploy-role',
-        'Someone used temporary credentials from deploy-role, so you next check who may assume it',
+        'A person signed in to the console as deploy-role, using the password of that role',
+        'Someone used temporary credentials from deploy-role, so check who may assume it',
         'The entry is fake',
         'AWS made the change by itself',
       ],

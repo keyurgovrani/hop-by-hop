@@ -162,7 +162,7 @@ e81b3d5f7a92   shop-web:1.4.0   "docker-entrypoint.s…"   12 minutes ago   Exit
       id: 'code-137',
       question: 'A container shows `Exited (137)`. What happened to the process?',
       options: [
-        'It returned 137 from `process.exit`',
+        'It returned 137 from `process.exit`, the code Node.js uses for errors',
         'It received `SIGKILL`, because 137 is 128 plus signal 9',
         'Docker could not find the command',
         'It finished normally',
@@ -173,7 +173,7 @@ e81b3d5f7a92   shop-web:1.4.0   "docker-entrypoint.s…"   12 minutes ago   Exit
     {
       id: 'unless-stopped',
       question: 'You stop a container by hand, then reboot the machine. With which policy does it stay stopped?',
-      options: ['`unless-stopped`', '`always`', 'Both', 'Neither'],
+      options: ['`unless-stopped`', '`always`', 'Both', 'Neither, a reboot starts it again'],
       answer: 0,
       explanation: '`always` starts a stopped container again when Docker restarts. `unless-stopped` respects your manual stop.',
     },
@@ -181,9 +181,9 @@ e81b3d5f7a92   shop-web:1.4.0   "docker-entrypoint.s…"   12 minutes ago   Exit
       id: 'config-without-rebuild',
       question: 'Staging and production need different database addresses. What is the usual way to give the same image both?',
       options: [
-        'Pass `DATABASE_URL` as an environment variable when you start the container',
+        'Pass `DATABASE_URL` as an environment variable at start',
         'Build one image per environment',
-        'Edit the file with `docker exec` after start',
+        'Edit the config file with `docker exec` after each container starts',
         'Use a different tag for each database',
       ],
       answer: 0,

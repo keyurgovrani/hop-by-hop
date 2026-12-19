@@ -153,13 +153,13 @@ A timeout means nothing answered, which usually means a firewall dropped the pac
       id: 'stateless-replies',
       question: 'Outbound HTTPS works through a security group but fails through a network ACL with the same outbound rule. Why?',
       options: [
-        'The network ACL is stateless and drops the replies on ephemeral ports',
+        'The network ACL is stateless and drops the replies',
         'Network ACLs cannot allow port 443',
-        'Security groups encrypt traffic',
+        'Security groups encrypt traffic, and the ACL drops encrypted packets',
         'The network ACL needs a web application firewall',
       ],
       answer: 0,
-      explanation: 'A stateless firewall does not remember the connection. Replies arrive on a high port and need their own inbound rule.',
+      explanation: 'A stateless firewall does not remember the connection. Replies arrive on a high, ephemeral port and need their own inbound rule.',
     },
     {
       id: 'timeout-meaning',
@@ -167,7 +167,7 @@ A timeout means nothing answered, which usually means a firewall dropped the pac
       options: [
         'A firewall dropped the packet',
         'No program listens on 8080',
-        'DNS failed',
+        'DNS failed to resolve the name',
         'The certificate expired',
       ],
       answer: 0,

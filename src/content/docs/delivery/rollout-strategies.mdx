@@ -157,10 +157,10 @@ Every new connection now goes to pods labelled `track: green`. Patch it back to 
       id: 'blue-green-cost',
       question: 'What does a blue-green deployment cost that a rolling update does not?',
       options: [
-        'A new container registry',
-        'A service mesh',
+        'A new container registry for the green images',
+        'A service mesh to split traffic between blue and green',
         'Downtime during the switch',
-        'A full second copy of the app during the release',
+        'A second full copy of the app',
       ],
       answer: 3,
       explanation: 'Green runs at full size next to blue so that the switch, and the switch back, are instant.',

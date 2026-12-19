@@ -163,7 +163,7 @@ Impact: 18% of checkout requests failed for 23 minutes. No data lost.
       id: 'mitigate-first',
       question: 'Errors started right after a release, and the cause is not yet known. What should happen first?',
       options: [
-        'Find the bug and ship a fix',
+        'Find the bug in the new code and ship a fix',
         'Roll back the release to stop the harm',
         'Write the postmortem',
         'Wait to see if it recovers',
@@ -176,7 +176,7 @@ Impact: 18% of checkout requests failed for 23 minutes. No data lost.
       question: 'What is the incident commander mainly responsible for?',
       options: [
         'Updating the status page',
-        'Typing the commands that fix the system',
+        'Typing the commands that fix the system during the incident',
         'Writing the code fix',
         'Coordinating the response and making decisions',
       ],
@@ -187,7 +187,7 @@ Impact: 18% of checkout requests failed for 23 minutes. No data lost.
       id: 'blameless',
       question: 'Which postmortem finding is written in a blameless way?',
       options: [
-        'The engineer deployed without testing',
+        'The engineer deployed on Friday without testing the change',
         'The on-call engineer was too slow',
         'The deploy pipeline allowed a release with no staging run',
         'The testers missed the bug',
@@ -199,8 +199,8 @@ Impact: 18% of checkout requests failed for 23 minutes. No data lost.
       id: 'good-action',
       question: 'Which is a good action item?',
       options: [
-        'Add a startup check for required config keys, owner shop-api team, due 11 March',
-        'Improve monitoring',
+        'Add a startup check for required config keys, owner shop-api, due 11 March',
+        'Improve monitoring across every service so config errors are caught sooner',
         'Be more careful with config',
         'Discuss testing at the next retro',
       ],

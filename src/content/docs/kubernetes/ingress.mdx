@@ -174,7 +174,7 @@ curl -s -o /dev/null -w '%{http_code}\n' --resolve shop.example.com:443:203.0.11
       question: 'You apply an Ingress to a fresh cluster. `ADDRESS` stays empty and nothing answers. Why?',
       options: [
         'Ingress needs a NodePort Service',
-        'DNS has not updated yet',
+        'DNS has not updated yet, so the Ingress has no address to show',
         'The YAML is invalid',
         'No ingress controller is installed to read the Ingress',
       ],
@@ -199,7 +199,7 @@ curl -s -o /dev/null -w '%{http_code}\n' --resolve shop.example.com:443:203.0.11
       id: 'tls-ends',
       question: 'With a `tls` section on the Ingress, how does traffic travel from the controller to the pod?',
       options: [
-        'Encrypted with the same certificate',
+        'Encrypted again with the same certificate the controller uses',
         'As plain HTTP, because TLS ends at the controller',
         'Over SSH',
         'It depends on the Service type',

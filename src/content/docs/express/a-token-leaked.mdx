@@ -171,7 +171,7 @@ A secret in a message is a copy you no longer control.
         'A leaked key that still works is the bigger risk',
         'You cannot create a new key while the old one is active',
         'Revoking first makes the new key work sooner',
-        'The pipeline keeps using the old key until it is revoked',
+        'Revoking also wipes the key from the git history',
       ],
       answer: 0,
       explanation: 'Every minute the key works, someone else may be using it. A paused pipeline is cheap by comparison.',
@@ -182,7 +182,7 @@ A secret in a message is a copy you no longer control.
       options: [
         'Someone else used the key, so treat it as an incident',
         'The key is safe, because the provider blocks unknown addresses',
-        'The pipeline changed its address',
+        'The provider ran its own checks with the key',
         'Nothing, because the calls came before you revoked the key',
       ],
       answer: 0,

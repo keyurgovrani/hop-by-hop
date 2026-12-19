@@ -181,7 +181,7 @@ Both checks drop packets silently, so both show up as the same timeout. Testing 
         'In the NAT gateway',
         'In the cluster\'s network policies',
         'At the partner\'s allowlist',
-        'In the node\'s firewall',
+        'In the partner\'s TLS certificate',
       ],
       answer: 1,
       explanation: 'The node leaves through the same NAT gateway as the pod, so the partner sees the same address. Most network plugins leave the node\'s own network out of network policies, so the policies are the difference.',

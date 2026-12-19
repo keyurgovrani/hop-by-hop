@@ -187,7 +187,7 @@ Deleted 412 carts older than 30 days
         'Other replicas and its own disk are tied to that identity',
         'Random names cost more',
         'Pod names must be short',
-        'Deployments do not allow restarts',
+        'A Deployment refuses to restart a pod that holds a database',
       ],
       answer: 0,
       explanation: 'The replica reconnects to the same disk and the other members find it by the same DNS name. A new random name would break both.',

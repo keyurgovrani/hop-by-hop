@@ -151,8 +151,8 @@ Hi dev-example! You've successfully authenticated, but GitHub does not provide s
       id: 'server-sees',
       question: 'What does the server receive from your private key during sign-in?',
       options: [
-        'The private key file',
-        'The passphrase',
+        'The private key file, encrypted with the passphrase',
+        'The passphrase, sent over the encrypted channel',
         'The fingerprint only',
         'A signature over data unique to this session',
       ],
@@ -176,8 +176,8 @@ Hi dev-example! You've successfully authenticated, but GitHub does not provide s
       question: 'Why put a passphrase on a private key if the agent will hold it unlocked anyway?',
       options: [
         'It makes signatures faster',
-        'A copied key file is useless without the passphrase',
-        'Servers require it',
+        'A copied key file is useless without it',
+        'Servers refuse keys that have no passphrase',
         'It changes the fingerprint each day',
       ],
       answer: 1,

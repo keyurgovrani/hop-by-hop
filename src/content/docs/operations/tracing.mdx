@@ -157,7 +157,7 @@ If your browser code adds `traceparent` to a cross-origin `fetch()`, the browser
       question: 'A checkout takes 900 ms. The trace shows the payments-partner span at 720 ms. What do you know?',
       options: [
         'The database is slow, since its spans sit under every other span in the trace',
-        'Most of the time is spent waiting on the partner call',
+        'The wait for the partner call takes the largest share',
         'The browser is slow to render the response',
         'The trace is broken, since one span is too long',
       ],
@@ -175,9 +175,9 @@ If your browser code adds `traceparent` to a cross-origin `fetch()`, the browser
       id: 'split-trace',
       question: 'Traces for checkout end at the ingress and start again at shop-api with a new trace id. What is the likely cause?',
       options: [
-        'Sampling is set to 100 percent',
-        'The ingress drops or does not forward the traceparent header',
-        'Jaeger is out of disk',
+        'Sampling is set to 100 percent, so every hop starts a trace',
+        'The ingress does not forward the traceparent header',
+        'Jaeger is out of disk, so it drops the parent spans',
         'shop-api uses HTTP/2',
       ],
       answer: 1,
@@ -187,8 +187,8 @@ If your browser code adds `traceparent` to a cross-origin `fetch()`, the browser
       id: 'cors-traceparent',
       question: 'After you add `traceparent` to a cross-origin `fetch()`, calls fail with a CORS error. Why?',
       options: [
-        'The custom header triggers a preflight, and the API does not allow it',
-        'Trace ids must be sent in the body',
+        'The header triggers a preflight the API does not allow',
+        'Trace ids must be sent in the JSON body, not in a header',
         'traceparent is a forbidden header name',
         'The browser blocks all hex values',
       ],

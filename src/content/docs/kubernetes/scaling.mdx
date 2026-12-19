@@ -148,8 +148,8 @@ shop-api-7d9c6b8f5d-x2k9w   0/1     Pending   0          40s
       question: 'You add an HPA with a 60% CPU target, and `TARGETS` stays `<unknown>`. metrics-server is running. What is the most likely cause?',
       options: [
         'The Deployment has too few replicas',
-        'The container has no CPU request, so there is no number to take a percentage of',
-        'The HPA only works on StatefulSets',
+        'The container has no CPU request, so there is nothing to take 60% of',
+        'The HPA only works on StatefulSets and ignores pods that a Deployment runs',
         'The node autoscaler is disabled',
       ],
       answer: 1,
@@ -166,9 +166,9 @@ shop-api-7d9c6b8f5d-x2k9w   0/1     Pending   0          40s
       id: 'node-trigger',
       question: 'What makes a node autoscaler add a node?',
       options: [
-        'A rise in requests per second at the Ingress',
+        'A rise in requests per second at the Ingress over the last five minutes',
         'Average node CPU use above 80%',
-        'Pods that stay Pending because no node has room for their requests',
+        'Pods stuck Pending because no node has room for their requests',
         'A new Deployment being created',
       ],
       answer: 2,
@@ -178,8 +178,8 @@ shop-api-7d9c6b8f5d-x2k9w   0/1     Pending   0          40s
       id: 'idle-full',
       question: 'Nodes report 15% CPU use, yet new pods stay Pending. Why?',
       options: [
-        'The scheduler waits for CPU use to drop to 0%',
-        'The scheduler places pods by requests, and the requests already claim the nodes',
+        'The scheduler waits until CPU use on a node drops to 0% before placing pods',
+        'The scheduler places pods by requests, and requests already fill the nodes',
         'metrics-server is too slow',
         'Pending pods are always waiting for an image',
       ],

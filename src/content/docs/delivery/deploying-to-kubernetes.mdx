@@ -168,7 +168,7 @@ apps   Deployment  shop       shop-web  Synced  Healthy        deployment.apps/s
       question: 'An attacker steals every secret from your CI system. In which setup can they change production directly?',
       options: [
         'Push deploys, because CI holds cluster credentials',
-        'Pull deploys, because the agent trusts git',
+        'Pull deploys, because the agent applies whatever git holds',
         'Both equally',
         'Neither, because Helm checks signatures',
       ],
@@ -191,7 +191,7 @@ apps   Deployment  shop       shop-web  Synced  Healthy        deployment.apps/s
       id: 'pull-network',
       question: 'Which network connection does a pull agent such as Argo CD need?',
       options: [
-        'Inbound from CI to the cluster',
+        'Inbound from CI to the cluster on the Kubernetes API port',
         'Inbound from git to the cluster',
         'None at all',
         'Outbound from the cluster to the git repository',

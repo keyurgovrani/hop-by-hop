@@ -150,7 +150,7 @@ The TTL is the full 300 here. `-x` does a reverse lookup and returns the PTR nam
       options: [
         'The TTL is too short for the browser to notice',
         'The authoritative server still has the old address',
-        'A cache that dig skips, such as `/etc/hosts` or the browser\'s',
+        '`/etc/hosts` or a cache that dig skips, such as the browser\'s',
         'The site has no AAAA record',
       ],
       answer: 2,
@@ -169,7 +169,7 @@ The TTL is the full 300 here. `-x` does a reverse lookup and returns the PTR nam
       options: [
         'The second laptop asked the authoritative server directly',
         'The root server remembered the first question',
-        'The router copied the first answer to every laptop',
+        'The first laptop sent its answer to the second laptop',
         'The resolver cached the answer from the first lookup',
       ],
       answer: 3,

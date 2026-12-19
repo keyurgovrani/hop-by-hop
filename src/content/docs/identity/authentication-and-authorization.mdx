@@ -125,8 +125,8 @@ Authentication passed this time. The 403 body names the role, so the fix is a pe
       id: 'status-after-role-change',
       question: 'Your token is valid, and the API answers 403 when you delete an order. What will fix it?',
       options: [
-        'Getting a role or permission that allows deleting orders',
-        'Waiting for the token to expire',
+        'A role or permission that allows deleting orders',
+        'Waiting for the token to expire and refresh on its own',
         'Sending the token in a query parameter instead',
         'Signing in again to get a fresh token',
       ],
@@ -137,7 +137,7 @@ Authentication passed this time. The 403 body names the role, so the fix is a pe
       id: 'hidden-button',
       question: 'The admin page hides the "Delete" button from normal users. Is the delete action protected?',
       options: [
-        'No, the API must check the caller on every delete request',
+        'No, the API must check every delete request',
         'Yes, if the page is served over HTTPS',
         'Yes, because users cannot click a button they cannot see',
         'No, because buttons cannot be hidden in React',
@@ -149,7 +149,7 @@ Authentication passed this time. The 403 body names the role, so the fix is a pe
       id: 'two-factors',
       question: 'A login asks for a password and then a security question. How many factors is that?',
       options: [
-        'Two, because there are two prompts',
+        'Two, because the prompts come on separate screens',
         'One, because both are something you know',
         'Three, counting the username',
         'Two, if the answer is long enough',

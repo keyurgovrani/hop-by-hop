@@ -178,8 +178,8 @@ This is a refresh-only plan, so Terraform will not take any actions to undo thes
       options: [
         'Nothing, because the resources already exist',
         'Deleting every resource',
-        'Creating every resource again, since Terraform no longer knows they are its own',
-        'Rebuilding the state automatically from git',
+        'Creating every resource again, since Terraform no longer knows them',
+        'Rebuilding the state automatically from the git history of your files',
       ],
       answer: 2,
       explanation: 'State is how Terraform links a block in your files to a real resource. Without it, every block looks new.',
@@ -188,7 +188,7 @@ This is a refresh-only plan, so Terraform will not take any actions to undo thes
       id: 'console-change',
       question: 'Someone fixed a setting by hand in the console. What happens on the next normal `terraform apply`?',
       options: [
-        'Terraform keeps the manual change',
+        'Terraform keeps the manual change and writes it into your files',
         'Terraform refuses to run',
         'Terraform sets the value back to what the files say',
         'Terraform deletes the resource',
@@ -201,9 +201,9 @@ This is a refresh-only plan, so Terraform will not take any actions to undo thes
       question: 'Why does a shared backend lock the state while a run is going?',
       options: [
         'To make plans faster',
-        'Because the cloud API allows one caller at a time',
+        'Because the cloud API allows one caller at a time for each account',
         'To hide the state from other people',
-        'So two runs cannot change the same resources and write conflicting state',
+        'So two runs cannot write conflicting state at the same time',
       ],
       answer: 3,
       explanation: 'Two applies at once could each act on stale state and overwrite each other. The lock makes runs take turns.',
@@ -213,9 +213,9 @@ This is a refresh-only plan, so Terraform will not take any actions to undo thes
       question: 'A plan ends with `Plan: 0 to add, 1 to change, 1 to destroy.` What should you do before applying?',
       options: [
         'Apply at once, since changes are normal',
-        'Find the resource marked for destruction and confirm that losing it is intended',
+        'Find the resource marked for destruction and confirm you mean to lose it',
         'Delete the state file',
-        'Run `terraform init` again',
+        'Run `terraform init` again, which turns the destroy into an in-place change',
       ],
       answer: 1,
       explanation: 'A destroy cannot be undone by Terraform. Read which resource it is and why before you apply.',

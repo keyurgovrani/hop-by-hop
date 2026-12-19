@@ -134,14 +134,14 @@ docker run --rm -p 5173:5173 -v "$(pwd)/src":/app/src shop-web-dev
     {
       id: 'restart-versus-remove',
       question: 'An app writes uploads to `/app/uploads` with nothing mounted. After which action are the uploads gone?',
-      options: ['Reading the logs', '`docker stop` then `docker start`', '`docker restart`', '`docker rm` and a new `docker run`'],
+      options: ['Reading the logs', '`docker stop`, then `docker start` again', '`docker restart`', '`docker rm` and a new `docker run`'],
       answer: 3,
       explanation: 'Restart and stop keep the writable layer. Removing the container deletes it, and a new container starts empty.',
     },
     {
       id: 'dev-choice',
       question: 'You want the dev server in a container to reload when you save a file in your editor. Which mount fits?',
-      options: ['A named volume', 'A bind mount of your source folder', 'A tmpfs mount', 'No mount, rebuild each time'],
+      options: ['A named volume', 'A bind mount of your source folder', 'A tmpfs mount', 'No mount, rebuild the image after each change'],
       answer: 1,
       explanation: 'A bind mount shares a host folder, so the container sees your edits at once.',
     },

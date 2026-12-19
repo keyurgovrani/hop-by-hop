@@ -176,7 +176,7 @@ curl -s -o /dev/null -w '%{http_version}\n' --http1.1 https://shop.example.com/
     {
       id: 'ttfb-meaning',
       question: 'Waiting for server response is 1.2 s and the RTT is 40 ms. Where is most of the time?',
-      options: ['DNS', 'The TCP handshake', 'Downloading the body', 'The server doing work'],
+      options: ['DNS', 'The TCP handshake on each request', 'Downloading the body', 'The server doing work'],
       answer: 3,
       explanation: 'That phase is one round trip plus server time. 40 ms of it is the network, so the rest is the server.',
     },
@@ -186,7 +186,7 @@ curl -s -o /dev/null -w '%{http_version}\n' --http1.1 https://shop.example.com/
       options: [
         'The server caches the response',
         'It skips the TCP and TLS handshakes',
-        'It uses UDP',
+        'It uses UDP instead of TCP the second time',
         'It skips DNS on the server',
       ],
       answer: 1,

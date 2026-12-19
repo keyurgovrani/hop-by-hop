@@ -151,7 +151,7 @@ The pods run, but `READY 0/1` means they fail their readiness probe. The Service
     {
       id: 'slow-report',
       question: 'A report endpoint takes 75 seconds. The load balancer timeout is 60 seconds. What does the browser get?',
-      options: ['A 504 from the load balancer', 'A 503', 'A 200 after 75 seconds', 'A 502'],
+      options: ['A 504 from the load balancer', 'A 503', 'A 200 after 75 seconds, once the report is done', 'A 502'],
       answer: 0,
       explanation: 'The load balancer gives up waiting after 60 seconds and answers with a gateway timeout.',
     },

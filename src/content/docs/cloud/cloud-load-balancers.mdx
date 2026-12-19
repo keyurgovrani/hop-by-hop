@@ -151,9 +151,9 @@ The second target never answered the health check. `Target.Timeout` points at a 
       question: 'After a deploy, every target is unhealthy with `Target.ResponseCodeMismatch`. What is the most likely cause?',
       options: [
         'A security group blocks the load balancer',
-        'The WAF blocks the health check',
+        'The WAF blocks the health check requests before they reach the targets',
         'The listener port is wrong',
-        'The health check path now returns a status code the check does not expect, such as 404',
+        'The health check path now returns an unexpected code, such as 404',
       ],
       answer: 3,
       explanation: 'A mismatch means the target answered. It answered with the wrong code, which points at the health check path or the app.',
@@ -162,9 +162,9 @@ The second target never answered the health check. `Target.Timeout` points at a 
       id: 'waf-nlb',
       question: 'Why can AWS WAF not attach to a network load balancer?',
       options: [
-        'A WAF reads HTTP requests, and a network load balancer passes connections through without reading them',
+        'A WAF reads HTTP requests, and a network load balancer never reads them',
         'Network load balancers have no public address',
-        'Network load balancers already block all attacks',
+        'Network load balancers already block all web attacks with their own built-in rules',
         'It can, the two are always paired',
       ],
       answer: 0,

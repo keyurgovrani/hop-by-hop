@@ -138,8 +138,8 @@ monitoring   grafana     LoadBalancer   10.96.88.3     203.0.113.41    80:30080/
       question: 'The WAF blocks SQL injection, so a teammate wants to drop parameterised queries. What is the problem?',
       options: [
         'Parameterised queries are slower',
-        'One missed pattern in the WAF would then reach the database with nothing behind it',
-        'WAFs cannot read request bodies',
+        'A request the WAF misses would reach the database unguarded',
+        'WAFs cannot read request bodies, so they miss every POST injection',
         'The WAF only works on GET requests',
       ],
       answer: 1,

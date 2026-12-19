@@ -140,7 +140,7 @@ Only the Deployment is `OutOfSync`, because its replica count no longer matches 
       options: [
         'The GitOps agent reverted the cluster to the value in git',
         'The edit only applied to one namespace',
-        'The pods were rescheduled to another node',
+        'The pods were rescheduled to another node with less memory',
         'Kubernetes ignores edits made with kubectl',
       ],
       answer: 0,
@@ -150,9 +150,9 @@ Only the Deployment is `OutOfSync`, because its replica count no longer matches 
       id: 'argo-default',
       question: 'Argo CD has automated sync on and `selfHeal` off. Someone scales a Deployment by hand. What does Argo CD do?',
       options: [
-        'Deletes the Deployment',
+        'Deletes the Deployment and recreates it from git',
         'Marks the app OutOfSync and leaves the change in place',
-        'Reverts it at once',
+        'Reverts it at once, because automated sync always undoes drift',
         'Opens a pull request with the change',
       ],
       answer: 1,
@@ -163,8 +163,8 @@ Only the Deployment is `OutOfSync`, because its replica count no longer matches 
       question: 'In a GitOps setup, how do you roll production back to the previous version?',
       options: [
         'Run `kubectl rollout undo` and leave git alone',
-        'Revert the commit that changed the image tag in the deploy repository',
-        'Delete the agent',
+        'Revert the commit that changed the image tag',
+        'Delete the agent so it stops syncing the new version',
         'Push the old image again with a new tag',
       ],
       answer: 1,

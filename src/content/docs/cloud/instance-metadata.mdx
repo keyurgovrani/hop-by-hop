@@ -138,8 +138,8 @@ aws ec2 modify-instance-metadata-options \
       question: 'Your server has a "preview this URL" feature. Why does the metadata service make it risky?',
       options: [
         'It makes the preview slower',
-        'An attacker can ask it to fetch `169.254.169.254` and read the credentials of the role',
-        'It changes the public IP of the server',
+        'An attacker can make it fetch `169.254.169.254` and read the role credentials',
+        'Each preview request changes the public IP address the server uses for outbound calls',
         'It blocks outbound HTTPS',
       ],
       answer: 1,
@@ -151,8 +151,8 @@ aws ec2 modify-instance-metadata-options \
       options: [
         'Browsers require it',
         'PUT requests are faster than GET',
-        'The metadata service cannot read GET requests',
-        'Most SSRF bugs let an attacker pick the URL but not the method or headers',
+        'Most metadata clients send only PUT, and the service cannot read GET requests',
+        'Most SSRF bugs let an attacker pick the URL, not the method or headers',
       ],
       answer: 3,
       explanation: 'Requiring a method and a header that a forged request usually cannot set turns many SSRF bugs into dead ends.',
@@ -161,8 +161,8 @@ aws ec2 modify-instance-metadata-options \
       id: 'hop-limit',
       question: 'An app works on the instance but its container copy cannot find credentials. What is the likely cause?',
       options: [
-        'The token reply has a hop limit of 1 and the container is one hop further away',
-        'The region is wrong',
+        'The token reply has a hop limit of 1, and the container adds a hop',
+        'The container runs in a different region, so it reaches another metadata service',
         'Containers cannot make HTTP requests',
         'The role was deleted',
       ],
@@ -174,8 +174,8 @@ aws ec2 modify-instance-metadata-options \
       question: 'You run `curl http://169.254.169.254/` from your laptop and it times out. What does that tell you?',
       options: [
         'Your laptop needs IMDSv2',
-        'Nothing is wrong, since the address only works from inside a cloud machine',
-        'The metadata service is down for everyone',
+        'Nothing is wrong. The address only works from inside a cloud machine',
+        'The metadata service is down for everyone in your account at the moment',
         'The DNS server is broken',
       ],
       answer: 1,

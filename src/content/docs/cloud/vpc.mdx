@@ -128,7 +128,7 @@ The same list on the other clouds is `gcloud compute networks list` and `az netw
     {
       id: 'isolated',
       question: 'Two VPCs in the same account and region have no peering or other link. Can a server in one reach a server in the other by private address?',
-      options: ['Only over IPv6', 'Yes, the same region is enough', 'Yes, the same account is enough', 'No, VPCs are isolated until you connect them'],
+      options: ['Only over IPv6', 'Yes, the same region is enough', 'Yes, VPCs in the same account can always reach each other', 'No, VPCs are isolated until you connect them'],
       answer: 3,
       explanation: 'Each VPC is its own private network. You connect two of them on purpose, with peering, a transit hub or a private endpoint.',
     },
@@ -136,8 +136,8 @@ The same list on the other clouds is `gcloud compute networks list` and `az netw
       id: 'default-public',
       question: 'Someone launches a test database in the AWS default VPC with the default settings. Why is that risky?',
       options: [
-        'The default VPC has no private addresses',
-        'Machines in its default subnets get a public address and the VPC has an internet gateway',
+        'The default VPC has no private addresses, so every database must listen on the internet',
+        'Its default subnets give public addresses and route to an internet gateway',
         'The default VPC cannot be deleted',
         'The default VPC uses IPv6 only',
       ],

@@ -232,7 +232,7 @@ The second command asks a DNS server instead of a web service. Run the first ins
     {
       id: 'first-tool',
       question: 'A request to `api.example.com` fails. `dig` returns an address and `nc -vz` to port 443 succeeds. What do you test next?',
-      options: ['The TLS handshake with openssl s_client', 'traceroute', 'DNS again with nslookup', 'Your public address'],
+      options: ['The TLS handshake with openssl s_client', 'The route to the host with traceroute', 'DNS again with nslookup, in case dig was wrong', 'Your public address with curl ifconfig.me'],
       answer: 0,
       explanation: 'Name and port both work, so the next step on the path is TLS. After that comes HTTP with curl -v.',
     },
@@ -240,10 +240,10 @@ The second command asks a DNS server instead of a web service. Run the first ins
       id: 'refused-vs-timeout',
       question: '`nc` prints `Connection refused` in under a second. What does that rule out?',
       options: [
-        'A wrong port',
+        'A wrong port, such as 8080 instead of 8000',
         'A typo in the port number',
-        'A firewall silently dropping packets to that host',
-        'A stopped process',
+        'A firewall silently dropping the packets',
+        'A stopped process that used to listen on that port',
       ],
       answer: 2,
       explanation: 'A refusal is a reply from the host, so packets reached it. A silent drop would end in a timeout.',
@@ -253,7 +253,7 @@ The second command asks a DNS server instead of a web service. Run the first ins
       question: 'tcpdump shows the same `Flags [S]` packet three times with no reply. What is happening?',
       options: [
         'The SYN, or its reply, is dropped on the path',
-        'The server reset the connection',
+        'The server reset the connection after each SYN',
         'The handshake succeeded',
         'DNS failed',
       ],

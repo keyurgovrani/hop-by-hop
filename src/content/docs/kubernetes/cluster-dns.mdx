@@ -147,8 +147,8 @@ The Service address matches the `nameserver` line. Port 53 is DNS. The pods carr
       question: 'A pod in the `billing` namespace calls `http://shop-api`. The Service lives in `shop`. What happens?',
       options: [
         'It works, because short names search every namespace',
-        'The lookup fails, because the short name expands with the caller namespace',
-        'It reaches the first Service called shop-api in the cluster',
+        'It fails, because the short name expands with the caller namespace',
+        'It reaches the first Service called shop-api that CoreDNS finds in the cluster',
         'CoreDNS redirects it to the right namespace',
       ],
       answer: 1,
@@ -158,10 +158,10 @@ The Service address matches the `nameserver` line. Port 53 is DNS. The pods carr
       id: 'ssr-vs-browser',
       question: 'A page fetches `http://shop-api/api/cart`. It works when the server renders the page and fails when the browser runs the same code. Why?',
       options: [
-        'The internal name only resolves inside the cluster, and the browser runs outside it',
+        'The browser runs outside the cluster, where the internal name does not resolve',
         'The browser blocks port 80',
         'CORS blocks it',
-        'The Service is down for browsers',
+        'The Service reads the user agent and drops every request that comes from a browser',
       ],
       answer: 0,
       explanation: 'Server code runs in a pod and uses cluster DNS. The browser uses public DNS, which has no record for `shop-api`.',

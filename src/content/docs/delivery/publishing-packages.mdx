@@ -188,7 +188,7 @@ jobs:
       question: 'A teammate commits `.npmrc` with `_authToken=npm_...` so CI can publish. Who can now publish your package?',
       options: [
         'Only the CI job',
-        'Nobody, because npm ignores committed tokens',
+        'Nobody, because npm ignores tokens in a committed project file',
         'Anyone who can read the repository, now or in its history',
         'Only members of the npm organisation',
       ],
@@ -201,7 +201,7 @@ jobs:
       options: [
         'The environment variable',
         'The user file',
-        'Whichever was set last',
+        'Whichever file or variable was set last',
         'The project file',
       ],
       answer: 0,
@@ -211,9 +211,9 @@ jobs:
       id: 'trusted-steal',
       question: 'With trusted publishing set up and tokens disallowed, an attacker reads every secret in your repository. Can they publish?',
       options: [
-        'Yes, with the stored npm token',
+        'Yes, with the npm token stored as a repository secret',
         'No, there is no stored publish credential to steal',
-        'Yes, with the GITHUB_TOKEN',
+        'Yes, with the `GITHUB_TOKEN`, which npm accepts for publishing',
         'Only from a self-hosted runner',
       ],
       answer: 1,

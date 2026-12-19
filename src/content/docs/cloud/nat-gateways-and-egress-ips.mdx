@@ -161,10 +161,10 @@ Two gateways means two egress addresses, and a gateway with extra addresses list
       id: 'inbound-blocked',
       question: 'Why can a partner not open a new connection to your pod through the NAT gateway?',
       options: [
-        'A new incoming connection matches no entry in the gateway table, so it is dropped',
+        'A new incoming connection matches no gateway entry, so it is dropped',
         'The NAT gateway encrypts every packet',
         'Partners are not allowed to use port 443',
-        'The internet gateway blocks all inbound traffic to every subnet',
+        'The internet gateway blocks all inbound traffic to every subnet in the VPC',
       ],
       answer: 0,
       explanation: 'The gateway only knows where to send replies to connections it opened. A connection that starts outside has nowhere to go.',
@@ -174,7 +174,7 @@ Two gateways means two egress addresses, and a gateway with extra addresses list
       question: 'Your VPC has a NAT gateway in each of two zones. The partner allowlisted one address. What happens?',
       options: [
         'Every call works, because both gateways share one address',
-        'Calls from pods in one zone work and calls from the other zone fail',
+        'Calls from one zone work and calls from the other fail',
         'The NAT gateways merge into one',
         'Every call fails',
       ],
@@ -185,7 +185,7 @@ Two gateways means two egress addresses, and a gateway with extra addresses list
       id: 'recreated',
       question: 'Someone deletes and recreates the NAT gateway with a newly allocated address. What breaks first?',
       options: [
-        'Inbound traffic from users to the load balancer',
+        'Inbound traffic from users to the public load balancer',
         'DNS lookups inside the VPC',
         'Traffic between pods in the same subnet',
         'Calls to partners that allowlist your old egress IP',

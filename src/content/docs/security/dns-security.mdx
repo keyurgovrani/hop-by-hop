@@ -177,13 +177,13 @@ The `RRSIG` record is the signature. The `ad` flag, for authenticated data, mean
       id: 'rebinding-defence',
       question: 'What stops a DNS rebinding attack on a local dev server?',
       options: [
-        'Running it on port 5173',
-        'Using HTTP instead of HTTPS',
+        'Running it on port 5173, the Vite default',
+        'Serving it over plain HTTP instead of HTTPS on localhost',
         'A long DNS TTL on your laptop',
-        'The server refusing requests whose `Host` header is not a name it expects',
+        'The server checking `Host` against names it expects',
       ],
       answer: 3,
-      explanation: 'The attacker can make a name point anywhere, but the request still carries the attacker\'s name in `Host`. Checking it stops the attack.',
+      explanation: 'The attacker can make a name point anywhere, but the request still carries the attacker\'s name in `Host`. Refusing a request with an unexpected `Host` stops the attack.',
     },
   ]}
 />

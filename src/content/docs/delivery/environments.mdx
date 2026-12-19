@@ -141,7 +141,7 @@ The address sits in plain text inside the file. Promote this bundle to productio
       options: [
         'That the production servers are healthy',
         'That the exact files in production were tested',
-        'That the production secrets are correct',
+        'That the production secrets are correct and loaded',
         'That users like the feature',
       ],
       answer: 1,
@@ -153,7 +153,7 @@ The address sits in plain text inside the file. Promote this bundle to productio
       options: [
         'The bundle was built with the staging address baked in',
         'The browser cached an old response',
-        'DNS for the production API is wrong',
+        'DNS for the production API points at the staging servers',
         'The production database is down',
       ],
       answer: 0,
@@ -163,10 +163,10 @@ The address sits in plain text inside the file. Promote this bundle to productio
       id: 'bundle-secret',
       question: 'Where can a frontend app keep a payment provider secret key?',
       options: [
-        'In a server-side environment variable that the browser never sees',
-        'In `/config.json`',
+        'On a server, in a variable the browser never sees',
+        'In `/config.json`, loaded at runtime instead of built into the bundle',
         'In `localStorage`',
-        'In a `VITE_` environment variable',
+        'In a `VITE_` environment variable, which stays out of the bundle',
       ],
       answer: 0,
       explanation: 'Anything the browser downloads is public. A secret stays on a server, which calls the payment provider for the browser.',

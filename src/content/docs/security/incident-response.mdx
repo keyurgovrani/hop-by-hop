@@ -120,7 +120,7 @@ The newest event is first. The key checked who it was, listed storage buckets, t
       question: 'A cloud key was pushed to a public repository an hour ago. What comes first?',
       options: [
         'Write the postmortem',
-        'Rewrite git history to remove it',
+        'Rewrite git history to remove it, then force-push',
         'Deactivate the key, even if the app breaks',
         'Wait to see whether anyone uses it',
       ],
@@ -131,8 +131,8 @@ The newest event is first. The key checked who it was, listed storage buckets, t
       id: 'persistence',
       question: 'You revoked the leaked key, but the audit log shows the attacker created a second key before that. What is the next step?',
       options: [
-        'Nothing, the leaked key is revoked',
-        'Delete the second key and look for any other new credentials or users',
+        'Nothing, revoking the leaked key also revokes keys made with it',
+        'Delete the second key and hunt for other new users or keys',
         'Rotate the leaked key again',
         'Restart the app',
       ],
@@ -143,25 +143,25 @@ The newest event is first. The key checked who it was, listed storage buckets, t
       id: 'evidence',
       question: 'Why snapshot a breached server before rebuilding it?',
       options: [
-        'The disk and logs are the evidence of what the attacker did and took',
-        'Cloud providers require it for billing',
+        'The disk and logs show what the attacker did',
+        'Cloud providers need a snapshot before they let you rebuild',
         'Snapshots make the rebuild faster',
         'It removes the attacker',
       ],
       answer: 0,
-      explanation: 'A rebuild destroys the evidence. Without it, you cannot say what was accessed or whether you removed everything.',
+      explanation: 'The disk and logs record what the attacker did and took. A rebuild destroys that evidence. Without it, you cannot say what was accessed or whether you removed everything.',
     },
     {
       id: 'routine-vs-leak',
       question: 'How does rotation after a leak differ from routine rotation?',
       options: [
-        'After a leak you retire the old credential first, accepting a short outage',
+        'After a leak you retire the old credential first',
         'After a leak you keep both credentials active for a week',
         'Routine rotation needs no new credential',
         'It does not differ',
       ],
       answer: 0,
-      explanation: 'Routine rotation adds the new credential first to avoid downtime. After a leak, every minute the old one works helps the attacker.',
+      explanation: 'Routine rotation adds the new credential first to avoid downtime. After a leak, every minute the old one works helps the attacker, so a short outage is worth it.',
     },
   ]}
 />

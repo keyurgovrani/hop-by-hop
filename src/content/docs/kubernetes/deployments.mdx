@@ -158,7 +158,7 @@ deployment.apps/shop-api rolled back
       question: 'Which change to a Deployment starts a new rollout?',
       options: [
         'Raising `replicas` from 3 to 5',
-        'Adding a label to the Deployment itself',
+        'Adding a label to the metadata of the Deployment itself',
         'Changing the container image tag in `template`',
         'Running `kubectl get deployment`',
       ],
@@ -177,8 +177,8 @@ deployment.apps/shop-api rolled back
       question: 'Version 1.5.0 crashes on start. What happens to users during the rollout?',
       options: [
         'All users get errors at once',
-        'Old pods keep serving, because the rollout never takes down more of them than `maxUnavailable` allows',
-        'Kubernetes rolls back on its own straight away',
+        'Old pods keep serving while the rollout stalls on the crashing new pods',
+        'Kubernetes sees the crashes and rolls back to the old version on its own',
         'The cluster stops all pods',
       ],
       answer: 1,
@@ -188,10 +188,10 @@ deployment.apps/shop-api rolled back
       id: 'two-versions',
       question: 'Why can a rolling update of `shop-web` cause 404s for JavaScript files?',
       options: [
-        'Kubernetes deletes files during a rollout',
+        'Kubernetes deletes the old static files as soon as a rollout starts',
         'Rollouts change the domain name',
         'The Service caches old files',
-        'Old and new pods serve at the same time, and each only has its own build',
+        'Old and new pods serve at once, and each has only its own build',
       ],
       answer: 3,
       explanation: 'A page from a new pod may ask for an asset that only new pods have, and the request can land on an old pod.',

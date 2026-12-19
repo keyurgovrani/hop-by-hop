@@ -147,8 +147,8 @@ curl -s -o /dev/null -w '%{http_code}\n' \
       id: 'volumetric-fix',
       question: 'A flood of junk packets fills your load balancer\'s network link. Where can it be stopped?',
       options: [
-        'In the app, with a rate limit',
-        'At a large edge network before the traffic reaches your link',
+        'In the app, with a rate limit on each client address',
+        'At a large edge network, before your link',
         'In the database',
         'In the browser',
       ],
@@ -160,12 +160,12 @@ curl -s -o /dev/null -w '%{http_code}\n' \
       question: 'Your rate limit keys on the source address. Why do users in one large office get 429s?',
       options: [
         'The limit only works at night',
-        'The office uses IPv6',
+        'The office uses IPv6, which the limit counts twice',
         'Office browsers send no User-Agent',
-        'The office NAT puts everyone behind one public address, so they share one counter',
+        'NAT puts them all behind one public address',
       ],
       answer: 3,
-      explanation: 'Many people behind NAT look like one caller. A key such as a user id counts them separately.',
+      explanation: 'Many people behind NAT look like one caller and share one counter. A key such as a user id counts them separately.',
     },
     {
       id: 'fingerprint-ua',

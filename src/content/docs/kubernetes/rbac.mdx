@@ -153,7 +153,7 @@ Read it left to right. It names the subject, the verb, the resource, the API gro
       question: 'You create a Role that allows `get` on `configmaps` in `shop`. The app still gets 403. What is most likely missing?',
       options: [
         'A RoleBinding that grants the Role to the app\'s ServiceAccount',
-        'A ClusterRole with the same rules',
+        'A ClusterRole with the same rules, since Roles cannot cover ConfigMaps',
         'A deny rule for Secrets',
         'A restart of the API server',
       ],
@@ -164,7 +164,7 @@ Read it left to right. It names the subject, the verb, the resource, the API gro
       id: 'remove-access',
       question: 'Two RoleBindings grant `delete pods` to the same user. You want to remove that permission. What works?',
       options: [
-        'Add a Role with a deny rule',
+        'Add a Role with a deny rule that overrides both bindings',
         'Remove one binding',
         'Set the user\'s permissions to read only in the Role',
         'Remove the permission from both bindings or their Roles',
@@ -177,8 +177,8 @@ Read it left to right. It names the subject, the verb, the resource, the API gro
       question: 'The build pipeline\'s account may create pods in `shop` but has no permission to read Secrets. Why is that still a risk?',
       options: [
         'There is no risk',
-        'Pods can read Secrets in every namespace',
-        'Pods can mount any Secret in their namespace, and the pipeline account controls what the pod runs',
+        'Pods it creates can read Secrets in every namespace of the cluster',
+        'A pod it creates can mount any Secret in `shop` and print it',
         'Creating pods grants cluster admin',
       ],
       answer: 2,
@@ -189,7 +189,7 @@ Read it left to right. It names the subject, the verb, the resource, the API gro
       question: 'A pod spec has no `serviceAccountName`. Which identity does its token carry?',
       options: [
         'The node\'s identity',
-        'No identity, the pod has no token',
+        'No identity, because a pod gets no token unless you add one',
         'The user who ran `kubectl apply`',
         'The `default` ServiceAccount of its namespace',
       ],

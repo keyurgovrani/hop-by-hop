@@ -146,7 +146,7 @@ LAST SEEN   TYPE      REASON      OBJECT                          MESSAGE
       options: [
         '`kubectl logs` on the pod',
         '`kubectl exec` into the pod',
-        'Restart the Deployment',
+        'Restart the Deployment so the scheduler tries again',
         'The `Events` in `kubectl describe pod`',
       ],
       answer: 3,
@@ -157,7 +157,7 @@ LAST SEEN   TYPE      REASON      OBJECT                          MESSAGE
       question: 'A pod is in `CrashLoopBackOff`. `kubectl logs` prints only the first line of a normal start. Where is the error?',
       options: [
         'In `kubectl logs --previous`, the container that crashed',
-        'Nowhere, crashes are not logged',
+        'Nowhere, because Kubernetes drops the logs of a crashed container',
         'In the node\'s kernel log only',
         'In the Deployment\'s status',
       ],
@@ -170,7 +170,7 @@ LAST SEEN   TYPE      REASON      OBJECT                          MESSAGE
       options: [
         'The pod requests too much memory',
         'The node has no credentials for the registry',
-        'The image name or tag does not exist in the registry',
+        'The image name or tag is not in the registry',
         'The readiness probe fails',
       ],
       answer: 2,
@@ -180,10 +180,10 @@ LAST SEEN   TYPE      REASON      OBJECT                          MESSAGE
       id: 'backoff-meaning',
       question: 'What does `BackOff` mean in `CrashLoopBackOff`?',
       options: [
-        'Kubernetes has given up on the pod',
+        'Kubernetes has given up on the pod and will not restart it again',
         'The image is being rebuilt',
         'The pod was moved to another node',
-        'Kubernetes waits longer between each restart, up to 5 minutes',
+        'Kubernetes waits longer between restarts, up to 5 minutes',
       ],
       answer: 3,
       explanation: 'The wait doubles from 10 seconds up to 5 minutes. Fix the cause and the next try succeeds.',

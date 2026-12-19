@@ -199,7 +199,7 @@ The second instance reports `"0"`. Prometheus could not scrape it, so its number
       question: '`up{instance="10.0.1.16:8080"}` is 0. What is true?',
       options: [
         'Grafana lost its data source',
-        'The pod served zero requests',
+        'The pod served zero requests since the last scrape',
         'The pod is healthy but idle',
         'Prometheus failed to scrape that target',
       ],

@@ -171,7 +171,7 @@ en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
         'Routing cannot tell which network `10.0.4.7` belongs to',
         'Nothing, because peering hides the addresses',
         'Packets slow down, because the ranges are large',
-        'Each network can reach the other only through NAT',
+        'Both networks lose their public addresses',
       ],
       answer: 0,
       explanation: 'Routing picks a destination by address range. Two networks with the same range give the same address two homes, so most providers refuse to peer them at all.',

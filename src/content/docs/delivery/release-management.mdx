@@ -143,10 +143,10 @@ https://github.com/example-org/shop-web/releases/tag/v2.4.1
       id: 'fix-main-first',
       question: 'Why fix `main` first and then cherry-pick to `release/2.4`, rather than the other way round?',
       options: [
-        'Tags only work on main',
+        'Tags only work on `main`, so the release branch cannot ship it',
         'Git cannot cherry-pick from a release branch',
         'Release branches cannot hold new commits',
-        'So the fix is already in every future release and the bug cannot come back',
+        'So every future release already has the fix',
       ],
       answer: 3,
       explanation: 'Future releases are cut from `main`. A fix that only lives on an old release branch is lost the next time you cut one.',

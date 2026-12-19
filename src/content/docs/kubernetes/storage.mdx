@@ -130,8 +130,8 @@ data-shop-db-1   Bound     pvc-9c3a7d21-0e5f-4c2b-8d74-6b1f3a9e2c58   20Gi      
       options: [
         'It moves with the pod',
         'It moves into a PersistentVolume',
-        'It is copied to the new node by the kubelet',
-        'It is lost, because the container filesystem goes with the old pod',
+        'It is copied to the new node by the kubelet before the old pod stops',
+        'It is lost, along with the filesystem of the old container',
       ],
       answer: 3,
       explanation: 'Only a mounted volume outlives the pod. The container filesystem is created fresh for each container.',
@@ -159,9 +159,9 @@ data-shop-db-1   Bound     pvc-9c3a7d21-0e5f-4c2b-8d74-6b1f3a9e2c58   20Gi      
       id: 'zone-binding',
       question: 'Why does `WaitForFirstConsumer` help in a cluster that spans three zones?',
       options: [
-        'It creates the disk in the zone where the pod is placed, so the pod can attach it',
+        'It creates the disk in the zone of the pod, so the pod can attach it',
         'It makes disks faster',
-        'It copies the disk to all three zones',
+        'It copies the disk to all three zones, so a node in any zone can attach it',
         'It lets many pods write at once',
       ],
       answer: 0,

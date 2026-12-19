@@ -164,9 +164,9 @@ The issuer publishes several keys at once. When it rotates its signing key, toke
       id: 'kid-rotation',
       question: 'Logins start failing with "kid not found" one morning. What is the likely cause?',
       options: [
-        'Users changed their passwords',
+        'Users changed their passwords, which changes their token keys',
         'The nonce expired',
-        'The provider signed with a new key and the app still has an old key set',
+        'The provider now signs with a key the app has not fetched',
         'The discovery document moved',
       ],
       answer: 2,

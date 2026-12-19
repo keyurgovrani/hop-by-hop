@@ -136,13 +136,13 @@ To get the Verified badge on GitHub, upload the same public key as a signing key
       id: 'signature-proves',
       question: 'A package has a valid signature from its publisher\'s key. What does that prove?',
       options: [
-        'The key holder signed these exact bytes, and nothing changed since',
+        'The key holder signed these exact bytes',
         'The code has no vulnerabilities',
-        'The publisher wrote every line',
+        'The publisher wrote every line, dependencies included',
         'The package was scanned for malware',
       ],
       answer: 0,
-      explanation: 'A signature proves origin and integrity. Whether the code is safe is a separate question.',
+      explanation: 'A signature proves origin and integrity. Nothing changed since the signing. Whether the code is safe is a separate question.',
     },
     {
       id: 'stolen-signing-key',
@@ -151,7 +151,7 @@ To get the Verified badge on GitHub, upload the same public key as a signing key
         'Signing keys are longer, so they take longer to replace',
         'The attacker can sign malware that users\' checks accept as genuine',
         'Signing keys expire faster than tokens, so the attacker has to use the stolen one at once',
-        'Deploy tokens cannot be revoked once they are issued',
+        'Deploy tokens can never be revoked once they are issued',
       ],
       answer: 1,
       explanation: 'Users trust whatever the key signs. That is why the key belongs in a key store that never exports it.',
@@ -172,13 +172,13 @@ To get the Verified badge on GitHub, upload the same public key as a signing key
       id: 'sri-vs-signature',
       question: 'How does an integrity hash differ from a signature?',
       options: [
-        'A hash proves the file matches what you expected. A signature also proves who made it',
+        'A signature also proves who made it',
         'A signature works without a public key',
-        'A hash is encrypted',
+        'Only the publisher can compute the hash',
         'It does not. Both name the publisher',
       ],
       answer: 0,
-      explanation: 'Anyone can compute a hash. Only the private key holder can produce a signature that the public key accepts.',
+      explanation: 'A hash proves the file matches what you expected, and anyone can compute one. Only the private key holder can produce a signature that the public key accepts.',
     },
   ]}
 />

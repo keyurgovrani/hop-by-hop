@@ -7,6 +7,7 @@ sidebar:
 
 import Flow from '@components/Flow.astro';
 import RequestJourney from '@components/widgets/RequestJourney.tsx';
+import Quiz from '@components/Quiz.tsx';
 
 A reader opens the shop and the page runs one line of JavaScript.
 
@@ -86,6 +87,55 @@ The pod's address is private, so the internet cannot send replies to it. The cal
 ## Stop 9. Partner allowlist
 
 The partner checks the source address of every call against its allowlist. It sees `203.0.113.10`, which stays the same because the NAT gateway holds a static address, so the call goes through. A pod in another zone leaves through that zone's NAT gateway and its own address, so the allowlist needs the address of every NAT gateway. The partner's answer comes back through the NAT gateway to the pod. The response from `shop-api` then goes back the way the request came, through the ingress controller, the load balancer and the edge, to your `fetch()`. Read [IP allowlisting](/security/ip-allowlisting/).
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'tour-host-and-path',
+      question: 'Which hop reads the host name and the path, and picks the Service that gets the request?',
+      options: [
+        'The NAT gateway in the pod\'s zone',
+        'The ingress controller in the cluster',
+        'The DNS resolver the browser asks',
+        'The pod that runs shop-api',
+      ],
+      answer: 1,
+      explanation: 'The ingress controller has the rules. `shop.example.com/api/orders` goes to the Service `shop-api`, and every other path goes to `shop-web`.',
+    },
+    {
+      id: 'tour-partner-sees',
+      question: 'When shop-api calls the payment partner, which source address does the partner see?',
+      options: ['10.244.1.5', '10.96.0.20', '203.0.113.50', '203.0.113.10'],
+      answer: 3,
+      explanation: 'The pod address 10.244.1.5 is private. The NAT gateway swaps it for its own public address, 203.0.113.10, before the call leaves the VPC.',
+    },
+    {
+      id: 'tour-one-zone',
+      question: 'The partner rejects calls only from pods in one zone. Which cause fits the path?',
+      options: [
+        'That zone\'s NAT gateway address is missing from the allowlist',
+        'The ingress controller drops outgoing calls from that zone',
+        'The WAF at the edge blocks every call that comes from that zone',
+        'The Service sends each request in that zone to a new pod',
+      ],
+      answer: 0,
+      explanation: 'Each zone has its own NAT gateway with its own address. A call from a pod leaves through the gateway in its zone, so the allowlist needs every gateway\'s address.',
+    },
+    {
+      id: 'tour-cert-error',
+      question: 'A fetch() fails with a certificate error before any HTTP is sent. Which stop failed?',
+      options: [
+        'The NAT gateway\'s address swap',
+        'The Service\'s list of ready pods',
+        'The TLS handshake at the CDN edge',
+        'The ingress controller\'s host rules',
+      ],
+      answer: 2,
+      explanation: 'The browser checks the certificate during the TLS handshake, before it sends HTTP. The CDN edge answers that handshake, because TLS ends there.',
+    },
+  ]}
+/>
 
 ## If you are starting from zero
 

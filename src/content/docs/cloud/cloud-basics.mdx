@@ -161,7 +161,7 @@ The other providers have one command each for the same check: `gcloud config lis
     {
       id: 'open-database',
       question: 'A managed database is reachable from the whole internet because its firewall allows `0.0.0.0/0`. Under the shared responsibility model, whose mistake is it?',
-      options: ['The provider, since the database is managed', 'Nobody, managed databases are safe by default', 'Yours, since network access is configuration you control', 'The internet service provider'],
+      options: ['The provider, since the database is managed', 'Nobody, managed databases are safe by default', 'Yours, since you control network access', 'The internet service provider'],
       answer: 2,
       explanation: 'The provider runs the database software. Who may connect to it is your configuration, so it is your side of the model.',
     },
@@ -169,7 +169,7 @@ The other providers have one command each for the same check: `gcloud config lis
       id: 'console-vs-cli',
       question: 'You can create a bucket in the web console but the CLI says access denied for the same action. What is the most likely cause?',
       options: [
-        'The CLI uses a different API from the console',
+        'The CLI uses a different API from the console, with its own rules',
         'Buckets can only be made in the console',
         'The console skips permission checks',
         'The CLI is signed in as a different identity or account',

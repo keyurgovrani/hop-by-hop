@@ -140,7 +140,7 @@ On the other clouds, `gcloud compute zones list` lists zones and `az account lis
     {
       id: 'far-region',
       question: 'Users in Australia say every click is slow. The servers are fast and run in Ireland. What is the likely cause?',
-      options: ['The region has no internet gateway', 'Too many zones', 'The distance adds a long round trip to every request', 'Australian browsers block the site'],
+      options: ['The region has no internet gateway', 'Too many zones', 'The distance adds a long round trip to every request', 'Browsers in Australia block sites hosted in Europe by default'],
       answer: 2,
       explanation: 'Light needs tens of milliseconds to cross that distance each way. Every request in a row pays it again.',
     },
@@ -156,7 +156,7 @@ On the other clouds, `gcloud compute zones list` lists zones and `az account lis
       question: 'A contract says customer data must stay in the EU. Your database is in `eu-central-1`. What can still break the rule?',
       options: [
         'Nothing, the region guarantees it',
-        'Running the database in two EU zones',
+        'Running the database in two zones of the same EU region',
         'Backups or logs copied to a region outside the EU',
         'Users visiting from outside the EU',
       ],

@@ -167,20 +167,20 @@ aws sts get-caller-identity
       id: 'no-sub-condition',
       question: 'A trust policy checks the GitHub issuer and `aud` but not `sub`. Who can assume the role?',
       options: [
-        'Any GitHub Actions workflow in any repository that asks for that audience',
+        'Any workflow in any GitHub repository',
         'Nobody',
-        'Only your organisation\'s workflows',
+        'Only your organisation\'s workflows, since the issuer is yours',
         'Only workflows on `main`',
       ],
       answer: 0,
-      explanation: 'The issuer is shared by every repository on GitHub. Only the `sub` condition narrows it to yours.',
+      explanation: 'The issuer is shared by every repository on GitHub, so any workflow that asks for that audience gets in. Only the `sub` condition narrows it to yours.',
     },
     {
       id: 'what-is-stored',
       question: 'With OIDC federation set up, which long-lived cloud credential is stored in CI?',
       options: [
-        'None. The job gets a short-lived token each run',
-        'A service account key file',
+        'None. Each run gets a short-lived token',
+        'A service account key file, kept as a CI secret',
         'The role\'s password',
         'An access key',
       ],
@@ -193,7 +193,7 @@ aws sts get-caller-identity
       options: [
         'The `id-token: write` permission',
         'The AWS region',
-        'The runner\'s IP address',
+        'The runner\'s public IP address range',
         'The repository\'s visibility',
       ],
       answer: 0,
@@ -206,10 +206,10 @@ aws sts get-caller-identity
         'Temporary credentials cannot call AWS',
         'They only work from GitHub',
         'Logs are always private',
-        'They expire on their own, usually within an hour',
+        'They expire on their own',
       ],
       answer: 3,
-      explanation: 'A short-lived credential stops working by itself. An access key works until someone revokes it.',
+      explanation: 'A short-lived credential stops working by itself, usually within an hour. An access key works until someone revokes it.',
     },
   ]}
 />

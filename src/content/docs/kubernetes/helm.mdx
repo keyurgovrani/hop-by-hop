@@ -166,8 +166,8 @@ Rollback was a success! Happy Helming!
       options: [
         'It is faster',
         'It skips rendering templates',
-        'It deletes the old release first',
-        'It works whether or not the release exists yet, so the same command runs every time',
+        'It deletes the old release first, so no old objects stay in the cluster',
+        'It works whether or not the release exists yet',
       ],
       answer: 3,
       explanation: '`helm install` fails when the release exists. `upgrade --install` covers both the first and every later deploy.',
@@ -176,7 +176,7 @@ Rollback was a success! Happy Helming!
       id: 'rollback-revision',
       question: 'Revision 7 is broken. You run `helm rollback shop-web 6`. What does `helm history` show next?',
       options: [
-        'Revision 7 is deleted and 6 is deployed',
+        'Revision 7 is deleted from history and 6 is deployed again',
         'A new revision 8 with the contents of revision 6',
         'Revision 6 is renamed to 8',
         'No change until the next upgrade',

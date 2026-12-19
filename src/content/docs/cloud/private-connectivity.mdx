@@ -151,14 +151,14 @@ A public address here means the call is leaving through the internet, not the en
     {
       id: 'transitive',
       question: 'VPC A peers with VPC B. VPC B peers with VPC C. A service in A calls a server in C. What happens?',
-      options: ['It works through B', 'It works if B has a NAT gateway', 'It works only across regions', 'It fails, because peering does not pass traffic on'],
+      options: ['It works through B', 'It works if VPC B has a NAT gateway to pass the traffic on', 'It works only across regions', 'It fails, because peering does not pass traffic on'],
       answer: 3,
       explanation: 'Each peering joins exactly two VPCs. A needs its own peering with C, or all three need a transit hub.',
     },
     {
       id: 'overlap-endpoint',
       question: 'Your VPC and a partner VPC both use `10.0.0.0/16`. Which option still lets you call their API privately?',
-      options: ['A private endpoint to their endpoint service', 'VPC peering', 'A transit hub with both VPCs attached', 'None, overlap blocks everything'],
+      options: ['A private endpoint to their endpoint service', 'VPC peering', 'A transit hub with both VPCs attached and routes to each range', 'None, overlap blocks everything'],
       answer: 0,
       explanation: 'A private endpoint takes one address in your own subnet and never joins the two networks, so the overlap does not matter.',
     },
@@ -166,9 +166,9 @@ A public address here means the call is leaving through the internet, not the en
       id: 'route-missing',
       question: 'A peering between two VPCs is `active`. Calls from VPC A to VPC B time out. What is the first thing to check?',
       options: [
-        'Whether each side has a route to the other range through the peering connection',
+        'Whether each side has a route to the other range through the peering',
         'Whether both VPCs are in the same region',
-        'Whether the peering needs a public address',
+        'Whether the peering needs a public address on each side to carry traffic',
         'Whether DNS is turned off',
       ],
       answer: 0,

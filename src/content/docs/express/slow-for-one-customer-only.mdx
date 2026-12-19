@@ -122,7 +122,7 @@ The numbers multiply. 60 requests in groups of six make ten rounds. Each round c
         'Six connections to the host are busy, so it waits in a queue',
         'The server is slow to send the first byte',
         'The DNS lookup is slow for this customer',
-        'The customer\'s gateway scans each response',
+        'Each request fails once and the browser retries it',
       ],
       answer: 0,
       explanation: 'On HTTP/1.1 Chrome opens at most six connections per host, and each carries one request at a time. Extra requests queue in the browser.',

@@ -130,10 +130,10 @@ The timeout means nothing on the internet answers for Grafana. The Ingress list 
       id: 'public-login',
       question: 'A teammate puts Grafana on a public Ingress with its own login. What risk remains?',
       options: [
-        'None, the login is enough',
-        'Grafana cannot run behind an Ingress',
-        'The login makes it slower',
-        'Any bug in Grafana or a reused password is now one step from the whole internet',
+        'None, a login page keeps out everyone without a password',
+        'Grafana cannot run behind an Ingress, so the route never works',
+        'The login page makes every dashboard load slower',
+        'A Grafana bug or reused password is open to the internet',
       ],
       answer: 3,
       explanation: 'A login is one wall. With no public route at all, the internet cannot reach the tool even when the login fails.',
@@ -141,7 +141,7 @@ The timeout means nothing on the internet answers for Grafana. The Ingress list 
     {
       id: 'forward-path',
       question: 'You run `ssh -N -L 3000:10.0.5.12:3000 user@203.0.113.20` and open `localhost:3000`. Who connects to `10.0.5.12`?',
-      options: ['The bastion at 203.0.113.20', 'The DNS server', 'Your browser directly', 'Your laptop'],
+      options: ['The bastion at 203.0.113.20', 'The DNS server', 'Your browser directly, over the VPN', 'Your laptop'],
       answer: 0,
       explanation: 'The tunnel ends at the bastion, which opens the connection to the private address on your behalf.',
     },

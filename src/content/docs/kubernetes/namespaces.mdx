@@ -169,7 +169,7 @@ requests.memory  3Gi    8Gi
       question: 'A pod in `billing` calls `http://shop-api.shop`. With no network policies, what happens?',
       options: [
         'The call reaches shop-api, because namespaces do not block traffic',
-        'The namespace blocks the call',
+        'The call fails, because each namespace gets its own isolated pod network',
         'DNS refuses the name',
         'It works only from kube-system',
       ],
@@ -182,8 +182,8 @@ requests.memory  3Gi    8Gi
       options: [
         'An error that the quota is exceeded',
         'Nothing, and the Deployment is deleted',
-        'A warning, and the pods run anyway',
-        'That the Deployment was created, while its pods are rejected later',
+        'A warning that the quota is exceeded, and then the pods run anyway',
+        'That the Deployment was created. Its pods are rejected later',
       ],
       answer: 3,
       explanation: 'The Deployment object itself fits the quota. The ReplicaSet then fails to create pods, and the error shows in its events.',

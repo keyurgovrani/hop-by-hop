@@ -136,7 +136,7 @@ The top digest names the whole list. Each entry under `Manifests` is one build w
       id: 'new-cves',
       question: 'Your image passed a scan in March. In May the same image fails. Nobody changed the code. What happened?',
       options: [
-        'The scanner broke',
+        'The scanner broke after an update and now flags packages with no known CVEs',
         'New CVEs were published for packages already in the image',
         'The tag was deleted',
         'Docker updated the image in the registry',
@@ -148,10 +148,10 @@ The top digest names the whole list. Each entry under `Manifests` is one build w
       id: 'non-root-why',
       question: 'Why add `USER node` to a Node.js image that listens on port 3000?',
       options: [
-        'If the app is broken into, the attacker gets a normal user instead of root',
+        'If the app is broken into, the attacker is a normal user, not root',
         'Node.js refuses to run as root',
         'It makes the image smaller',
-        'Ports below 4000 need a non-root user',
+        'Ports below 4000 can only be opened by a non-root user inside a container',
       ],
       answer: 0,
       explanation: 'A non-root user limits what an attacker can change and makes escaping the container harder. Port 3000 needs no root.',
@@ -162,7 +162,7 @@ The top digest names the whole list. Each entry under `Manifests` is one build w
       options: [
         'Build with `--platform linux/amd64,linux/arm64`',
         'Use a different tag',
-        'Run the container with `--rm`',
+        'Run the container with `--rm` so it starts on any CPU',
         'Add `EXPOSE`',
       ],
       answer: 0,
@@ -172,9 +172,9 @@ The top digest names the whole list. Each entry under `Manifests` is one build w
       id: 'sbom-use',
       question: 'A new CVE is announced in a popular library. What does an SBOM per image let you do?',
       options: [
-        'Fix the CVE automatically',
-        'Block the CVE at the firewall',
-        'Find which images ship that library without pulling and scanning each one',
+        'Patch the vulnerable library inside every image automatically',
+        'Block requests that exploit the CVE at the network firewall',
+        'Find which images ship that library without scanning each one',
         'Make the image multi-platform',
       ],
       answer: 2,

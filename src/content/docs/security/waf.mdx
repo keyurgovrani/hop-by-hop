@@ -181,10 +181,10 @@ aws logs filter-log-events \
       id: 'allow-skips',
       question: 'A rule at priority 0 allows every request from a partner address. What does that do to the managed rules at priority 10?',
       options: [
-        'They still inspect the partner\'s requests',
+        'They still inspect the partner\'s requests after the allow rule',
         'They switch to count mode',
         'They run first because managed rules always win',
-        'They never run for the partner\'s requests, because allow ends the check',
+        'They never run for the partner\'s requests',
       ],
       answer: 3,
       explanation: 'Allow is terminating. The first matching rule ends the check, so nothing below it runs for that traffic.',

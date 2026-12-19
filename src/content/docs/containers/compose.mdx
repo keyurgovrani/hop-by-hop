@@ -156,8 +156,8 @@ The volume is not in that list. It stays for the next `up`.
       question: '`web` has `depends_on: [db]` but still crashes with `ECONNREFUSED` on the first start. Why?',
       options: [
         'Compose started the containers in the wrong order',
-        'The services are on different networks',
-        'Postgres had started but was not ready to accept connections yet',
+        'The services are on different networks, so the app cannot find the database',
+        'Postgres had started but was not ready for connections yet',
         'The volume was deleted',
       ],
       answer: 2,
@@ -167,7 +167,7 @@ The volume is not in that list. It stays for the next `up`.
       id: 'down-keeps-volume',
       question: 'After `docker compose down` and `docker compose up`, the database still has yesterday\'s rows. Why?',
       options: [
-        'Compose backs up databases automatically',
+        'Compose backs up the database before `down` and restores it on `up`',
         '`down` removes containers and the network but keeps named volumes',
         'Postgres stores data in the image',
         'The writable layer survived',

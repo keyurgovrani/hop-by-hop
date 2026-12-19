@@ -129,13 +129,13 @@ Read `scope` in the answer. It is what the token can do, and it may be less than
       id: 'stolen-code',
       question: 'An attacker copies the `code` from the callback URL. Why can they not get a token with PKCE in place?',
       options: [
-        'The code is encrypted',
-        'Codes only work over HTTPS',
+        'The code is encrypted with the app\'s public key',
+        'Codes only work from the IP address that asked for them',
         'The consent screen asks again',
-        'The token request also needs the `code_verifier`, which never left the app',
+        'The token request also needs the `code_verifier`',
       ],
       answer: 3,
-      explanation: 'The authorization server hashes the verifier and compares it with the challenge sent at the start. Only the app holds the verifier.',
+      explanation: 'The verifier never left the app. The authorization server hashes it and compares it with the challenge sent at the start. Only the app holds the verifier.',
     },
     {
       id: 'cron-job',
@@ -153,7 +153,7 @@ Read `scope` in the answer. It is what the token can do, and it may be less than
       id: 'cli-login',
       question: 'A CLI prints "Open https://id.example.com/device and enter WDJB-MJHT". What is it doing while you type?',
       options: [
-        'Reading your browser cookies',
+        'Reading your browser cookies to find the session',
         'Listening on a local port for the redirect',
         'Polling the token endpoint until you approve',
         'Sending your password to the server',

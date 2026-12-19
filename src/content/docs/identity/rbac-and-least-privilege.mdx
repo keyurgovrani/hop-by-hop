@@ -158,7 +158,7 @@ The real list also has lines with only Non-Resource URLs, such as `/api` and `/v
       id: 'tenant-source',
       question: 'Where should a multi-tenant API get the tenant id for a query?',
       options: [
-        'From the authenticated identity, such as a claim in the verified token',
+        'From a claim in the verified token',
         'From a `tenantId` field in the request body',
         'From the URL path',
         'From a header the frontend sets',
@@ -171,24 +171,24 @@ The real list also has lines with only Non-Resource URLs, such as `/api` and `/v
       question: 'With tag-based ABAC, a team creates a new resource tagged `project=checkout` in a service that supports tag conditions. Who can use it?',
       options: [
         'Nobody until an admin edits a policy',
-        'Everyone in the account',
+        'Everyone in the account, since new resources start open',
         'Only the account root',
-        'Callers whose own `project` tag is `checkout`, with no policy change',
+        'Callers tagged `project=checkout`',
       ],
       answer: 3,
-      explanation: 'ABAC compares attributes at request time, so matching tags grant access to new resources at once.',
+      explanation: 'ABAC compares attributes at request time, so no policy change is needed. Matching tags grant access to new resources at once.',
     },
     {
       id: 'removed-still-works',
       question: 'You removed a user\'s role, and they can still deploy. What is the most likely reason?',
       options: [
-        'Role changes take a week',
-        'The user cleared their cookies',
-        'Another binding, such as a group membership, grants the same permission',
+        'Role changes take a week to reach every cluster',
+        'The user cleared their cookies, which keeps the old role',
+        'Another binding, like a group, grants it too',
         'Least privilege was turned off',
       ],
       answer: 2,
-      explanation: 'Permissions add up across every binding. Removing one grant leaves the others in place.',
+      explanation: 'Permissions add up across every binding, group memberships included. Removing one grant leaves the others in place.',
     },
   ]}
 />

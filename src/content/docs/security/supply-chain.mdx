@@ -147,18 +147,18 @@ Each platform has its own digest. Scan each one, because a clean result for `lin
       question: 'You upgrade `example-parser` in your project, but a scanner still finds the old version inside `build-cli`. Why?',
       options: [
         'The lockfile was not committed',
-        'build-cli bundles its own copy, which only a new build-cli release can replace',
-        'npm caches old versions forever',
+        'build-cli bundles its own copy of the parser',
+        'npm caches old versions forever and reuses them in every install',
         'The scanner reads package.json, not the lockfile',
       ],
       answer: 1,
-      explanation: 'A bundled or compiled copy belongs to the tool. Your own upgrade does not reach inside it.',
+      explanation: 'A bundled or compiled copy belongs to the tool. Your own upgrade does not reach inside it. Only a new build-cli release can replace it.',
     },
     {
       id: 'arch-fix',
       question: 'The fixed image is out and CI on amd64 is clean. An arm64 laptop pulling the same tag still runs the old library. What happened?',
       options: [
-        'Tags are cached on laptops forever',
+        'Docker keeps a tag on the laptop forever and never checks for a new one',
         'Only the amd64 image behind the tag was rebuilt',
         'arm64 cannot run patched code',
         'The registry is down',
@@ -182,13 +182,13 @@ Each platform has its own digest. Scan each one, because a clean result for `lin
       id: 'npm-ci',
       question: 'Why use `npm ci` in a pipeline instead of `npm install`?',
       options: [
-        'It is the only command that runs tests',
-        'It installs exactly the lockfile and fails if package.json disagrees, so nothing unreviewed slips in',
-        'It skips transitive dependencies',
+        'It is the only install command that also runs the test script',
+        'It installs exactly what the lockfile says',
+        'It skips transitive dependencies, so the install is smaller',
         'It updates every package to the newest version',
       ],
       answer: 1,
-      explanation: 'npm ci never rewrites the lockfile. The build gets the tree someone reviewed.',
+      explanation: 'npm ci never rewrites the lockfile, and it fails if package.json disagrees with it. The build gets the tree someone reviewed.',
     },
   ]}
 />

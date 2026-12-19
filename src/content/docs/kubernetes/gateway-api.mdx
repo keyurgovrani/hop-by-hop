@@ -199,7 +199,7 @@ ResolvedRefs=True ResolvedRefs
       options: [
         'A LoadBalancer Service in shop',
         'A second GatewayClass',
-        'An Ingress for the same host',
+        'An Ingress for the same host, which the Gateway needs before it accepts routes',
         'The Gateway listener does not allow routes from the shop namespace',
       ],
       answer: 3,
@@ -212,7 +212,7 @@ ResolvedRefs=True ResolvedRefs
         'On the Gateway listener',
         'On the HTTPRoute',
         'On the Service',
-        'On the GatewayClass',
+        'On the GatewayClass of the controller',
       ],
       answer: 0,
       explanation: 'TLS is a property of the listener, so the team that owns the Gateway owns the certificate.',
@@ -221,7 +221,7 @@ ResolvedRefs=True ResolvedRefs
       id: 'canary-split',
       question: 'You want 10% of `/api` traffic to go to a new Service. How do you do it in Gateway API?',
       options: [
-        'Add a controller-specific annotation',
+        'Add a controller-specific annotation, since the API has no weights',
         'Create a second Gateway',
         'List both Services in `backendRefs` with weights 90 and 10',
         'It is not possible',
@@ -235,7 +235,7 @@ ResolvedRefs=True ResolvedRefs
       options: [
         'None',
         'Only `/` exactly',
-        'Only requests with no path',
+        'Only requests whose path is empty or missing',
         'Every request, as a prefix match on `/`',
       ],
       answer: 3,

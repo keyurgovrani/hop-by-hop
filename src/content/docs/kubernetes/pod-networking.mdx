@@ -143,7 +143,7 @@ kubectl exec -n shop deploy/shop-web -- wget -qO- http://shop-api/healthz
       options: [
         'No machine. Rules on each node rewrite packets sent to it',
         'The ingress controller',
-        'The first pod behind the Service',
+        'The first pod behind the Service, which forwards to the others',
         'The control plane node',
       ],
       answer: 0,
@@ -153,10 +153,10 @@ kubectl exec -n shop deploy/shop-web -- wget -qO- http://shop-api/healthz
       id: 'same-pod',
       question: '`shop-web` keeps one HTTP keep-alive connection to `shop-api` open. Two new `shop-api` pods start. Why does `shop-web` still send every request to the old pod?',
       options: [
-        'The CNI plugin blocks new pods for one hour',
+        'The CNI plugin keeps new pods out of Service traffic for their first hour of life',
         'New pods are never added to a Service',
         'DNS caches the pod name',
-        'The rules pick a pod once per connection, and the open connection stays on its pod',
+        'The rules pick a pod once per connection, and that connection is still open',
       ],
       answer: 3,
       explanation: 'kube-proxy works on connections, not HTTP requests. A long-lived connection stays on one pod until it closes.',
@@ -166,7 +166,7 @@ kubectl exec -n shop deploy/shop-web -- wget -qO- http://shop-api/healthz
       question: 'The Service exists, but its EndpointSlice shows `ENDPOINTS` as `<unset>`. What is the most likely cause?',
       options: [
         'The CNI plugin is missing',
-        'The Service has the wrong ClusterIP',
+        'The Service has the wrong ClusterIP for its pods',
         'The Service selector matches no ready pod',
         'Pods cannot have IP addresses',
       ],

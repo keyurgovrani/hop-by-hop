@@ -167,7 +167,7 @@ sudo iptables -t nat -S | grep -E 'MASQUERADE|DNAT'
       question: 'Your app reads `X-Forwarded-For` to find the client address, and the header is missing. The only thing in front of the app is a NAT device. Why?',
       options: [
         'The NAT device strips headers',
-        'The client\'s browser leaves the header out for privacy',
+        'The NAT device put the client address in a cookie instead',
         'The NAT device adds the header only to HTTPS requests',
         'NAT changes packet addresses and never touches HTTP headers',
       ],

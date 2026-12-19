@@ -131,8 +131,8 @@ A line that ends in `timed out` instead means the packet went into the tunnel, o
       question: 'The VPC and the data center both use `10.0.0.0/16`. What goes wrong when you join them?',
       options: [
         'The VPN tunnel cannot encrypt the traffic',
-        'The cloud provider charges twice for the link',
-        'Routers cannot tell which side an address like `10.0.4.7` belongs to',
+        'The cloud provider charges twice for every packet that crosses the link',
+        'Routers cannot tell which side owns an address like `10.0.4.7`',
         'DNS stops working on both sides',
       ],
       answer: 2,
@@ -143,8 +143,8 @@ A line that ends in `timed out` instead means the packet went into the tunnel, o
       question: 'One tunnel shows `UP` and the other `DOWN`. What is the state of the link?',
       options: [
         'Traffic stops until both tunnels are up',
-        'Traffic flows, but there is no backup if the remaining tunnel fails',
-        'Traffic now goes over a dedicated connection',
+        'Traffic flows, but nothing backs up the remaining tunnel',
+        'Traffic now goes over a dedicated connection that the provider sets up on its own',
         'The link is fine, because two tunnels are never used',
       ],
       answer: 1,
@@ -155,9 +155,9 @@ A line that ends in `timed out` instead means the packet went into the tunnel, o
       question: 'Why would a company pay for a dedicated connection when a VPN already works?',
       options: [
         'A VPN only works from laptops',
-        'A dedicated connection removes the need for routes',
+        'A dedicated connection removes the need for routes between the office and the VPC',
         'A VPN cannot carry database traffic',
-        'A dedicated connection skips the public internet, so latency stays steady and bandwidth is higher',
+        'It skips the public internet, so latency stays steady and bandwidth is higher',
       ],
       answer: 3,
       explanation: 'A VPN rides the public internet and shares its speed and its bad days. A private fiber line avoids that, at a higher price and with weeks of setup.',

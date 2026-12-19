@@ -171,7 +171,7 @@ In the browser, open DevTools, go to the Network panel, right-click a column hea
         'HTTP/1.1 does not support keep-alive',
         'The images are too large for HTTP',
         'DNS has to run once per image',
-        'The browser opens about 6 connections per host, and each carries one request at a time',
+        'About 6 connections per host, each with one request at a time',
       ],
       answer: 3,
       explanation: 'With HTTP/1.1, each connection handles one request at a time and the browser caps connections per host. HTTP/2 sends all 30 on one connection.',
@@ -194,7 +194,7 @@ In the browser, open DevTools, go to the Network panel, right-click a column hea
       options: [
         'HTTP/3 compresses images',
         'HTTP/3 skips encryption',
-        'A lost packet stalls only its own stream instead of every stream on the connection',
+        'A lost packet stalls only its own stream, not all of them',
         'HTTP/3 opens 6 connections per host',
       ],
       answer: 2,
@@ -205,7 +205,7 @@ In the browser, open DevTools, go to the Network panel, right-click a column hea
       question: 'Your app logs show no request, but the browser got a `502`. What does that suggest?',
       options: [
         'The app crashed after logging',
-        'Something in front of the app, such as a proxy or load balancer, answered',
+        'A proxy or load balancer in front of the app answered',
         'The browser made up the status code',
         'The request had a bad method',
       ],

@@ -150,7 +150,7 @@ Each line is one hop with three round-trip times, one per probe. Hop 2 has a pri
       question: '`traceroute` shows `* * *` on hop 4, and hops 5 to 9 answer normally. What does hop 4 tell you?',
       options: [
         'The path is broken at hop 4',
-        'The TTL ran out at hop 4',
+        'Later probes skipped hop 4 and took another path',
         'Hop 4 forwards packets but does not answer probes',
         'Hop 4 is a firewall that blocks traffic to the server',
       ],

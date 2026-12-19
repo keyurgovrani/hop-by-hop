@@ -146,8 +146,8 @@ Rollback was a success! Happy Helming!
       question: 'Release 42 renamed a database column. You roll back to release 41. What happens?',
       options: [
         'Everything works, since rollbacks restore the database',
-        'Kubernetes refuses the rollback',
-        'Release 41 fails because the column it expects no longer exists',
+        'Kubernetes refuses the rollback because the schema changed',
+        'Release 41 fails, because its column no longer exists',
         'The flag service renames the column back',
       ],
       answer: 2,

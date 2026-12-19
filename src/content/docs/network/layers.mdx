@@ -164,7 +164,7 @@ If `ping` fails but `nc` succeeds, the server or a firewall drops ICMP, and the 
         'To open the TCP connection',
         'To find the client\'s IP address',
         'To read the host, path and headers inside TLS',
-        'To prove its identity to the pods behind it',
+        'To prove its identity to the backends behind it',
       ],
       answer: 2,
       explanation: 'With HTTPS, everything at layer 7 is inside TLS. The load balancer must end the TLS connection to read it, and that takes the certificate and its key.',
