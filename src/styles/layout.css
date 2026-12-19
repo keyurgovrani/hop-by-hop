@@ -399,9 +399,24 @@ starlight-theme-select select {
     align-items: center;
   }
 }
-/* Below 50rem the header has no room. SiteTitle moves this nav to the foot of the open menu. */
+/* Below 50rem the header has no room. Pages with a menu get the links at the foot of the open menu,
+   where SiteTitle moves them. Pages without a sidebar (home, 404, glossary, cheat sheet) keep them in
+   the header, smaller. Under 22.5rem even that is too tight, and the home page and 404 list carry them. */
 .hbh-menu-links {
   display: none;
+}
+@media (min-width: 22.5rem) and (max-width: 49.999rem) {
+  :root:not([data-has-sidebar]) .hbh-site-links {
+    display: inline-flex;
+    gap: 0.75rem;
+    margin-inline-start: 0.75rem;
+  }
+  :root:not([data-has-sidebar]) .hbh-site-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    font-size: var(--hbh-step-0);
+  }
 }
 @media (max-width: 49.999rem) {
   .sidebar-content .hbh-menu-links {
