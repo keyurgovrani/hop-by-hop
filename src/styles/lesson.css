@@ -332,6 +332,11 @@
 
 @media (max-width: 40rem) {
   .hbh-glossary-entry {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hbh-letters a {
+    width: 2.5rem;
+    height: 2.5rem;
   }
 }

@@ -102,3 +102,12 @@
     cursor: pointer;
   }
 }
+
+/* Island controls on a phone are at least 40px tall. Unlayered, so it beats the utility classes. */
+@media (max-width: 40rem) {
+  [data-slot='button'],
+  [data-slot='tabs-trigger'],
+  [data-slot='toggle-group-item'] {
+    min-height: 2.5rem;
+  }
+}
