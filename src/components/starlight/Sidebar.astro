@@ -13,7 +13,7 @@ const stations = lineId ? (await getAllStations())[lineId] : [];
 
 {
   line ? (
-    <div class="hbh-rail" data-line-rail data-current={entry.id} style={`--track:var(--hbh-line-${line.id})`} data-style={line.style}>
+    <div class="hbh-rail" data-line-rail style={`--track:var(--hbh-line-${line.id})`} data-style={line.style}>
       <a class="hbh-rail-head" href={`/${line.id}/`} aria-current={entry.id === line.id ? 'page' : undefined}>
         <LineBullet line={line.id} size="lg" />
         <span>{line.name}</span>
@@ -28,7 +28,7 @@ const stations = lineId ? (await getAllStations())[lineId] : [];
             </span>
             <a href={station.href} aria-current={station.id === entry.id ? 'page' : undefined}>
               {station.title}
-              <span class="sr-only visited-note"> (visited)</span>
+              <span class="sr-only read-note"> (read)</span>
               {station.connections.length > 0 && (
                 <span class="sr-only"> Connects to {station.connections.map((connected) => LINES_BY_ID[connected].name).join(' and ')}.</span>
               )}
@@ -70,19 +70,20 @@ const stations = lineId ? (await getAllStations())[lineId] : [];
 
 <script>
   import _forEach from 'lodash/forEach';
-  import { markVisited, readVisited } from '@lib/visited';
+  import { READ_CHANGE_EVENT, readLessons } from '@lib/read';
 
+  // Read only. The read button on the lesson page writes the list and announces each change here.
   const rail = document.querySelector<HTMLElement>('[data-line-rail]');
   if (rail) {
-    let visited: string[] = [];
+    const mark = (read: string[]) =>
+      _forEach(rail.querySelectorAll<HTMLElement>('[data-station-id]'), (station) => {
+        station.toggleAttribute('data-read', read.includes(station.dataset.stationId ?? ''));
+      });
     try {
-      const currentId = rail.dataset.current;
-      visited = currentId ? markVisited({ storage: window.localStorage, id: currentId }) : readVisited(window.localStorage);
+      mark(readLessons(window.localStorage));
     } catch {
       // Storage is blocked. The rail still shows the current station.
     }
-    _forEach(rail.querySelectorAll<HTMLElement>('[data-station-id]'), (station) => {
-      station.toggleAttribute('data-visited', visited.includes(station.dataset.stationId ?? ''));
-    });
+    window.addEventListener(READ_CHANGE_EVENT, (event) => mark(event.detail));
   }
 </script>

@@ -179,12 +179,7 @@
 }
 
 .hbh-map-link:focus-visible {
-  outline: none;
-}
-
-.hbh-map-link:focus-visible :is(.hbh-map-dot, .hbh-map-label-text) {
-  outline: 3px solid var(--hbh-ink);
-  outline-offset: 3px;
+  background: none;
 }
 
 .hbh-map-dot {
@@ -212,7 +207,7 @@
   background: var(--bullet);
 }
 
-/* The visited tick sits inside a dot. A pill has no room, so its tick is a badge on the tail end. */
+/* The read tick sits inside a dot. A pill has no room, so its tick is a badge on the tail end. */
 .hbh-map-tick {
   position: absolute;
   left: 50%;
@@ -241,7 +236,7 @@
   background: var(--hbh-page);
 }
 
-.hbh-map-station[data-visited] .hbh-map-tick {
+.hbh-map-station[data-read] .hbh-map-tick {
   visibility: visible;
 }
 
@@ -288,7 +283,7 @@
   transform: translate(-50%, 0);
 }
 
-.hbh-map-link:hover .hbh-map-label-text {
+.hbh-map-link:is(:hover, :focus-visible) .hbh-map-label-text {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

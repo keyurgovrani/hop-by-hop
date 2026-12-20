@@ -1,0 +1,92 @@
+---
+interface Props {
+  id: string;
+}
+
+const { id } = Astro.props;
+---
+
+<div class="hbh-read-end print:hidden">
+  <button type="button" class="hbh-read-button" data-read-button data-lesson-id={id} aria-pressed="false">
+    <svg viewBox="0 0 12 12" width="16" height="16" aria-hidden="true"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"></path></svg>
+    <span data-when="unread">Mark as read</span>
+    <span data-when="read">Read</span>
+  </button>
+</div>
+
+<style>
+  .hbh-read-end {
+    display: flex;
+    margin-top: 3rem;
+  }
+
+  .hbh-read-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--hbh-rule);
+    border-radius: var(--hbh-radius);
+    background: var(--hbh-page);
+    color: var(--hbh-ink);
+    font: inherit;
+    font-size: var(--hbh-step-1);
+    font-weight: 600;
+    cursor: pointer;
+    /* Hidden until the script has read the saved state, so a read lesson never flashes as unread. */
+    visibility: hidden;
+  }
+
+  .hbh-read-button[data-ready] {
+    visibility: visible;
+  }
+
+  .hbh-read-button:is(:hover, :focus-visible) {
+    border-color: var(--hbh-line-text);
+  }
+
+  .hbh-read-button[aria-pressed='true'] {
+    border-color: var(--hbh-line-text);
+    background: var(--hbh-line-wash);
+    color: var(--hbh-line-text);
+  }
+
+  .hbh-read-button svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .hbh-read-button[aria-pressed='false'] svg,
+  .hbh-read-button[aria-pressed='false'] [data-when='read'],
+  .hbh-read-button[aria-pressed='true'] [data-when='unread'] {
+    display: none;
+  }
+</style>
+
+<script>
+  import { READ_CHANGE_EVENT, readLessons, setRead } from '@lib/read';
+
+  const button = document.querySelector<HTMLButtonElement>('[data-read-button]');
+  const lessonId = button?.dataset.lessonId;
+  if (button && lessonId) {
+    try {
+      const storage = window.localStorage;
+      const show = (read: string[]) => {
+        button.setAttribute('aria-pressed', String(read.includes(lessonId)));
+        button.toggleAttribute('data-ready', true);
+      };
+      show(readLessons(storage));
+      button.addEventListener('click', () => {
+        const read = setRead({ storage, id: lessonId, read: button.getAttribute('aria-pressed') !== 'true' });
+        show(read);
+        window.dispatchEvent(new CustomEvent(READ_CHANGE_EVENT, { detail: read }));
+      });
+    } catch {
+      // Storage is blocked. Nothing could be saved, so the button stays hidden.
+    }
+  }
+</script>

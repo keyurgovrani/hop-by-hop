@@ -204,7 +204,7 @@ function auditInPage({ tinyTextPx }) {
     const parentRect = rectOf(parent);
     if (getComputedStyle(parent).display === 'contents') continue;
     // Wide figures break out of the text column on purpose; their own scroll box handles the rest.
-    if (element.matches('starlight-theme-select select, figure.hbh-figure')) continue;
+    if (element.matches('figure.hbh-figure')) continue;
     if (rect.right > parentRect.right + 5 || rect.left < parentRect.left - 5) {
       add('wider-than-container', element, `${Math.round(rect.width)}px inside a ${Math.round(parentRect.width)}px ${parent.localName}`);
     }

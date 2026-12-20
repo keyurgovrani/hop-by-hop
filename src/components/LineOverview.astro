@@ -70,7 +70,7 @@ const groups =
                   <p class="hbh-stop-head">
                     <span class="hbh-stop-number"><span class="sr-only">Station </span>{number}</span>
                     <a href={station.href}>{station.title}</a>
-                    <span class="hbh-visited">Visited</span>
+                    <span class="hbh-read">Read</span>
                   </p>
                   {description && <p class="hbh-stop-description">{description}</p>}
                   {station.connections.length > 0 && (
@@ -197,7 +197,7 @@ const groups =
     overflow-wrap: anywhere;
   }
 
-  .hbh-visited {
+  .hbh-read {
     display: none;
     flex: none;
     color: var(--hbh-line-text);
@@ -205,7 +205,7 @@ const groups =
     font-weight: 600;
   }
 
-  .hbh-station[data-visited] .hbh-visited {
+  .hbh-station[data-read] .hbh-read {
     display: inline;
   }
 
@@ -240,24 +240,24 @@ const groups =
   import _forEach from 'lodash/forEach';
   import _map from 'lodash/map';
   import { continueStation } from '@lib/lineProgress';
-  import { readVisited } from '@lib/visited';
+  import { readLessons } from '@lib/read';
 
-  // Read only. The lesson pages write the visited list, this page never does.
+  // Read only. The read button on each lesson page writes the list, this page never does.
   const overview = document.querySelector<HTMLElement>('[data-line-overview]');
   if (overview) {
-    let visited: string[] = [];
+    let read: string[] = [];
     try {
-      visited = readVisited(window.localStorage);
+      read = readLessons(window.localStorage);
     } catch {
       // Storage is blocked. The page stays complete without marks.
     }
     const rows = Array.from(overview.querySelectorAll<HTMLElement>('[data-station-id]'));
-    // Braces matter: lodash stops at a callback that returns false, and toggleAttribute returns false for an unvisited row.
+    // Braces matter: lodash stops at a callback that returns false, and toggleAttribute returns false for an unread row.
     _forEach(rows, (row) => {
-      row.toggleAttribute('data-visited', visited.includes(row.dataset.stationId ?? ''));
+      row.toggleAttribute('data-read', read.includes(row.dataset.stationId ?? ''));
     });
 
-    const nextId = continueStation({ stationIds: _map(rows, (row) => row.dataset.stationId ?? ''), visited });
+    const nextId = continueStation({ stationIds: _map(rows, (row) => row.dataset.stationId ?? ''), read });
     const nextLink = _find(rows, (row) => row.dataset.stationId === nextId)?.querySelector('a');
     const button = overview.querySelector<HTMLAnchorElement>('[data-continue]');
     if (nextLink && button) {

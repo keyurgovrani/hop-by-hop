@@ -1,9 +1,16 @@
 /* Page chrome: header, line rail, content column, links, tables, stop links.
    These rules are unlayered, so they beat Starlight's layered defaults. */
 
+/* Keyboard focus shows as a faint tint, never a ring. A mouse click shows nothing.
+   The tint sits in the utilities layer, so a selected state's own background still wins. */
 :focus-visible {
-  outline: 2px solid var(--hbh-line-text);
-  outline-offset: 2px;
+  outline: none;
+}
+
+@layer utilities {
+  :focus-visible {
+    background-color: color-mix(in srgb, var(--hbh-ink) 10%, transparent);
+  }
 }
 
 /* Header */
@@ -20,8 +27,7 @@
 }
 
 button[data-open-modal],
-.sl-menu-button,
-starlight-theme-select select {
+.sl-menu-button {
   border-radius: var(--hbh-radius);
 }
 
@@ -128,7 +134,7 @@ starlight-theme-select select {
   visibility: hidden;
 }
 
-.hbh-station[data-visited] .hbh-tick {
+.hbh-station[data-read] .hbh-tick {
   visibility: visible;
 }
 
@@ -184,11 +190,11 @@ starlight-theme-select select {
   font-weight: 700;
 }
 
-.visited-note {
+.read-note {
   display: none;
 }
 
-.hbh-station[data-visited]:not([data-current]) .visited-note {
+.hbh-station[data-read]:not([data-current]) .read-note {
   display: inline;
 }
 
@@ -333,6 +339,11 @@ starlight-theme-select select {
   margin-top: 3rem;
   padding-top: 1.5rem;
   border-top: 1px solid var(--hbh-rule);
+}
+
+/* Starlight's footer already puts a 1.5rem gap after the read button, so the stops need less top margin. */
+.hbh-read-end ~ .hbh-stops {
+  margin-top: 1.5rem;
 }
 
 .hbh-stops a {

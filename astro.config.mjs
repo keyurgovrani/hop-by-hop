@@ -21,7 +21,7 @@ export default defineConfig({
       customCss: [
         // Tailwind first, so its layer order is declared before Starlight's own layers.
         './src/styles/tailwind.css',
-        '@fontsource-variable/overpass/index.css',
+        './src/styles/fonts.css',
         '@fontsource-variable/overpass-mono/index.css',
         './src/styles/theme.css',
         './src/styles/layout.css',
@@ -34,6 +34,7 @@ export default defineConfig({
         Sidebar: './src/components/starlight/Sidebar.astro',
         PageTitle: './src/components/starlight/PageTitle.astro',
         Pagination: './src/components/starlight/Pagination.astro',
+        ThemeSelect: './src/components/starlight/ThemeSelect.astro',
       },
       expressiveCode: {
         styleOverrides: {

@@ -168,7 +168,7 @@ Line colours are in the Lines table. A lesson page uses only its own line colour
 
 ### Type
 
-Overpass for all text and Overpass Mono for code, both self-hosted through Fontsource. Overpass descends from highway signage lettering, which fits the map, and Red Hat publishes it.
+Overpass for all text and Overpass Mono for code, both self-hosted through Fontsource. `src/styles/fonts.css` declares the Overpass faces with metric overrides that centre text in buttons. Replacing the font means replacing that file. Overpass descends from highway signage lettering, which fits the map, and Red Hat publishes it.
 
 Scale, in rem: 0.833, 1, 1.2, 1.44, 1.728, 2.074, 2.488. Body text is 1.0625rem with a line height of 1.65 and a measure of at most 72 characters. Headings use weight 700 with tight tracking. No all-caps labels.
 
@@ -182,7 +182,7 @@ Scale, in rem: 0.833, 1, 1.2, 1.44, 1.728, 2.074, 2.488. Body text is 1.0625rem 
 ### Layout
 
 - Home: the headline, one sentence, a "Start with the guided tour" button that opens the first Express page, then the full map. Under the map, the `RequestJourney` widget and one row per line with its description and station count.
-- Lesson: the left rail is the current line drawn as a vertical strip of stations. The current station is filled. Visited stations, read from `localStorage`, have a tick. The header shows the line bullet, the station name and the next stop. The content column is left aligned.
+- Lesson: the left rail is the current line drawn as a vertical strip of stations. The current station is filled. A lesson ends with a "Mark as read" button. Lessons marked read, saved in `localStorage`, have a tick. The header shows the line bullet, the station name and the next stop. The content column is left aligned.
 - Phone width: the map becomes a vertical list of lines, each a strip of stations.
 
 ### Motion

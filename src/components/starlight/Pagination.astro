@@ -1,14 +1,19 @@
 ---
 import LineBullet from '@components/LineBullet.astro';
+import ReadButton from '@components/ReadButton.astro';
 import { lineIdOf } from '@lib/stations';
 
-const { prev, next } = Astro.locals.starlightRoute.pagination;
+const { entry, pagination } = Astro.locals.starlightRoute;
+const { prev, next } = pagination;
 const stops = [
   { link: prev, rel: 'prev', label: 'Previous stop' },
   { link: next, rel: 'next', label: 'Next stop' },
 ].filter((stop) => stop.link);
+// A lesson id has a line and a slug. Line overviews, the home page, the cheat sheet, the glossary and 404 have none.
+const isLesson = entry.id.includes('/');
 ---
 
+{isLesson && <ReadButton id={entry.id} />}
 {
   stops.length > 0 && (
     <nav class="hbh-stops print:hidden" aria-label="Previous and next stop">

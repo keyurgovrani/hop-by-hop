@@ -47,7 +47,7 @@ const strips = [
                 </span>
                 <a href={station.href}>
                   {station.title}
-                  <span class="sr-only visited-note"> (visited)</span>
+                  <span class="sr-only read-note"> (read)</span>
                   {station.connections.length > 0 && (
                     <span class="sr-only"> Connects to {_map(station.connections, (connected) => LINES_BY_ID[connected].name).join(' and ')}.</span>
                   )}
