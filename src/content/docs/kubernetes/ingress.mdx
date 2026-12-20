@@ -2,7 +2,7 @@
 title: Ingress
 description: How host and path rules send outside traffic to the right Service, what the ingress controller does, and where TLS ends.
 sidebar:
-  order: 8
+  order: 6
 interchange: [network]
 express: 5
 ---
@@ -14,7 +14,7 @@ import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 import IngressRouter from '@components/widgets/IngressRouter.tsx';
 
-An <Term id="ingress-resource">Ingress</Term> is a set of rules that sends HTTP and HTTPS traffic from outside the cluster to Services inside it, by host name and URL path. It is often the hop just before your app's pods. `shop.example.com/` goes to `shop-web`, and `shop.example.com/api` goes to `shop-api`. A 404, 502 or 503 page with no branding from your app often comes from this hop.
+An <Term id="ingress-resource">Ingress</Term> is a set of rules that sends HTTP and HTTPS traffic from outside the cluster to <Term id="kubernetes-service">Services</Term> inside it, by host name and URL path. It is often the hop just before your app's pods. `shop.example.com/` goes to `shop-web`, and `shop.example.com/api` goes to `shop-api`. A 404, 502 or 503 page with no branding from your app often comes from this hop.
 
 <FrontendTerms to="rewrites in vercel.json">
   A rewrite rule in `vercel.json` or `netlify.toml` maps a URL path to a destination, such as `/api/:path*` to a backend. An Ingress is a list of rules like that, with a host name added, and each rule's destination is a Service.
@@ -24,7 +24,7 @@ An <Term id="ingress-resource">Ingress</Term> is a set of rules that sends HTTP 
 
 ## How it works
 
-An <Term id="ingress-controller">ingress controller</Term> is a reverse proxy, a server that takes requests and forwards them on, running as pods in the cluster. It watches the API server for Ingress objects and turns their rules into its own routing config. A `LoadBalancer` Service usually sits in front of it, so it has a public address. The [proxies](/network/proxies/) lesson explains reverse proxies in general.
+An <Term id="ingress-controller">ingress controller</Term> is a reverse proxy, a server that takes requests and forwards them on, running as pods in the cluster. It watches the API server for Ingress objects and turns their rules into its own routing config. A `LoadBalancer` Service, covered in the [Services](/kubernetes/services/) lesson, usually sits in front of it, so it has a public address. The [proxies](/network/proxies/) lesson explains reverse proxies in general.
 
 <Flow
   title="A request to shop.example.com reaches shop-api through the ingress controller"
@@ -158,7 +158,7 @@ curl -s -o /dev/null -w '%{http_code}\n' --resolve shop.example.com:443:203.0.11
 |---|---|---|
 | A plain 404 page for every path | No rule matched the host, or no controller handles this Ingress's class | The `CLASS` column of `kubectl get ingress`, and the host the browser sent |
 | 503 Service Unavailable from the controller | The Service behind the matched path has no ready pods | The backends in `kubectl describe ingress`, then the [Services](/kubernetes/services/) lesson |
-| 502 Bad Gateway | The controller reached a pod, but the connection failed. A wrong port, or the app crashed mid-request | The pod's logs, and whether the Service's `targetPort` is right. See [A 502 from the ingress](/express/a-502-from-the-ingress/) |
+| 502 Bad Gateway | The controller reached a pod, but the connection failed. A wrong port, or the app crashed mid-request | The pod's logs, and whether the Service's `targetPort` is right, as the [Services](/kubernetes/services/) lesson explains. See [A 502 from the ingress](/express/a-502-from-the-ingress/) |
 | `shop-api` returns its own 404 for `/api/cart` | The path arrives unchanged, and the app routes expect `/cart` | Serve the API under `/api`, or use the controller's rewrite option |
 | The browser warns about the certificate, or shows a default certificate | The `tls.hosts` list does not match the rule's `host`, or the Secret is missing or in another namespace | `kubectl get secret shop-example-com-tls -n shop` |
 

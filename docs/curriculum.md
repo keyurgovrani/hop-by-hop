@@ -64,9 +64,9 @@ Writer K2 owns stations 11 to 21 and `src/content/glossary/kubernetes-b.yaml`.
 | 3 | `kubectl` | kubectl and kubeconfig | Contexts, namespaces flag, `get`, `describe`, `logs`, `exec`, `apply`, `port-forward`, output formats | | | |
 | 4 | `pods` | Pods | Containers in a pod, pod IP, lifecycle, phases, labels and selectors | | | |
 | 5 | `deployments` | Deployments | ReplicaSets, replicas, rolling updates, `rollout status` and `undo` | | | |
-| 6 | `services` | Services | ClusterIP, NodePort, LoadBalancer, selectors, endpoints, `port` and `targetPort` | ServiceTypes | | 6 |
-| 7 | `cluster-dns` | Cluster DNS | CoreDNS, `<service>.<namespace>.svc.cluster.local`, short names, calling a Service from a pod | | network | |
-| 8 | `ingress` | Ingress | Ingress resources, ingress controllers, host and path rules, path types, TLS, annotations | IngressRouter | network | 5 |
+| 6 | `ingress` | Ingress | Ingress resources, ingress controllers, host and path rules, path types, TLS, annotations | IngressRouter | network | 5 |
+| 7 | `services` | Services | ClusterIP, NodePort, LoadBalancer, selectors, endpoints, `port` and `targetPort` | ServiceTypes | | 6 |
+| 8 | `cluster-dns` | Cluster DNS | CoreDNS, `<service>.<namespace>.svc.cluster.local`, short names, calling a Service from a pod | | network | |
 | 9 | `gateway-api` | Gateway API | GatewayClass, Gateway, HTTPRoute, how it differs from Ingress | | | |
 | 10 | `namespaces` | Namespaces | Isolation by name, resource quotas, what a namespace does not isolate | | | |
 | 11 | `config-and-secrets` | ConfigMaps and Secrets | Environment variables and mounted files, base64 is not encryption, external secret stores | | identity | |
