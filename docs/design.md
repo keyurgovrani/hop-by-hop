@@ -181,8 +181,9 @@ Scale, in rem: 0.833, 1, 1.2, 1.44, 1.728, 2.074, 2.488. Body text is 1.0625rem 
 
 ### Layout
 
-- Home: the headline, one sentence, a "Start with the guided tour" button that opens the first Express page, then the full map. Under the map, the `RequestJourney` widget and one row per line with its description and station count.
-- Lesson: the left rail is the current line drawn as a vertical strip of stations. The current station is filled. A lesson ends with a "Mark as read" button. Lessons marked read, saved in `localStorage`, have a tick. The header shows the line bullet, the station name and the next stop. The content column is left aligned.
+- Home: the headline, one sentence, then "Start here" with three numbered steps in reading order. Step 1 is the guided tour, step 2 is "Start the Network line" and step 3 is the case files. A "Continue where you left off" button sits beside the "Start here" heading. It stays hidden until some lesson is marked read, then points at the first unread lesson on the reading path. After the steps come the cheat sheet and glossary links and the full map. Under the map, the `RequestJourney` widget and one row per line with its description and station count.
+- Reading path: the guided tour, then the lines in the order of the Lines table (Network to Operations), then the case files. "Next stop" at the foot of a lesson walks it. Three links are set by hand in frontmatter: the tour's `next` goes to the first Network lesson, that lesson's `prev` goes back to the tour, and the Express route overview's `next` goes to the first case file. `src/data/readingPath.test.ts` fails when one of them stops matching.
+- Lesson: the left rail is the current line drawn as a vertical strip of stations. The current station is filled. A lesson ends with a "Mark as read" button. Lessons marked read, saved in `localStorage`, have a tick. The header shows the line bullet, the station name and the next stop. Under the title, "Also part of" chips name the other lines the station belongs to. The Express route chip opens the station's hop on the guided tour. The content column is left aligned.
 - Phone width: the map becomes a vertical list of lines, each a strip of stations.
 
 ### Motion

@@ -1,5 +1,6 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import _join from 'lodash/join';
 import _map from 'lodash/map';
 import LineBullet from '@components/LineBullet.astro';
 import ThemeSelect from '@components/starlight/ThemeSelect.astro';
@@ -8,11 +9,15 @@ import RequestJourney from '@components/widgets/RequestJourney';
 import { LINES } from '@data/lines';
 import { stationCount } from '@lib/mapLabels';
 import { getAllStations } from '@lib/loadStations';
+import { readingPath } from '@lib/stations';
 import '@components/map/home.css';
 
 const stations = await getAllStations();
 // A new reader starts at the guided tour, the first station on the express line.
 const [tour] = stations.express;
+const [firstNetwork] = stations.network;
+// The script picks the first unread lesson on this path for the continue button.
+const pathIds = _join(_map(readingPath({ stations }), 'id'), ' ');
 ---
 
 <StarlightPage frontmatter={{
@@ -24,8 +29,30 @@ const [tour] = stations.express;
     <a class="hbh-skip-link" data-target="stations" href="#hbh-map-stations">Skip to the map</a>
     <a class="hbh-skip-link" data-target="list" href="#hbh-map-list">Skip to the map</a>
     <p class="hbh-lede">Each hop the request makes is a lesson, and each lesson is a stop on the map.</p>
+    <section class="hbh-start not-content" aria-labelledby="hbh-start-heading">
+      <div class="hbh-start-head">
+        <h2 id="hbh-start-heading">Start here</h2>
+        <a class="hbh-button" href={tour?.href} data-continue data-path={pathIds} hidden>Continue where you left off</a>
+      </div>
+      <ol class="hbh-start-steps">
+        <li>
+          <span class="hbh-start-number" aria-hidden="true">1</span>
+          <p>Follow one request through nine hops, from your browser to a pod and back.</p>
+          <a class="hbh-button" href={tour?.href}>Take the guided tour</a>
+        </li>
+        <li>
+          <span class="hbh-start-number" aria-hidden="true">2</span>
+          <p>Read the lines in order, Network first. Each lesson ends with a Next stop link.</p>
+          <a class="hbh-button" href={firstNetwork?.href}>Start the Network line</a>
+        </li>
+        <li>
+          <span class="hbh-start-number" aria-hidden="true">3</span>
+          <p>Practise on case files. Each starts with a symptom and traces it to the broken hop.</p>
+          <a class="hbh-button" href="/express/">Open the case files</a>
+        </li>
+      </ol>
+    </section>
     <p class="hbh-home-actions">
-      {tour && <a class="hbh-button" href={tour.href}>Start with the guided tour</a>}
       <a href="/cheatsheet/">Command cheat sheet</a>
       <a href="/glossary/">Glossary</a>
     </p>
@@ -51,3 +78,26 @@ const [tour] = stations.express;
     </ul>
   </div>
 </StarlightPage>
+
+<script>
+  import _split from 'lodash/split';
+  import { continueStation } from '@lib/lineProgress';
+  import { readLessons } from '@lib/read';
+
+  // The button is hidden in the HTML, so a first visit never sees it. It shows once storage says
+  // some lesson is read and a lesson on the reading path is still unread.
+  const button = document.querySelector<HTMLAnchorElement>('[data-continue]');
+  if (button) {
+    let read: string[] = [];
+    try {
+      read = readLessons(window.localStorage);
+    } catch {
+      // Storage is blocked. The button stays hidden.
+    }
+    const nextId = continueStation({ stationIds: _split(button.dataset.path ?? '', ' '), read });
+    if (nextId) {
+      button.href = `/${nextId}/`;
+      button.hidden = false;
+    }
+  }
+</script>

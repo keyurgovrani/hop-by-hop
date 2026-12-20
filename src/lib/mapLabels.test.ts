@@ -14,8 +14,8 @@ describe('stationCount', () => {
 
 describe('stationName', () => {
   it('names the lesson, its line and the lines an interchange connects to', () => {
-    expect(stationName({ station: { ...station, connections: ['cloud', 'security'] }, role: 'lane', lineNames })).toBe('NAT, Network line, interchange with Cloud and Security');
-    expect(stationName({ station: { ...station, connections: ['cloud'] }, role: 'lane', lineNames })).toBe('NAT, Network line, interchange with Cloud');
+    expect(stationName({ station: { ...station, connections: ['cloud', 'security'] }, role: 'lane', lineNames })).toBe('NAT, Network line, also part of Cloud and Security');
+    expect(stationName({ station: { ...station, connections: ['cloud'] }, role: 'lane', lineNames })).toBe('NAT, Network line, also part of Cloud');
   });
   it('names the line of a plain station and numbers an express stop', () => {
     expect(stationName({ station, role: 'lane', lineNames })).toBe('NAT, Network line');

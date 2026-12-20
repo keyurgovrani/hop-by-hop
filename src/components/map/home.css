@@ -48,3 +48,74 @@
     display: none;
   }
 }
+
+/* Start here: three numbered steps in reading order. The number is a filled circle like a line bullet. */
+.hbh-start {
+  margin-block: 1.5rem 1rem;
+}
+
+.hbh-start-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+/* The button is unlayered display:inline-block, so it needs its own hidden rule. */
+.hbh-start [hidden] {
+  display: none;
+}
+
+.hbh-start h2 {
+  margin: 0;
+  color: var(--hbh-ink);
+  font-size: var(--hbh-step-3);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.hbh-start-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hbh-start-steps li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--hbh-rule);
+  border-radius: var(--hbh-radius);
+  background: var(--hbh-panel);
+}
+
+.hbh-start-steps p {
+  margin: 0;
+}
+
+.hbh-start-number {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--hbh-ink);
+  color: var(--hbh-page);
+  font-weight: 700;
+}
+
+/* The buttons line up across the row, whatever the text above them runs to. */
+.hbh-start-steps .hbh-button {
+  margin-top: auto;
+}
+
+@media (max-width: 50rem) {
+  .hbh-start-steps {
+    grid-template-columns: 1fr;
+  }
+}

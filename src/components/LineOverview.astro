@@ -75,7 +75,7 @@ const groups =
                   {description && <p class="hbh-stop-description">{description}</p>}
                   {station.connections.length > 0 && (
                     <p class="hbh-stop-marks">
-                      {interchange.length > 0 && <span>Interchange with</span>}
+                      <span>Also part of</span>
                       {_map(interchange, (connected) => (
                         <span class="hbh-chip"><LineBullet line={connected} size="sm" />{LINES_BY_ID[connected].name}</span>
                       ))}
@@ -238,6 +238,7 @@ const groups =
 <script>
   import _find from 'lodash/find';
   import _forEach from 'lodash/forEach';
+  import _includes from 'lodash/includes';
   import _map from 'lodash/map';
   import { continueStation } from '@lib/lineProgress';
   import { readLessons } from '@lib/read';
@@ -254,7 +255,7 @@ const groups =
     const rows = Array.from(overview.querySelectorAll<HTMLElement>('[data-station-id]'));
     // Braces matter: lodash stops at a callback that returns false, and toggleAttribute returns false for an unread row.
     _forEach(rows, (row) => {
-      row.toggleAttribute('data-read', read.includes(row.dataset.stationId ?? ''));
+      row.toggleAttribute('data-read', _includes(read, row.dataset.stationId ?? ''));
     });
 
     const nextId = continueStation({ stationIds: _map(rows, (row) => row.dataset.stationId ?? ''), read });

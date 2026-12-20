@@ -1,9 +1,10 @@
-import { getCollection } from 'astro:content';
+import type { MarkdownHeading } from 'astro';
+import { getCollection, getEntry, render } from 'astro:content';
 import _keyBy from 'lodash/keyBy';
 import _map from 'lodash/map';
 import _mapValues from 'lodash/mapValues';
 import { LINES_BY_ID, type LineId } from '@data/lines';
-import { expressRoute, stationsForLine, type Station } from './stations';
+import { expressRoute, stationsForLine, tourStopSlug, type Station } from './stations';
 
 async function toEntries() {
   const docs = await getCollection('docs');
@@ -41,6 +42,23 @@ let cachedTitles: Promise<Record<string, string>> | undefined;
 export function getDocTitles(): Promise<Record<string, string>> {
   cachedTitles ??= getCollection('docs').then((docs) => _mapValues(_keyBy(docs, 'id'), (doc) => doc.data.title));
   return cachedTitles;
+}
+
+// The tour page and its headings, read once. The first express station is the tour.
+let cachedTour: Promise<{ href: string; headings: MarkdownHeading[] } | undefined> | undefined;
+
+async function loadTour() {
+  const [tour] = (await getAllStations()).express;
+  const entry = tour && (await getEntry('docs', tour.id));
+  return tour && entry && { href: tour.href, headings: (await render(entry)).headings };
+}
+
+// Where an express chip points: the tour, at the "Stop N" heading when the tour has one.
+export async function getTourStopHref(stop: number): Promise<string | undefined> {
+  cachedTour ??= loadTour();
+  const tour = await cachedTour;
+  const slug = tourStopSlug({ headings: tour?.headings ?? [], stop });
+  return tour && (slug ? `${tour.href}#${slug}` : tour.href);
 }
 
 export async function getStations(lineId: LineId): Promise<Station[]> {

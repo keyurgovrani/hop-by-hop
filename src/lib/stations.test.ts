@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { expressRoute, lineIdOf, locateStation, stationsForLine, toStation } from './stations';
+import _map from 'lodash/map';
+import _mapValues from 'lodash/mapValues';
+import { LINES_BY_ID } from '@data/lines';
+import { expressRoute, lineIdOf, locateStation, readingPath, stationsForLine, toStation, tourStopSlug } from './stations';
 
 const entries = [
   { id: 'network', title: 'Network', order: 0 },
@@ -58,6 +61,46 @@ describe('locateStation', () => {
 
   it('reports index -1 for a page that is not a station', () => {
     expect(locateStation({ stations, id: 'network' }).index).toBe(-1);
+  });
+});
+
+describe('readingPath', () => {
+  const pathEntries = [
+    { id: 'express/a-case', title: 'A case', order: 2 },
+    { id: 'express/the-tour', title: 'The tour', order: 1 },
+    { id: 'operations/logging', title: 'Logging', order: 1 },
+    { id: 'containers/images', title: 'Images', order: 1 },
+    { id: 'network/dns', title: 'DNS', order: 2 },
+    { id: 'network/ip-addresses', title: 'IP addresses', order: 1 },
+  ];
+  const stations = _mapValues(LINES_BY_ID, (line) => stationsForLine({ entries: pathEntries, lineId: line.id }));
+
+  it('reads the tour, then each line in map order, then the case files', () => {
+    expect(_map(readingPath({ stations }), 'id')).toEqual([
+      'express/the-tour',
+      'network/ip-addresses',
+      'network/dns',
+      'containers/images',
+      'operations/logging',
+      'express/a-case',
+    ]);
+  });
+});
+
+describe('tourStopSlug', () => {
+  const headings = [
+    { slug: 'the-whole-path', text: 'The whole path' },
+    { slug: 'stop-1-dns', text: 'Stop 1. DNS' },
+    { slug: 'stop-10-pod', text: 'Stop 10. Pod' },
+  ];
+
+  it('finds the heading for one stop, and not the stop whose number starts the same', () => {
+    expect(tourStopSlug({ headings, stop: 1 })).toBe('stop-1-dns');
+    expect(tourStopSlug({ headings, stop: 10 })).toBe('stop-10-pod');
+  });
+
+  it('returns nothing for a stop the tour has no heading for', () => {
+    expect(tourStopSlug({ headings, stop: 2 })).toBeUndefined();
   });
 });
 

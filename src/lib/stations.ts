@@ -1,8 +1,13 @@
 import _sortBy from 'lodash/sortBy';
 import _compact from 'lodash/compact';
+import _drop from 'lodash/drop';
 import _filter from 'lodash/filter';
+import _find from 'lodash/find';
 import _findIndex from 'lodash/findIndex';
-import { isLineId, type LineId } from '@data/lines';
+import _flatMap from 'lodash/flatMap';
+import _startsWith from 'lodash/startsWith';
+import _take from 'lodash/take';
+import { isLineId, LINES, type LineId } from '@data/lines';
 
 // One lesson as the rail and the map need it.
 export interface Station {
@@ -57,6 +62,20 @@ export function expressRoute({ entries }: { entries: readonly StationEntry[] }):
     _filter(_compact(entries.map(toStation)), (station) => station.express !== undefined),
     ['express', 'title'],
   );
+}
+
+// The order a beginner reads in: the guided tour, then every other line in map order, then the case files.
+export function readingPath({ stations }: { stations: Record<LineId, readonly Station[]> }): Station[] {
+  return [
+    ..._take(stations.express, 1),
+    ..._flatMap(_filter(LINES, { style: 'single' }), (line) => stations[line.id]),
+    ..._drop(stations.express, 1),
+  ];
+}
+
+// The id of the tour heading "Stop N. Name". Starlight makes the id from the heading text.
+export function tourStopSlug({ headings, stop }: { headings: readonly { slug: string; text: string }[]; stop: number }): string | undefined {
+  return _find(headings, (heading) => _startsWith(heading.text, `Stop ${stop}.`))?.slug;
 }
 
 export function locateStation({ stations, id }: { stations: readonly Station[]; id: string }) {
