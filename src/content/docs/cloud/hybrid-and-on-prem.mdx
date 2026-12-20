@@ -25,7 +25,7 @@ Start with two private networks. The cloud side is a [virtual private cloud](/cl
 
 There are two common ways to join them.
 
-A site-to-site [VPN](/network/vpn-and-tunnels/), or virtual private network, is an encrypted tunnel between a gateway in the cloud and a router in the data center. The tunnel crosses the public internet, but nobody on the way can read or change what is inside. It is cheap and takes an afternoon to set up. It also shares the internet's speed and its bad days. AWS builds every site-to-site connection with two tunnels, so one can fail while the other carries traffic.
+A site-to-site [VPN](/network/vpn-and-tunnels/), or virtual private network, is an encrypted tunnel between a gateway in the cloud and a router in the data center. The tunnel crosses the public internet, but nobody on the way can read or change what is inside. It is cheap and takes an afternoon to set up. It also shares the internet's speed, slowdowns and outages. AWS builds every site-to-site connection with two tunnels, so one can fail while the other carries traffic.
 
 A <Term id="dedicated-connection">dedicated connection</Term> is a private fiber line from the data center to a building where the cloud provider has routers. Traffic never touches the public internet, so latency stays steady and bandwidth is higher. Ordering one takes weeks and costs more. Many companies run both and keep the VPN as the backup path.
 
@@ -160,7 +160,7 @@ A line that ends in `timed out` instead means the packet went into the tunnel, o
         'It skips the public internet, so latency stays steady and bandwidth is higher',
       ],
       answer: 3,
-      explanation: 'A VPN rides the public internet and shares its speed and its bad days. A private fiber line avoids that, at a higher price and with weeks of setup.',
+      explanation: 'A VPN runs over the public internet and shares its speed, slowdowns and outages. A private fiber line avoids that, at a higher price and with weeks of setup.',
     },
     {
       id: 'virtual-desktop',

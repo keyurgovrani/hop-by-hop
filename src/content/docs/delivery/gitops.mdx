@@ -11,7 +11,7 @@ import Terms from '@components/Terms.astro';
 import Sequence from '@components/Sequence.tsx';
 import Quiz from '@components/Quiz.tsx';
 
-<Term id="gitops">GitOps</Term> is a way to run a cluster where a git repository holds the full description of what should be running, and an agent inside the cluster keeps the cluster matching it. Every change to production is a commit, so it gets a review, an author and an undo button. You meet GitOps when a deploy turns out to be a pull request that edits one line, an image tag, in a repository full of YAML.
+<Term id="gitops">GitOps</Term> is a way to run a cluster where a git repository holds the full description of what should be running, and an agent inside the cluster keeps the cluster matching it. Every change to production is a commit, so it gets a review, an author and a way to revert it. You meet GitOps when a deploy turns out to be a pull request that edits one line, an image tag, in a repository full of YAML.
 
 <FrontendTerms to="React state and the DOM">
   In React you describe what the screen should show, and React changes the DOM until it matches. You never edit the DOM by hand, because React would overwrite you on the next render. GitOps does the same with a cluster. Git holds the description and the agent makes the cluster match it.

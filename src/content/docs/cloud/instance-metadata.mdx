@@ -26,13 +26,13 @@ Every virtual machine in a cloud can ask a built-in service about itself: its ID
 
 The answers include the role the machine runs as. On AWS, that role reaches the machine through an <Term id="instance-profile">instance profile</Term>, a small wrapper that attaches one [IAM role](/cloud/cloud-iam/) to one instance. The service hands out temporary credentials for that role and replaces them before they expire. AWS SDKs and the `aws` CLI look there automatically when they find no other credentials, which is why code on a server works with no key in sight.
 
-That convenience is also the danger. If an attacker can make your server fetch a URL they choose, they can point it at `http://169.254.169.254/` and read the credentials. That attack is [server-side request forgery](/security/ssrf/), or SSRF. A URL preview feature, a webhook tester or an image proxy can all be tricked this way.
+If an attacker can make your server fetch a URL they choose, they can point it at `http://169.254.169.254/` and read the credentials. That attack is [server-side request forgery](/security/ssrf/), or SSRF. A URL preview feature, a webhook tester or an image proxy can all be tricked this way.
 
 The first version of the AWS service answered a plain `GET`. <Term id="imdsv2">IMDSv2</Term>, the second version, adds three guards:
 
 1. A caller must first send a `PUT` with an `X-aws-ec2-metadata-token-ttl-seconds` header to get a session token. Most SSRF bugs let an attacker choose the URL but not the method or the headers.
 2. The service rejects a `PUT` that carries an `X-Forwarded-For` header, which proxies add. This stops a misconfigured reverse proxy from relaying the request.
-3. The token reply leaves with a <Term id="hop-limit">hop limit</Term> of 1 by default, so it dies after one network hop and cannot travel past the machine.
+3. The token reply leaves with a <Term id="hop-limit">hop limit</Term> of 1 by default, so it is dropped after one network hop and cannot travel past the machine.
 
 Google Cloud and Azure use one guard instead. They require a custom header, `Metadata-Flavor: Google` or `Metadata: true`, that a forged request usually cannot add. Azure also rejects requests with `X-Forwarded-For`.
 
@@ -52,7 +52,7 @@ Google Cloud and Azure use one guard instead. They require a custom header, `Met
   ]}
 />
 
-Containers add a twist. A container on a bridge network is one hop further from the service than the machine itself. With a hop limit of 1, its SDK never receives the token. AWS suggests a hop limit of 2 for containers. That fix also means every container on the machine can act as the machine's role. On Kubernetes, give each pod its own identity through [workload identity](/identity/workload-identity/) and keep pods away from the metadata address.
+A container on a bridge network is one hop further from the service than the machine itself. With a hop limit of 1, its SDK never receives the token. AWS suggests a hop limit of 2 for containers. That fix also means every container on the machine can act as the machine's role. On Kubernetes, give each pod its own identity through [workload identity](/identity/workload-identity/) and keep pods away from the metadata address.
 
 | Idea | AWS | Google Cloud | Azure |
 |---|---|---|---|
@@ -155,7 +155,7 @@ aws ec2 modify-instance-metadata-options \
         'Most SSRF bugs let an attacker pick the URL, not the method or headers',
       ],
       answer: 3,
-      explanation: 'Requiring a method and a header that a forged request usually cannot set turns many SSRF bugs into dead ends.',
+      explanation: 'Requiring a method and a header that a forged request usually cannot set stops many SSRF bugs from working.',
     },
     {
       id: 'hop-limit',
@@ -167,7 +167,7 @@ aws ec2 modify-instance-metadata-options \
         'The role was deleted',
       ],
       answer: 0,
-      explanation: 'The reply that carries the session token dies after one hop. The bridge network adds a second.',
+      explanation: 'The reply that carries the session token is dropped after one hop. The bridge network adds a second.',
     },
     {
       id: 'laptop',

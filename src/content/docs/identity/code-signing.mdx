@@ -43,7 +43,7 @@ A <Term id="digital-signature">digital signature</Term> uses a key pair. The pub
 
 ### What a signature proves
 
-A valid signature proves two things. The holder of the private key signed it, and the bytes have not changed since. It does not prove the code is safe. It does not prove the key was not stolen. It does not even name a person unless something ties the public key to a name.
+A valid signature proves two things. The holder of the private key signed it, and the bytes have not changed since. It does not prove the code is safe or that the key was not stolen. It names a person only if something ties the public key to a name.
 
 ### Tying a key to a name
 
@@ -63,7 +63,7 @@ Git can sign commits and tags with GPG keys from the GNU Privacy Guard tool, SSH
 
 ### Protecting the key
 
-The signing key is the whole point. Whoever holds it can sign anything as you, and every user will trust it.
+Whoever holds the signing key can sign anything as you, and every user will trust it.
 
 - Keep it in a hardware key or a cloud <Term id="kms">key management service</Term>, which signs for you so the key cannot be copied out.
 - Let only the release job sign, and give that job its cloud access through [workload identity](/identity/workload-identity/), not a stored key.

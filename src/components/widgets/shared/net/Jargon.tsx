@@ -6,7 +6,7 @@ import { Tip } from './Tip';
 const TERMS: Record<string, string> = {
   CDN: 'Content delivery network. Servers near readers that cache responses.',
   DNS: 'Domain Name System. It turns a name into an IP address.',
-  HTTP: 'Hypertext Transfer Protocol. The language of web requests.',
+  HTTP: 'Hypertext Transfer Protocol. The rules web requests follow.',
   IP: 'Internet Protocol. It carries packets between networks.',
   NAT: 'Network address translation. It swaps private addresses for a public one.',
   TCP: 'Transmission Control Protocol. It delivers data in order.',

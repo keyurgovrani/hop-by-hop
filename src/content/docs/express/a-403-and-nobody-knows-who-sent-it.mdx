@@ -152,7 +152,7 @@ The WAF sits in front of everything else and answers blocked requests itself.
   boundaries={[{ id: 'cluster', label: 'Kubernetes cluster', nodes: ['ingress', 'api'] }]}
 />
 
-A blocked request ends at the first hop that refuses it. The hops behind that one have no record of it, which is why every team could honestly say "not us". The response headers and body were the evidence all along.
+A blocked request ends at the first hop that refuses it. The hops behind that one have no record of it, which is why every team could honestly say "not us". The response headers and body showed which hop answered.
 
 Managed rule groups also change over time. A vendor update, or a new field in a caller's payload as here, can start matching traffic that passed last week. When a caller reports a new 403 and nothing changed in your app, read the WAF log before anything else, and keep the exception as narrow as the one above.
 

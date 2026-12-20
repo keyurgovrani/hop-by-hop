@@ -24,7 +24,7 @@ The partner says it allowlisted `203.0.113.50`, exactly as asked. Your call arri
 
 ## The first guess, and why it is wrong
 
-The first guess is that the partner made a typo, or has not saved the change yet. The address in the error tells you otherwise. `203.0.113.50` is where the shop **listens**, the address `shop.example.com` resolves to. Traffic coming in to you arrives there. Traffic going out from you takes a different road and leaves from a different address.
+The first guess is that the partner made a typo, or has not saved the change yet. The address in the error tells you otherwise. `203.0.113.50` is where the shop **listens**, the address `shop.example.com` resolves to. Traffic coming in to you arrives there. Traffic going out from you takes a different path and leaves from a different address.
 
 An <Term id="allowlist">allowlist</Term> on the partner's side checks the **source** address of each call it receives. So the address that matters is your egress address, the one your calls carry when they leave your network.
 
@@ -107,7 +107,7 @@ An <Term id="allowlist">allowlist</Term> on the partner's side checks the **sour
 
 Send the partner both NAT gateway addresses, `203.0.113.25` and `203.0.113.26`, and ask them to remove `203.0.113.50`. Note in your infrastructure code that the two Elastic IPs are on a partner's list, so nobody releases them during a cleanup.
 
-Plan for changes before they happen. If you add a third zone or a second NAT address, send the new address to the partner and wait for confirmation before traffic uses it.
+If you add a third zone or a second NAT address, send the new address to the partner and wait for confirmation before traffic uses it.
 
 If step 3 had found no NAT gateway, look at where the pods run. Pods on nodes with their own public addresses leave from the node's address, and that address changes each time the cluster replaces a node. Move those nodes into private subnets behind a NAT gateway with a static address first. Only then is there an address worth sending.
 

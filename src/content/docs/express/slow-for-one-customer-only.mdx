@@ -50,7 +50,7 @@ The first guess is the server. Perhaps this customer's account triggers a slow q
    }
    ```
 
-   Each widget call waits almost two seconds in the queue and only 0.4 seconds for its answer. The time goes to waiting for a free connection.
+   Each widget call waits almost two seconds in the queue and only 0.4 seconds for its answer.
 
 3. Ask the customer to run one `curl` from their network, and run the same one from yours. `-w` prints timings after the request. `ttfb` is the time to the first byte of the answer. If the customer's browser gets its proxy from its own settings, curl ignores them and takes a different path. In that case add `-x <proxy-url>` with the proxy address their IT team uses, so curl goes the way the browser does.
 
@@ -67,7 +67,7 @@ The first guess is the server. Perhaps this customer's account triggers a slow q
    http=2 connect=0.011 ttfb=0.052
    ```
 
-   From the customer, one request takes 0.4 seconds to start answering, because their office is far from your servers and their traffic passes a proxy. Their IT team confirms the proxy: a <Term id="secure-web-gateway">secure web gateway</Term> that inspects <Term id="tls">TLS</Term>, the encryption behind HTTPS, and speaks only HTTP/1.1 to browsers.
+   From the customer, one request takes 0.4 seconds to start answering, because their office is far from your servers and their traffic passes a proxy. Their IT team confirms the proxy is a <Term id="secure-web-gateway">secure web gateway</Term>. It inspects <Term id="tls">TLS</Term>, the encryption behind HTTPS, and speaks only HTTP/1.1 to browsers.
 
 ## The fix
 
@@ -102,7 +102,7 @@ Over HTTP/1.1, a connection carries one request at a time, and Chrome opens at m
   boundaries={[{ id: 'customer', label: 'Customer network', nodes: ['browser', 'gateway'] }]}
 />
 
-The numbers multiply. 60 requests in groups of six make ten rounds. Each round costs one round trip, about 0.4 seconds, so the widgets alone need four seconds. On your network the round trip is 0.05 seconds, and the same ten rounds would take half a second, so nobody on your team noticed. A long round-trip time turns a request count that seems fine into a slow page.
+The page makes 60 requests in groups of six, so it needs ten rounds. Each round costs one round trip, about 0.4 seconds, so the widgets alone need four seconds. On your network the round trip is 0.05 seconds, and the same ten rounds would take half a second, so nobody on your team noticed.
 
 ## Lessons behind this case
 

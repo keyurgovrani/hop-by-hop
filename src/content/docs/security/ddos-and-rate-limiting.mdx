@@ -16,7 +16,7 @@ A <Term id="ddos">DDoS</Term>, or distributed denial of service attack, sends so
 <FrontendTerms to="debounce">
   You debounce a search box so typing ten letters sends one request instead of ten. A <Term id="rate-limit">rate limit</Term> does the same job on the server, for every client at once. It counts requests per caller and refuses the extras.
 
-  **Where it stops being true.** Debounce is your own code being polite. A rate limit is the server protecting itself from clients that are not polite, so it has to work even when the client lies about who it is.
+  **Where it stops being true.** Debounce is your own code choosing to send less. A rate limit is the server refusing clients that send too much, so it has to work even when the client lies about who it is.
 </FrontendTerms>
 
 ## How it works

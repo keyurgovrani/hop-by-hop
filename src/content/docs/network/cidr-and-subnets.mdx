@@ -36,7 +36,7 @@ So the size of a range is 2 raised to the number of free bits. `10.0.0.0/16` fix
 | `/16` | 16 | 65,536 | A whole cloud network |
 | `/0` | 32 | 4,294,967,296 | Every IPv4 address there is |
 
-Two rows deserve a second look. A `/32` is one address. A partner who wants to allow exactly one server writes `198.51.100.20/32`. A `/0` fixes no bits at all, so it matches everything. In a route table, the list that tells a machine where to send each packet, it means "anywhere else", and in a firewall rule it means "anyone on the internet".
+A `/32` is one address. A partner who wants to allow exactly one server writes `198.51.100.20/32`. A `/0` fixes no bits at all, so it matches everything. In a route table, the list that tells a machine where to send each packet, it means "anywhere else", and in a firewall rule it means "anyone on the internet".
 
 Older tools show the same idea as a <Term id="subnet-mask">subnet mask</Term>. The mask writes the fixed bits as 1s and the free bits as 0s, in the usual dotted form. A `/24` is `255.255.255.0` and a `/16` is `255.255.0.0`. On macOS, `ifconfig` prints the mask in hexadecimal, base 16 like a CSS colour, so `/24` appears as `0xffffff00`.
 

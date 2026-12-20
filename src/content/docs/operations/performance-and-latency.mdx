@@ -12,10 +12,10 @@ import Figure from '@components/Figure.astro';
 import Sequence from '@components/Sequence.tsx';
 import Quiz from '@components/Quiz.tsx';
 
-A slow page is rarely slow because of one big thing. More often it is many small waits added up, and most of them are round trips: a message goes out, and nothing can happen until the reply comes back. This lesson shows where those waits come from, and why the same page can load in one second for one customer and eight seconds for another.
+A slow page is usually many small waits added up, and most of them are round trips. In a round trip, a message goes out and nothing can happen until the reply comes back. This lesson shows where those waits come from, and why the same page can load in one second for one customer and eight seconds for another.
 
 <FrontendTerms to="the Network tab waterfall">
-  You have seen the waterfall: one bar per request, coloured by phase. Hover a bar and the Timing panel lists Queueing, DNS lookup, Initial connection, Waiting for server response and Content download. Everything in this lesson shows up as one of those phases.
+  You have seen the waterfall. It draws one bar per request, coloured by phase. Hover a bar and the Timing panel lists Queueing, DNS lookup, Initial connection, Waiting for server response and Content download. Everything in this lesson shows up as one of those phases.
 
   **Where it stops being true.** Your waterfall shows your network. A customer behind a corporate proxy on another continent has a different round-trip time and maybe a different HTTP version, so their waterfall can look nothing like yours.
 </FrontendTerms>
@@ -50,7 +50,7 @@ At 150 ms of RTT, those three round trips cost 450 ms before the server has done
 
 ### The six-connection limit
 
-An HTTP/1.1 connection carries one request at a time. The next request on it waits until the previous response has fully arrived, so one slow response holds up every request behind it. This is called <Term id="head-of-line-blocking">head-of-line blocking</Term>. To work around this, browsers open up to about six connections to each host. Chrome's DevTools documentation names the limit: a request waits in Queueing when six TCP connections to the origin are already open, and the limit applies only to HTTP/1.0 and HTTP/1.1. This wait is <Term id="request-queueing">request queueing</Term>.
+An HTTP/1.1 connection carries one request at a time. The next request on it waits until the previous response has fully arrived, so one slow response holds up every request behind it. This is called <Term id="head-of-line-blocking">head-of-line blocking</Term>. To work around this, browsers open up to about six connections to each host. Chrome's DevTools documentation says a request waits in Queueing when six TCP connections to the origin are already open, and the limit applies only to HTTP/1.0 and HTTP/1.1. This wait is <Term id="request-queueing">request queueing</Term>.
 
 <Term id="http-2">HTTP/2</Term> removes the limit, as the [HTTP lesson](/network/http/) explains. It sends many requests at once over one connection, which is called <Term id="multiplexing">multiplexing</Term>.
 
@@ -94,7 +94,7 @@ Now the round-trip time multiplies the cost. Suppose a page loads 60 files and e
 | HTTP/1.1 proxy, office near the server | 10, because 60 files over 6 connections | 20 ms | about 200 ms |
 | HTTP/1.1 proxy, office on another continent | 10 | 180 ms | about 1.8 s |
 
-Same page, same server. Only the path changed. The fix lives on the path: get the proxy to speak HTTP/2, serve the files from a CDN, or ship fewer, larger files.
+The page and the server are the same, and only the path changed. The fix is on the path: get the proxy to speak HTTP/2, serve the files from a CDN, or ship fewer, larger files.
 
 ### Reading a waterfall
 
@@ -125,7 +125,7 @@ total 0.415376
 version 2
 ```
 
-Subtract each line from the next. Connect minus DNS is 81 ms, one round trip for the TCP handshake, so the RTT is about 80 ms. TLS minus connect is 83 ms, one more round trip. First byte minus TLS is 226 ms: one round trip for the request plus about 145 ms of server work. `version 2` means HTTP/2.
+Subtract each line from the next. Connect minus DNS is 81 ms, one round trip for the TCP handshake, so the RTT is about 80 ms. TLS minus connect is 83 ms, one more round trip. First byte minus TLS is 226 ms, which is one round trip for the request plus about 145 ms of server work. `version 2` means HTTP/2.
 
 Force HTTP/1.1 to see whether the server still offers it.
 

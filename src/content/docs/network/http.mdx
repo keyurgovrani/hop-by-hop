@@ -11,7 +11,7 @@ import Terms from '@components/Terms.astro';
 import Sequence from '@components/Sequence.tsx';
 import Quiz from '@components/Quiz.tsx';
 
-<Term id="http">HTTP</Term>, the Hypertext Transfer Protocol, is the format a browser and a server use to ask for things and answer. Every `fetch()` call, every image and every script tag becomes an HTTP request. You already read HTTP in the DevTools Network panel. This lesson covers the part DevTools hides, which is how requests share connections.
+<Term id="http">HTTP</Term>, the Hypertext Transfer Protocol, is the format a browser and a server use to ask for things and answer. Every `fetch()` call, every image and every script tag becomes an HTTP request. You already read HTTP in the DevTools Network panel. This lesson covers how requests share connections, which DevTools hides.
 
 <FrontendTerms to="fetch()">
   `fetch(url, { method, headers, body })` maps straight onto an HTTP request: a method, a path, headers and a body. `response.status` and `response.headers` are the first parts of the HTTP response.

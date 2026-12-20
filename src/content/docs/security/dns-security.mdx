@@ -45,7 +45,7 @@ Months later the campaign ends and someone deletes the site on the provider. Nob
 
 An attacker signs up with the same provider and creates a site called `shop-promo`. The provider now serves the attacker's page for `promo.example.com`. That is a <Term id="subdomain-takeover">subdomain takeover</Term>. The attacker can host a login page under your name, and may read cookies set for `.example.com`.
 
-The fix is order. When you create, claim the site on the provider first and add the DNS record last. When you delete, remove the DNS record first and delete the site last. Keep a list of every record and what it points at, and review it.
+The fix is the order of the steps. When you create, claim the site on the provider first and add the DNS record last. When you delete, remove the DNS record first and delete the site last. Keep a list of every record and what it points at, and review it.
 
 ### DNS rebinding
 
@@ -71,7 +71,7 @@ Your dev server on `localhost:5173` feels private. The browser's same-origin pol
   ]}
 />
 
-The defence is on the server: check the `Host` header and refuse names you do not expect. Vite does this by default. Its `server.allowedHosts` option lists extra names it may answer to. Setting it to `true` turns the check off, which the Vite docs warn makes rebinding possible.
+The defence is on the server. Check the `Host` header and refuse names you do not expect. Vite does this by default. Its `server.allowedHosts` option lists extra names it may answer to. Setting it to `true` turns the check off, which the Vite docs warn makes rebinding possible.
 
 ```ts title="vite.config.ts"
 export default defineConfig({

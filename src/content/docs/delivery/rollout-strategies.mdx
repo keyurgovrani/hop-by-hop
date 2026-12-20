@@ -22,7 +22,7 @@ A rollout strategy is the plan for replacing the running version of an app with 
 
 ## How it works
 
-Three strategies cover almost every case. Each one is a different answer to the question of where the next request goes.
+Three strategies cover almost every case. They differ in where the next request goes.
 
 A <Term id="rolling-update">rolling update</Term> replaces the pods a few at a time. Kubernetes starts some new pods, waits until their <Term id="readiness-probe">readiness probe</Term> passes, then stops some old ones, and repeats. This is the default for a [Deployment](/kubernetes/deployments/). Two settings control the pace. `maxSurge` is how many extra pods may run above the target count, and `maxUnavailable` is how many may be missing. Both default to 25%. A rolling update needs only the few extra pods that `maxSurge` allows, not a second copy of the app. For a few minutes both versions answer real users, and you cannot choose who gets which.
 
@@ -57,7 +57,7 @@ Try each strategy below. Pick Rolling update, Blue-green or Canary, then press P
 | Blue-green | A full second copy | Everyone, at the switch | One switch back | You need to test the exact release first, or both versions cannot run at once |
 | Canary | A few pods | A small share you pick | Set the share to zero | You have good metrics and want to limit who sees a bad release |
 
-Rolling and canary both run two versions at the same time, so both versions must work with the same database and the same API. Frontend apps hit this in a specific way. A user loads `index.html` from a new pod, then the browser asks for `/assets/index-B7kq2LmD.js`, and that request lands on an old pod that has never heard of the file. The result is a 404 and a blank page. The usual fix is to serve hashed assets from a content delivery network (CDN) or a storage bucket that keeps old and new files, so every version can find its own.
+Rolling and canary both run two versions at the same time, so both versions must work with the same database and the same API. Frontend apps hit this through their asset files. A user loads `index.html` from a new pod, then the browser asks for `/assets/index-B7kq2LmD.js`, and that request lands on an old pod that has never heard of the file. The result is a 404 and a blank page. The usual fix is to serve hashed assets from a content delivery network (CDN) or a storage bucket that keeps old and new files, so every version can find its own.
 
 There is also Recreate, which stops all old pods before starting new ones. It causes downtime, and it only fits when two versions must never run together.
 

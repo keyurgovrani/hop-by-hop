@@ -37,7 +37,7 @@ Permissions only add. There is no deny rule. A caller can do something if any bi
 
 Subjects are users, groups or ServiceAccounts. A user is a person, and the cluster learns who they are from an outside login, such as a certificate or the cloud's sign-in. A <Term id="serviceaccount">ServiceAccount</Term> is an account for a program, and it lives in a namespace. Every namespace has one called `default`, and every pod runs as some ServiceAccount, `default` unless the pod names another.
 
-Kubernetes mounts a token for the pod's ServiceAccount at `/var/run/secrets/kubernetes.io/serviceaccount/token`. The kubelet, the agent on each node, fetches it, it expires after about an hour, and the kubelet replaces it before then. It stops working when the pod is deleted. Older clusters created a Secret with a token that never expired, and Kubernetes no longer creates those by itself. Most apps never call the API, so set `automountServiceAccountToken: false` on them and an attacker in the pod finds no token at all.
+Kubernetes mounts a token for the pod's ServiceAccount at `/var/run/secrets/kubernetes.io/serviceaccount/token`. The kubelet, the agent on each node, fetches it. It expires after about an hour, and the kubelet replaces it before then. It stops working when the pod is deleted. Older clusters created a Secret with a token that never expired, and Kubernetes no longer creates those by itself. Most apps never call the API, so set `automountServiceAccountToken: false` on them and an attacker in the pod finds no token at all.
 
 Here `shop-api` reads a ConfigMap of feature flags through the API, so it gets its own ServiceAccount and a Role that allows exactly that.
 
@@ -92,7 +92,7 @@ The Deployment then sets `serviceAccountName: shop-api` in its pod template. Ste
   ]}
 />
 
-Watch out for permissions that grant more than they look. Anyone who can create pods in a namespace can mount any Secret there and run as any ServiceAccount there. A wildcard such as `resources: ["*"]` grants every kind of object, including kinds added to the cluster later.
+Some permissions grant more than they appear to. Anyone who can create pods in a namespace can mount any Secret there and run as any ServiceAccount there. A wildcard such as `resources: ["*"]` grants every kind of object, including kinds added to the cluster later.
 
 ## See it yourself
 
@@ -138,7 +138,7 @@ Read it left to right. It names the subject, the verb, the resource, the API gro
 | `Forbidden ... cannot list resource "pods"` | No binding grants that verb on that resource to that subject | `kubectl auth can-i list pods -n <namespace> --as=<subject>`, then the RoleBindings in that namespace |
 | The app gets 403 with `system:serviceaccount:shop:default` in the message | The pod runs as `default` because `serviceAccountName` is missing | Set `serviceAccountName` in the pod template |
 | A Role exists and access is still denied | The Role was never bound, or the binding sits in another namespace | `kubectl get rolebindings -n <namespace> -o wide` |
-| A binding to a ClusterRole only works in one namespace | It is a RoleBinding, which grants only in its own namespace | Use a ClusterRoleBinding only if every namespace really needs it |
+| A binding to a ClusterRole only works in one namespace | It is a RoleBinding, which grants only in its own namespace | Use a ClusterRoleBinding only if every namespace needs it |
 | An old token still works after someone left | It is a long-lived token from a legacy Secret | Delete the Secret, then use short-lived tokens |
 
 ## Words to know

@@ -13,7 +13,7 @@ import Flow from '@components/Flow.astro';
 import Sequence from '@components/Sequence.tsx';
 import Quiz from '@components/Quiz.tsx';
 
-<Term id="ssh">SSH</Term>, the Secure Shell, gives you an encrypted terminal on another machine. It carries more than a terminal, though. `git push` can run over it, and so can a forwarded port that reaches a private database. You meet SSH when `git` asks whether to trust a host, and when a teammate says "port-forward through the bastion".
+<Term id="ssh">SSH</Term>, the Secure Shell, gives you an encrypted terminal on another machine. `git push` can run over it too, and so can a forwarded port that reaches a private database. You meet SSH when `git` asks whether to trust a host, and when a teammate says "port-forward through the bastion".
 
 <FrontendTerms to="git push">
   A remote like `git@git.example.com:shop/shop-web.git` makes `git` run `ssh` behind the scenes. A remote like `https://git.example.com/shop/shop-web.git` makes it speak HTTPS with a token. Both reach the same repository.
@@ -69,7 +69,7 @@ Host db-admin
 
 ### Jump hosts
 
-Most servers have only private addresses. One machine, a <Term id="bastion-host">jump host</Term> or bastion, accepts SSH from outside, and you hop through it. `ssh -J deploy@bastion deploy@10.0.2.15` does the hop in one command, and `ProxyJump` above does it from the config file. The [admin tools lesson](/security/exposed-admin-tools/) explains why one guarded door beats many open ones.
+Most servers have only private addresses. One machine, a <Term id="bastion-host">jump host</Term> or bastion, accepts SSH from outside, and you hop through it. `ssh -J deploy@bastion deploy@10.0.2.15` does the hop in one command, and `ProxyJump` above does it from the config file. The [admin tools lesson](/security/exposed-admin-tools/) explains why one guarded entry point is safer than many open ones.
 
 ### Local port forwarding
 
@@ -122,7 +122,7 @@ Hi shop-dev! You've successfully authenticated, but git.example.com does not pro
 
 Compare the fingerprint with the one the host publishes before you type `yes`. `-T` skips the terminal, since a git host offers no shell.
 
-With the config file above, ask SSH what it will actually do for `db-admin`.
+With the config file above, ask SSH what it will do for `db-admin`.
 
 ```sh frame="terminal" title="Show the resolved settings"
 ssh -G db-admin | grep -E '^(user|hostname|localforward|proxyjump) '

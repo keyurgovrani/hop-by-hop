@@ -76,7 +76,7 @@ Because the proxy opens its own connection, the backend sees the proxy's address
 
 `Forwarded` is the standard header that carries all three, but most proxies still send the `X-` versions.
 
-The Host header changes more often than you might expect. Vite's `changeOrigin: true` option rewrites `Host` to the target's name, so the backend sees `localhost:8080`. An app that builds links from `Host` then builds the wrong links, unless it reads `X-Forwarded-Host`.
+Proxies often change the Host header. Vite's `changeOrigin: true` option rewrites `Host` to the target's name, so the backend sees `localhost:8080`. An app that builds links from `Host` then builds the wrong links, unless it reads `X-Forwarded-Host`.
 
 `X-Forwarded-For` is only a header, and any client can send one with any value. A typical proxy appends its entry to whatever value arrived and leaves the rest alone. So the leftmost entry is whatever the client claimed. Trust only the entries your own proxies added, counted from the right. Most frameworks have a setting for this, such as Express's `trust proxy`.
 

@@ -16,7 +16,7 @@ import Quiz from '@components/Quiz.tsx';
 <FrontendTerms to="a shared app shell with team-owned routes">
   In a large frontend, a platform team often owns the app shell, the domain and the build config, and product teams add pages under their own folders. Gateway API splits ownership the same way. A platform team owns the Gateway, with its domain, ports and certificate. Each app team owns an HTTPRoute that adds its paths.
 
-  **Where it stops being true.** Adding a folder to a repo is enough to add a page. An HTTPRoute only attaches if the Gateway also allows routes from that team's namespace. Both sides have to agree.
+  **Where it stops being true.** Adding a folder to a repo is enough to add a page. An HTTPRoute only attaches if the Gateway also allows routes from that team's namespace.
 </FrontendTerms>
 
 ## How it works
@@ -111,7 +111,7 @@ spec:
 
 The second rule has no `matches`, which means a `PathPrefix` match on `/`, so it catches every other request. Path matches can be `Exact`, `PathPrefix` or `RegularExpression`, and a rule can also match headers, query parameters and the HTTP method.
 
-Many routes can attach to one Gateway. A docs team could add its own HTTPRoute in its own namespace for `shop.example.com/help`, and the shop team would never edit that file. Both share the Gateway's address and certificate, and each team edits only its own route.
+Many routes can attach to one Gateway. A docs team could add its own HTTPRoute in its own namespace for `shop.example.com/help`, and the shop team would never edit that file. Both share the Gateway's address and certificate.
 
 ### How it differs from Ingress
 

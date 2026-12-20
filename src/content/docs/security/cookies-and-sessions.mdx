@@ -36,7 +36,7 @@ The attributes after the value decide where the cookie goes and who can read it.
 | `Max-Age` or `Expires` | How long the cookie lives. With neither, the browser deletes it when the session ends |
 | `__Host-` name prefix | The browser accepts the cookie only with `Secure`, `Path=/` and no `Domain` |
 
-<Term id="httponly">HttpOnly</Term> stops a script injected through cross-site scripting from reading the session id. The <Term id="secure-attribute">Secure attribute</Term> keeps the id off plain HTTP, where anyone on the same network can read it. <Term id="samesite">SameSite</Term> keeps the browser from attaching the cookie when another site triggers a request, which blunts the forgery attacks in the lesson on [open redirects and CSRF](/security/open-redirects-and-csrf/). Some browsers treat a cookie with no `SameSite` as `Lax`, but not all do, so always set it yourself.
+<Term id="httponly">HttpOnly</Term> stops a script injected through cross-site scripting from reading the session id. The <Term id="secure-attribute">Secure attribute</Term> keeps the id off plain HTTP, where anyone on the same network can read it. <Term id="samesite">SameSite</Term> keeps the browser from attaching the cookie when another site triggers a request, which limits the forgery attacks in the lesson on [open redirects and CSRF](/security/open-redirects-and-csrf/). Some browsers treat a cookie with no `SameSite` as `Lax`, but not all do, so always set it yourself.
 
 Compare a weak session cookie with a strong one.
 
@@ -109,7 +109,7 @@ Every line it prints holds a credential. Redact those lines, then share.
 |---|---|---|
 | A cookie set by `api.example.com` never goes out from `shop.example.org` | The request is cross-site and the cookie has `SameSite=Lax` or `Strict`, or `fetch` lacks `credentials: 'include'` | The `SameSite` value in the Application panel, then the `credentials` option of the `fetch` call |
 | The response has a `Set-Cookie`, but the cookie never shows up in the Application panel | The browser rejected it, often `SameSite=None` without `Secure`, or a `__Host-` name with a `Domain` | Compare the attributes with the rules in the table above |
-| `document.cookie` does not list the session cookie | `HttpOnly` is doing its job | Nothing. Call the API and let the browser attach it |
+| `document.cookie` does not list the session cookie | `HttpOnly` is hiding it, as designed | Nothing. Call the API and let the browser attach it |
 | A session still works after the user logs out | The server only cleared the browser cookie | The logout handler. It must delete the session on the server |
 | A teammate's pasted command returns their data when you run it | The command carries their live session cookie | Ask them to log out now, and delete the message |
 

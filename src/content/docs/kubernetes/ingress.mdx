@@ -19,7 +19,7 @@ An <Term id="ingress-resource">Ingress</Term> is a set of rules that sends HTTP 
 <FrontendTerms to="rewrites in vercel.json">
   A rewrite rule in `vercel.json` or `netlify.toml` maps a URL path to a destination, such as `/api/:path*` to a backend. An Ingress is a list of rules like that, with a host name added, and each rule's destination is a Service.
 
-  **Where it stops being true.** A rewrite rule runs on the platform that reads it. An Ingress is only data. A separate program, the ingress controller, reads the rules and does the routing. With no controller installed, an Ingress does nothing at all. And an Ingress cannot rewrite paths on its own. The request reaches the app with its path unchanged.
+  **Where it stops being true.** A rewrite rule runs on the platform that reads it. An Ingress is only data. A separate program, the ingress controller, reads the rules and does the routing. With no controller installed, an Ingress does nothing. And an Ingress cannot rewrite paths on its own. The request reaches the app with its path unchanged.
 </FrontendTerms>
 
 ## How it works

@@ -84,7 +84,7 @@ Apply the same rule to every value from the `github` context that an outsider ca
 
 ### Token permissions
 
-The <Term id="github-token">GITHUB_TOKEN</Term> is the first thing a stolen job reaches for. Set the workflow default to read-only and raise one permission on the one job that needs it. Once a `permissions` block names any scope, every scope it leaves out is `none`.
+The <Term id="github-token">GITHUB_TOKEN</Term> is the first credential an attacker uses in a hijacked job. Set the workflow default to read-only and raise one permission on the one job that needs it. Once a `permissions` block names any scope, every scope it leaves out is `none`.
 
 ```yaml title="Least privilege for the token"
 permissions:

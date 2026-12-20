@@ -35,7 +35,7 @@ Docker and other tools written in Go print the first message. Node.js and npm pr
 
 The first guess is that the registry's certificate is broken, so someone suggests turning the check off: `strict-ssl=false` for npm, or an insecure registry entry for Docker. The registry is fine. Your personal laptop and the browser on this one both trust its certificate. And turning the check off means any machine on the path could read and change your traffic, including the packages you install.
 
-Ask a different question. Who signed the certificate this laptop received?
+Ask who signed the certificate this laptop received.
 
 ## How to find the real cause
 

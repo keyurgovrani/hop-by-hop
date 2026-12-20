@@ -16,7 +16,7 @@ When a sale starts and traffic triples, `shop-api` needs more copies running, an
 <FrontendTerms to="serverless functions on a hosting platform">
   When you deploy an API route as a serverless function, the platform starts more copies as requests arrive and you never think about servers. The Horizontal Pod Autoscaler gives a Deployment the same kind of growth.
 
-  **Where it stops being true.** A serverless platform starts a copy per burst of requests in about a second. Kubernetes looks at an average metric, changes the replica count, then waits for pods to start and pass their probes. If the nodes are full, a new machine takes a few more minutes. Plan for a ramp, not an instant jump.
+  **Where it stops being true.** A serverless platform starts a copy per burst of requests in about a second. Kubernetes looks at an average metric, changes the replica count, then waits for pods to start and pass their probes. If the nodes are full, a new machine takes a few more minutes. Plan for a ramp.
 </FrontendTerms>
 
 ## How it works

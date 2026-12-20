@@ -197,7 +197,7 @@ sudo tail -n 1 /var/log/nginx/access.log
 198.51.100.7 - - [19/Dec/2026:10:15:32 +0000] "GET /api/cart HTTP/1.1" 200 512 "https://shop.example.com/cart" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"
 ```
 
-Read it left to right. The client address, two dashes for unused identity fields, the time, the request line, the status nginx sent, the body size in bytes, the page that made the call, and the browser.
+Read it left to right. It holds the client address, two dashes for unused identity fields, the time, the request line, the status nginx sent, the body size in bytes, the page that made the call, and the browser.
 
 Now stop the app on `10.0.2.15` and `10.0.2.16` and call again. The browser gets a <Term id="bad-gateway">502 Bad Gateway</Term>. The access log only repeats the status. The <Term id="error-log">error log</Term> says why.
 

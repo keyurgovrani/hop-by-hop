@@ -16,7 +16,7 @@ import ServiceTypes from '@components/widgets/ServiceTypes.tsx';
 A <Term id="kubernetes-service">Service</Term> gives a group of pods one stable name and address and spreads calls across them. Pods come and go with new IPs, and the Service stays put. When the server code of `shop-web` calls `shop-api`, the call goes to the Service first and then to one pod. An NGINX-based ingress controller uses the Service only to find the ready pods, then connects to one of them directly.
 
 <FrontendTerms to="the dev server proxy">
-  In Vite, `server.proxy` sends `/api` to `localhost:8080`, so your frontend code never knows where the backend really lives. A Service is that kind of fixed front door. Callers use its address, and it finds a pod.
+  In Vite, `server.proxy` sends `/api` to `localhost:8080`, so your frontend code never knows where the backend really lives. A Service hides where the pods live in the same way. Callers use its address, and it finds a pod.
 
   **Where it stops being true.** A dev proxy is a program that reads each HTTP request and makes a new one. A Service is not a program. Each node rewrites the destination of packets sent to the Service address. It works at layer 4, so it sees addresses and ports, never paths or headers. See [the network layers](/network/layers/). Routing by path is the job of an [Ingress](/kubernetes/ingress/).
 </FrontendTerms>

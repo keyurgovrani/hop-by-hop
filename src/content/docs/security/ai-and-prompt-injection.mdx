@@ -11,7 +11,7 @@ import Terms from '@components/Terms.astro';
 import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 
-An <Term id="ai-agent">AI agent</Term> is a program that lets a language model choose and call tools, such as fetching a page, querying an API or running code. <Term id="prompt-injection">Prompt injection</Term> is text that the model reads as instructions, which its owner never wrote. You meet it as soon as you add an assistant that can read content or act for a user.
+An <Term id="ai-agent">AI agent</Term> is a program that lets a language model choose and call tools, such as fetching a page, querying an API or running code. <Term id="prompt-injection">Prompt injection</Term> is text that the model reads as instructions, even though the agent's owner never wrote it. You meet it as soon as you add an assistant that can read content or act for a user.
 
 <FrontendTerms to="XSS">
   In cross-site scripting, data reaches the browser's HTML parser and turns into code. In prompt injection, data reaches the model and turns into instructions. Both bugs come from mixing data and commands in one channel.

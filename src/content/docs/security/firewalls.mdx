@@ -108,7 +108,7 @@ num   pkts bytes target     prot opt in     out     source               destina
 4       12   720 ACCEPT     tcp  --  *      *       192.0.2.0/24         0.0.0.0/0            tcp dpt:22
 ```
 
-`policy DROP` is default deny. Rule 2 is the stateful part, which lets in replies to connections already open. Rule 4 allows SSH, the remote login service on port 22, only from one office range. The `pkts` column tells you which rules traffic actually hits.
+`policy DROP` is default deny. Rule 2 is the stateful part, which lets in replies to connections already open. Rule 4 allows SSH, the remote login service on port 22, only from one office range. The `pkts` column tells you which rules traffic hits.
 
 iptables 1.8.9 and 1.8.10 print the `prot` column as a number when you pass `-n`. On those versions `all` shows as `0` and `tcp` shows as `6`.
 

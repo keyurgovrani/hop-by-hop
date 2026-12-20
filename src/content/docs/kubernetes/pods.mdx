@@ -38,7 +38,7 @@ Most pods hold one container. Some add a helper container next to the main one, 
   boundaries={[{ id: 'pod', label: 'Pod shop-api, IP 10.244.1.5', nodes: ['proxy', 'app'] }]}
 />
 
-You rarely write a pod by hand. A Deployment creates pods from a template, as the [Deployments](/kubernetes/deployments/) lesson shows. A bare pod still helps you read one.
+You rarely write a pod by hand. A Deployment creates pods from a template, as the [Deployments](/kubernetes/deployments/) lesson shows. A bare pod manifest still shows what a pod holds.
 
 ```yaml title="shop-api-pod.yaml"
 apiVersion: v1
@@ -81,7 +81,7 @@ By default the kubelet restarts a container that exits. The `RESTARTS` column co
 
 ### Labels and selectors
 
-A <Term id="label">label</Term> is a key and value on an object, such as `app: shop-api`. Labels do not have to be unique. Many pods carry the same label, and that is the point. A <Term id="label-selector">label selector</Term> is a query on labels. Deployments use one to find their pods, and Services use one to decide which pods get traffic.
+A <Term id="label">label</Term> is a key and value on an object, such as `app: shop-api`. Labels do not have to be unique. Many pods carry the same label on purpose. A <Term id="label-selector">label selector</Term> is a query on labels. Deployments use one to find their pods, and Services use one to decide which pods get traffic.
 
 | Selector | Picks pods where |
 |---|---|

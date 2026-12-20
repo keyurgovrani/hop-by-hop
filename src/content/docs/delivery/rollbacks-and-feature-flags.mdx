@@ -11,7 +11,7 @@ import Terms from '@components/Terms.astro';
 import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 
-Every team ships a bad release sooner or later. What matters then is how fast you can undo it. There are two tools. A <Term id="rollback">rollback</Term> puts the whole previous release back. A <Term id="feature-flag">feature flag</Term> switches off one feature inside the current release without deploying anything. You meet both when an alert fires right after a deploy and someone asks whether to roll back or flip the flag.
+Every team ships a bad release sooner or later, so you need a fast way to undo one. There are two tools. A <Term id="rollback">rollback</Term> puts the whole previous release back. A <Term id="feature-flag">feature flag</Term> switches off one feature inside the current release without deploying anything. You meet both when an alert fires right after a deploy and someone asks whether to roll back or flip the flag.
 
 <FrontendTerms to="git revert and a config toggle">
   A rollback is like `git revert` on a whole release. A feature flag is like an `if (config.newCheckout)` around a component, where the config lives on a server you can change in seconds.
@@ -58,7 +58,7 @@ A flag separates two things that used to happen together. A deploy puts code on 
   ]}
 />
 
-Flags are used for more than releases. Pete Hodgson's article on martinfowler.com sorts them into four kinds, and the kind tells you how long a flag should live.
+Teams use flags for more than releases. Pete Hodgson's article on martinfowler.com sorts them into four kinds, and the kind tells you how long a flag should live.
 
 | Kind | What it does | How long it lives |
 |---|---|---|
@@ -103,7 +103,7 @@ deployment.apps/shop-web rolled back
 
 `undo` with no `--to-revision` goes back one step, here to revision 13. The rollback itself becomes revision 15, because it is a new rollout. Run `kubectl rollout status` afterwards to see it finish.
 
-With Helm, the release history has the same idea.
+Helm keeps a history of revisions the same way.
 
 ```sh frame="terminal" title="Roll back a Helm release"
 helm rollback shop-web -n shop

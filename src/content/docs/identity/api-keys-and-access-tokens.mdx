@@ -21,7 +21,7 @@ Scripts, CI jobs and integrations cannot click through a login page, so they pro
 
 ## How it works
 
-A <Term id="personal-access-token">personal access token</Term> is a token a person creates to act as themselves from a script. It carries your access, cut down by whatever limits you set when you create it. GitHub has two kinds, and the difference between them is what to get right.
+A <Term id="personal-access-token">personal access token</Term> is a token a person creates to act as themselves from a script. It carries your access, cut down by whatever limits you set when you create it. GitHub has two kinds.
 
 | | Classic token, prefix `ghp_` | Fine-grained token, prefix `github_pat_` |
 |---|---|---|
@@ -30,7 +30,7 @@ A <Term id="personal-access-token">personal access token</Term> is a token a per
 | Permissions | Broad scopes. `repo` grants full access to all public and private repositories | Named permissions per area, such as contents read and pull requests write |
 | Expiry | Optional | Optional, and an organisation can set a maximum lifetime |
 
-A <Term id="fine-grained-token">fine-grained token</Term> answers four questions. Who owns what it touches, which repositories, which permissions, and until when. A token that a release script uses to read one repository's contents can then do nothing else if it leaks. A classic token with `repo` scope for the same job can read and push to every private repository in every organisation you belong to. Prefer fine-grained tokens, and give every token an expiry date.
+A <Term id="fine-grained-token">fine-grained token</Term> answers four questions: who owns what it touches, which repositories, which permissions, and until when. A token that a release script uses to read one repository's contents can then do nothing else if it leaks. A classic token with `repo` scope for the same job can read and push to every private repository in every organisation you belong to. Prefer fine-grained tokens, and give every token an expiry date.
 
 The prefix tells you what a leaked string is. GitHub marks each kind. `ghp_` is a classic personal token, `github_pat_` a fine-grained one, `gho_` an OAuth token and `ghs_` an app installation token. Other providers do the same, which is how secret scanners spot them.
 
@@ -40,12 +40,12 @@ The prefix tells you what a leaked string is. GitHub marks each kind. `ghp_` is 
 
 ### App installation tokens
 
-A personal token acts as a person, so it breaks when that person leaves. An app acts as itself. On GitHub, an app is registered once and installed on an organisation or on chosen repositories. Each installation has an id. The app holds three things: its app id or client id, the installation id, and a private key that only it has. Together they produce an <Term id="installation-access-token">installation access token</Term> that lives one hour.
+A personal token acts as a person, so it breaks when that person leaves. An app acts as itself. On GitHub, an app is registered once and installed on an organisation or on chosen repositories. Each installation has an id. The app holds three things: its app id or client id, the installation id, and a private key that only it has. Together they produce an <Term id="installation-access-token">installation access token</Term> that lasts one hour.
 
 <Sequence
   client:visible
   title="An app turns its private key into a one-hour token"
-  caption="The private key never leaves the app. It only signs a ten-minute JWT, which buys a one-hour token limited to the installation."
+  caption="The private key never leaves the app. It only signs a ten-minute JWT, which GitHub exchanges for a one-hour token limited to the installation."
   actors={[
     { id: 'app', label: 'deploy-bot server' },
     { id: 'github', label: 'GitHub API' },
@@ -58,7 +58,7 @@ A personal token acts as a person, so it breaks when that person leaves. An app 
   ]}
 />
 
-The token can never have more than the app's own permissions. If it leaks, it is dead within the hour. The private key is the long-lived part, and the lesson on [rotation and revocation](/identity/rotation-and-revocation/) explains why that key needs its own plan.
+The token can never have more than the app's own permissions. If it leaks, it stops working within the hour. The private key is the long-lived part, and the lesson on [rotation and revocation](/identity/rotation-and-revocation/) explains why that key needs its own plan.
 
 | Idea | AWS | Google Cloud | Azure |
 |---|---|---|---|
@@ -145,7 +145,7 @@ ci-bot:ghp_EXAMPLEEXAMPLEEXAMPLE
         'A JWT signed with its private key, plus the installation id',
       ],
       answer: 3,
-      explanation: 'The private key signs a short JWT naming the app. The JWT plus the installation id buys a one-hour token.',
+      explanation: 'The private key signs a short JWT naming the app. The JWT plus the installation id get the app a one-hour token.',
     },
     {
       id: 'basic-auth-safe',
@@ -163,13 +163,13 @@ ci-bot:ghp_EXAMPLEEXAMPLEEXAMPLE
       id: 'leaked-ghs',
       question: 'A string starting with `ghs_` shows up in a public build log. How worried should you be about that string alone?',
       options: [
-        'A little, it is an installation token that dies within an hour',
+        'A little, it is an installation token that expires in an hour',
         'Very, `ghs_` tokens never expire until someone revokes them by hand',
         'Not at all, `ghs_` strings are public',
         'It is a classic token, so delete your account and make a new one',
       ],
       answer: 0,
-      explanation: 'Installation tokens die after an hour. The bigger question is whether the private key that mints them is safe.',
+      explanation: 'Installation tokens expire after an hour. The bigger question is whether the private key that creates them is safe.',
     },
   ]}
 />

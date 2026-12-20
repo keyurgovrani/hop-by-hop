@@ -55,7 +55,7 @@ Each service sends its signals to a backend that stores them. A collector, a pro
   ]}
 />
 
-Two ways of watching are worth naming. Black-box monitoring tests a service from outside, the way a user would, for example by calling `/health` every minute. White-box monitoring reads numbers the service reports about its own insides, such as queue length. Black-box checks catch symptoms users feel. White-box data helps you find the cause.
+There are two ways to watch a service. Black-box monitoring tests a service from outside, the way a user would, for example by calling `/health` every minute. White-box monitoring reads numbers the service reports about its own insides, such as queue length. Black-box checks catch symptoms users feel. White-box data helps you find the cause.
 
 Google's site reliability book suggests four numbers to watch on any service that answers requests. It calls them the four golden signals.
 
@@ -66,7 +66,7 @@ Google's site reliability book suggests four numbers to watch on any service tha
 | Errors | How many requests fail |
 | Saturation | How full the busiest resource is, such as CPU, memory or a connection pool |
 
-The thread that ties the signals together is an id. If every log line and every span for one request carries the same <Term id="request-id">request id</Term> or <Term id="trace-id">trace id</Term>, you can jump from a red line on a chart to the exact log lines of one failed request. Without it you search by timestamp and guess.
+One id ties the signals together. If every log line and every span for one request carries the same <Term id="request-id">request id</Term> or <Term id="trace-id">trace id</Term>, you can jump from a red line on a chart to the exact log lines of one failed request. Without it you search by timestamp and guess.
 
 ## See it yourself
 

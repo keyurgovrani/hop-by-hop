@@ -11,17 +11,17 @@ import Terms from '@components/Terms.astro';
 import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 
-An IP address, short for Internet Protocol address, gets a packet to the right machine. A <Term id="port">port</Term>, a number from 0 to 65535, gets it to the right program on that machine. You type one every day in `localhost:3000`, and you meet the hard part when a dev server says the port is already in use.
+An IP address, short for Internet Protocol address, gets a packet to the right machine. A <Term id="port">port</Term>, a number from 0 to 65535, gets it to the right program on that machine. You type one every day in `localhost:3000`, and it causes trouble when a dev server says the port is already in use.
 
 <FrontendTerms to="a dev server that says port 3000 is in use">
-  When `npm run dev` finds port 3000 taken, some dev servers stop with `EADDRINUSE`, Node's error for an address already in use, and some move to 3001. Either way, one rule sits underneath. Only one program at a time can listen on one address, port and protocol.
+  When `npm run dev` finds port 3000 taken, some dev servers stop with `EADDRINUSE`, Node's error for an address already in use, and some move to 3001. Either way, one rule applies. Only one program at a time can listen on one address, port and protocol.
 
   **Where it stops being true.** A production server never moves to a free port on its own. Clients, load balancers that spread requests across servers, and firewall rules all expect one fixed number, so a server that cannot get its port must fail and say so.
 </FrontendTerms>
 
 ## How it works
 
-TCP and UDP are the two main protocols programs use to send data over a network. Every TCP and UDP packet carries two ports, a source port and a destination port, next to the two IP addresses. [TCP and UDP](/network/tcp-and-udp/) each have their own set of 65,536 ports, so TCP port 53 and UDP port 53 are different doors.
+TCP and UDP are the two main protocols programs use to send data over a network. Every TCP and UDP packet carries two ports, a source port and a destination port, next to the two IP addresses. [TCP and UDP](/network/tcp-and-udp/) each have their own set of 65,536 ports, so TCP port 53 and UDP port 53 are separate ports.
 
 ### Well-known ports
 

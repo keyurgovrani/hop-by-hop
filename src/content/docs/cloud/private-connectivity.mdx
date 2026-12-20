@@ -14,7 +14,7 @@ import Quiz from '@components/Quiz.tsx';
 Every <Term id="vpc">VPC</Term>, a private network in the cloud, starts isolated, even from the other VPCs in your own account. Private connectivity is the set of tools that joins them, or joins a VPC to one service, so traffic stays on private addresses and never crosses the public internet. You meet it when a service in one VPC needs a database in another, or when a partner offers a private way into their API.
 
 <FrontendTerms to="workspace packages in a monorepo">
-  In a pnpm or npm workspace, one package imports another straight from the repo, without publishing it to the public registry first. Private connectivity does the same for networks: two VPCs reach each other directly, without going out to the public internet and back.
+  In a pnpm or npm workspace, one package imports another straight from the repo, without publishing it to the public registry first. Private connectivity does the same for networks. Two VPCs reach each other directly, without going out to the public internet and back.
 
   **Where it stops being true.** Workspace links just work once the packages share a repo. A network link needs routes on both sides, firewall rules that allow the traffic, and address ranges that do not overlap.
 </FrontendTerms>

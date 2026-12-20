@@ -72,13 +72,13 @@ A request goes through steps in a fixed order. First the client looks up the nam
 
 **Name not resolved.** DNS had no address for the name. No packet was sent to the server at all, so the server, the firewall and the port are all ruled out. Check the spelling, the DNS record, and which resolver the machine uses. Inside a cluster, check that the short name matches a Service in the right namespace.
 
-**Connection refused.** The client sent a SYN, the first handshake packet, and the host answered with a <Term id="tcp-reset">TCP reset</Term> straight away. That reply proves DNS worked and that packets reach the host and come back. What is left: usually nothing listens on that port. The app is down, it listens on another port, or it listens only on `127.0.0.1` inside its container. A firewall rule set to reject, instead of silently drop, also produces a refusal.
+**Connection refused.** The client sent a SYN, the first handshake packet, and the host answered with a <Term id="tcp-reset">TCP reset</Term> straight away. That reply proves DNS worked and that packets reach the host and come back. What is left is usually a port with nothing listening. The app is down, it listens on another port, or it listens only on `127.0.0.1` inside its container. A firewall rule set to reject, instead of silently drop, also produces a refusal.
 
 **Connection timed out.** The client sent SYNs and nothing ever came back. This proves only that DNS worked. Something on the path silently drops the packets, usually a <Term id="firewall">firewall</Term> or <Term id="security-group">security group</Term>. A private address that is not reachable from where you are looks the same. Timeouts take long because the client keeps retrying before it gives up.
 
 **Connection reset.** The connection opened and then one side, or a box in the middle, sent a reset. That rules out DNS, routing and a closed port. Look at the server crashing mid-request, a proxy or load balancer closing idle connections, or a connection kept open longer than the server's keep-alive timeout.
 
-**Certificate error.** TCP worked and the TLS handshake failed because the client does not trust the server's certificate. The network is ruled out. The certificate is expired, issued for another name, or signed by an authority the client's <Term id="trust-store">trust store</Term> does not know. A corporate proxy doing <Term id="tls-inspection">TLS inspection</Term> causes the last one often.
+**Certificate error.** TCP worked and the TLS handshake failed because the client does not trust the server's certificate. The network is ruled out. The certificate is expired, issued for another name, or signed by an authority the client's <Term id="trust-store">trust store</Term> does not know. A corporate proxy doing <Term id="tls-inspection">TLS inspection</Term> often causes the last one.
 
 ### The same errors under different names
 

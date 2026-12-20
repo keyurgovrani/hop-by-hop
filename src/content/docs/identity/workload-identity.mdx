@@ -73,7 +73,7 @@ The rule in the cloud is the security boundary. In AWS it is the <Term id="trust
 }
 ```
 
-The `sub` condition is what matters. GitHub uses one issuer for every organisation on the platform, so a role that checks only the issuer and audience trusts every repository in the world. Pin `sub` to your repository and, better, to one environment or branch.
+The `sub` condition says which repository may assume the role. GitHub uses one issuer for every organisation on the platform, so a role that checks only the issuer and audience trusts every repository in the world. Pin `sub` to your repository and, better, to one environment or branch.
 
 The workflow then asks for the token and assumes the role. The `permissions` block grants the job the right to request an OIDC token.
 

@@ -12,12 +12,12 @@ import Terms from '@components/Terms.astro';
 import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 
-<Term id="ssrf">SSRF</Term>, server-side request forgery, happens when a user picks the address your server fetches. Your server sits inside a private network and can reach machines the user cannot. A link preview, a webhook URL field and an "import from URL" button are the usual places this bug lives.
+<Term id="ssrf">SSRF</Term>, server-side request forgery, happens when a user picks the address your server fetches. Your server sits inside a private network and can reach machines the user cannot. A link preview, a webhook URL field and an "import from URL" button are the usual places this bug appears.
 
 <FrontendTerms to="the dev-server proxy">
   Your dev server can forward `/api` calls from the browser to a backend the browser cannot reach by itself. An SSRF bug turns your production server into that kind of proxy, for every user, aimed wherever they like.
 
-  **Where it stops being true.** Your dev proxy forwards to one target that you wrote in the config. With SSRF the user writes the target, and the server's network position does the rest.
+  **Where it stops being true.** Your dev proxy forwards to one target that you wrote in the config. With SSRF the user writes the target, and the server's network position decides what the request can reach.
 </FrontendTerms>
 
 ## How it works

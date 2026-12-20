@@ -24,7 +24,7 @@ A <Term id="container-registry">container registry</Term> is a server that store
 
 ### The full name of an image
 
-You usually type short names such as `node:24-slim`, and Docker fills in the rest. Here is a full name, split into its parts in the table below.
+You usually type short names such as `node:24-slim`, and Docker fills in the rest. Here is a full name and its parts.
 
 ```text
 registry.example.com:5000/shop/shop-web:1.4.0
@@ -44,7 +44,7 @@ The host part also tells Docker where to send the image. To push to your own reg
 
 ### Push and pull
 
-An image is uploaded as separate layers plus a small file called a manifest, which lists the layers by digest. That split saves time in both directions. A push skips layers the registry already has, and a pull skips layers the machine already has. Step through a push from CI, short for continuous integration, the system that builds and tests each commit, and then a pull on a server.
+An image is uploaded as separate layers plus a small file called a manifest, which lists the layers by digest. That split saves time in both directions. A push skips layers the registry already has, and a pull skips layers the machine already has. CI, short for continuous integration, is the system that builds and tests each commit. Step through a push from CI, then a pull on a server.
 
 <Sequence
   client:visible

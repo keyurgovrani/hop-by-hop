@@ -12,7 +12,7 @@ import Terms from '@components/Terms.astro';
 import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 
-A deploy finishes, and the new `shop-api` pods are not running. The status column says `Pending`, `ImagePullBackOff` or `CrashLoopBackOff`, and each one points at a different stage of starting a pod. Once you know which stage failed, you know which command to run next. This lesson gives you the stages, the statuses and a fixed order of checks.
+A deploy finishes, and the new `shop-api` pods are not running. The status column says `Pending`, `ImagePullBackOff` or `CrashLoopBackOff`, and each one points at a different stage of starting a pod. Once you know which stage failed, you know which command to run next.
 
 <FrontendTerms to="the DevTools Network and Console tabs">
   When a page breaks, you check the Network tab to see which request failed and at what stage, then the Console for the error. Pods work the same way. `kubectl get pods` is the status column, `kubectl describe` is the timing breakdown, and `kubectl logs` is the console.
@@ -52,7 +52,7 @@ Every pod passes through the same stages in order. A failure at each stage shows
 | <Term id="crashloopbackoff">CrashLoopBackOff</Term> | The process starts and exits, again and again | An app error at startup, a missing setting, a memory limit, a failing liveness probe |
 | `Running` with `READY 0/1` | The process runs, but the readiness probe fails | The app is still warming up, or the probe path or port is wrong |
 
-The `BackOff` in two of those names means Kubernetes is retrying with a growing wait between tries: 10 seconds, then 20, then 40, up to 5 minutes. The pod is not stuck forever, it is waiting for the next try.
+The `BackOff` in two of those names means Kubernetes is retrying with a growing wait between tries: 10 seconds, then 20, then 40, up to 5 minutes. The pod is not stuck forever. It waits for the next try.
 
 ### The method
 

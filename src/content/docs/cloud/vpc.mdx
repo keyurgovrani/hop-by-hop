@@ -14,7 +14,7 @@ import Quiz from '@components/Quiz.tsx';
 A virtual private cloud is a private network you create inside a cloud provider. Every server, database and Kubernetes node you launch gets a private address from it. You run into it when a pod cannot reach a database, when two teams cannot connect their networks, or when a database turns out to be on the internet by accident.
 
 <FrontendTerms to="your home Wi-Fi network">
-  At home, your router hands out private addresses such as `192.168.1.20`. Your laptop and your phone can reach each other, and nobody outside can reach them directly. A VPC is the same idea inside a cloud provider: a private network that you own, built in software instead of from a box with blinking lights.
+  At home, your router hands out private addresses such as `192.168.1.20`. Your laptop and your phone can reach each other, and nobody outside can reach them directly. A VPC is the same idea inside a cloud provider. It is a private network that you own, built in software instead of from a box with blinking lights.
 
   **Where it stops being true.** A home router does everything with defaults. In a VPC you decide the address range, the subnets, the routes and the firewall rules yourself, and nothing outside can reach in until you add each of those pieces on purpose.
 </FrontendTerms>
@@ -52,9 +52,9 @@ The last rule is the one teams regret. AWS lets you add a second range to a VPC 
 
 AWS creates a <Term id="default-vpc">default VPC</Term> in each region so you can launch a machine without setting up a network. It uses `172.31.0.0/16`, has a `/20` subnet in each availability zone, has an internet gateway, and gives every machine launched in it a public address. That is handy for a quick test. It is also how a database ends up reachable from the internet, because nothing about the default VPC is private.
 
-Google Cloud gives each new project a network named `default`, with a subnet in every region and some firewall rules already added. Treat both as a playground, and build a planned VPC for real workloads.
+Google Cloud gives each new project a network named `default`, with a subnet in every region and some firewall rules already added. Use both for experiments, and build a planned VPC for real workloads.
 
-The providers differ in one way that matters: on Google Cloud a VPC network spans every region, while on AWS and Azure a VPC lives in one region.
+On Google Cloud a VPC network spans every region, while on AWS and Azure a VPC lives in one region.
 
 | Idea | AWS | Google Cloud | Azure |
 |---|---|---|---|
@@ -123,7 +123,7 @@ The same list on the other clouds is `gcloud compute networks list` and `az netw
       question: 'Team A uses `10.0.0.0/16` for its VPC. Team B is about to pick a range and will need to connect to Team A later. Which is the safe choice?',
       options: ['10.1.0.0/16', '10.0.0.0/16', '0.0.0.0/0', '10.0.128.0/17'],
       answer: 0,
-      explanation: '`10.1.0.0/16` shares no addresses with `10.0.0.0/16`. The `/17` sits inside Team A range, so it overlaps.',
+      explanation: '`10.1.0.0/16` shares no addresses with `10.0.0.0/16`. The `/17` sits inside Team A\'s range, so it overlaps.',
     },
     {
       id: 'isolated',

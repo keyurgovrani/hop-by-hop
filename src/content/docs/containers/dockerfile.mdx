@@ -14,7 +14,7 @@ import Quiz from '@components/Quiz.tsx';
 A <Term id="dockerfile">Dockerfile</Term> is a text file of instructions that tells Docker how to build an image. Docker reads it from top to bottom, and most instructions add one layer. You will write one the first time your app needs to run somewhere other than `npm run dev`.
 
 <FrontendTerms to="a CI build script">
-  A CI job checks out the repository, installs Node.js, runs `npm ci`, then runs `npm run build`. A Dockerfile is the same list of steps, written down once. The output is not a `dist` folder but an image that holds Node.js, the packages and the built app together.
+  A CI job checks out the repository, installs Node.js, runs `npm ci`, then runs `npm run build`. A Dockerfile is the same list of steps, written down once. Its output is an image that holds Node.js, the packages and the built app together, where the CI job leaves a `dist` folder.
 
   **Where it stops being true.** A CI job starts on a machine that already has tools on it. A Dockerfile starts from the base image you name and nothing else. If a tool is not in that image and you do not install it, it does not exist.
 </FrontendTerms>
@@ -60,7 +60,7 @@ CMD ["node", "dist/server.js"]
 | `ENTRYPOINT` | Not in this file. Sets a program that always runs, and `CMD` becomes its arguments. The `node` image sets `docker-entrypoint.sh`, which then runs your `CMD` |
 | `ARG` | Not in this file. A variable for the build only, set with `docker build --build-arg`. The running app does not see it, but `docker history` shows its value, so never pass a secret this way |
 
-Three details matter in that table.
+Three details need more explanation.
 
 The order of the two `COPY` steps is on purpose. The package files go in first and `npm ci` runs, then the rest of the source. A code change only rebuilds from `COPY . .` down, and the install comes from the cache. The [images and layers lesson](/containers/images-and-layers/) explains why.
 

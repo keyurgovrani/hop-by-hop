@@ -35,7 +35,7 @@ A bucket policy with `"Principal": "*"` and `s3:GetObject` lets anyone on the in
 
 A browser often needs one private file, or needs to upload one, without holding any cloud credentials. Your server makes a <Term id="presigned-url">presigned URL</Term> for it. The server signs a URL for one object, one action and a time window, using its own credentials. Whoever holds that URL can perform that action until it expires.
 
-Treat a presigned URL as a credential. It acts as the principal who signed it, for the one action it was signed for. It works for anyone who has it, so it should never land in logs, analytics or a chat message. The AWS CLI and SDKs allow up to seven days. If the signer used temporary credentials, the URL also dies when those credentials expire.
+Treat a presigned URL as a credential. It acts as the principal who signed it, for the one action it was signed for. It works for anyone who has it, so it should never land in logs, analytics or a chat message. The AWS CLI and SDKs allow up to seven days. If the signer used temporary credentials, the URL also stops working when those credentials expire.
 
 <Sequence
   client:visible

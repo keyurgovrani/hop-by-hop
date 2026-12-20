@@ -99,7 +99,7 @@ Every `get` takes `-o` to change the output format.
 | `-o name` | Only `kind/name`, handy in scripts |
 | `-o jsonpath='...'` | Only the fields you pick |
 
-A <Term id="port-forward">port forward</Term> deserves a closer look, because it is how you point a local frontend at a backend in the cluster. kubectl opens a port on your laptop and tunnels each connection through the API server to one pod. Your dev server can then proxy `/api` to `localhost:8080` as if the backend ran on your machine. The tunnel goes to a single pod, so it does not spread load, and it closes when you stop the command.
+A <Term id="port-forward">port forward</Term> is how you point a local frontend at a backend in the cluster. kubectl opens a port on your laptop and tunnels each connection through the API server to one pod. Your dev server can then proxy `/api` to `localhost:8080` as if the backend ran on your machine. The tunnel goes to a single pod, so it does not spread load, and it closes when you stop the command.
 
 ## See it yourself
 

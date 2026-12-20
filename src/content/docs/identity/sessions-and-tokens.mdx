@@ -99,7 +99,7 @@ node -e 'const [header, payload] = process.argv[1].split("."); for (const part o
 }
 ```
 
-`exp` minus `iat` is 3600, so this token lives one hour. Turn `exp` into a date to see when it dies.
+`exp` minus `iat` is 3600, so this token lasts one hour. Turn `exp` into a date to see when it expires.
 
 ```sh frame="terminal" title="Read the expiry"
 date -u -d @1798716000    # Linux

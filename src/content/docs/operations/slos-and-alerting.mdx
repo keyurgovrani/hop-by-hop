@@ -16,14 +16,14 @@ A service level objective is a written target for how reliable a service should 
 <FrontendTerms to="a performance budget">
   A performance budget says "the main bundle stays under 200 KB", and continuous integration, the automated build on every push, fails the build when it goes over. An SLO is a budget for failure. It says how many bad requests are allowed in a window, and the team acts when the service spends them too fast.
 
-  **Where it stops being true.** A bundle size is checked once per build and is either over or under. Reliability is spent continuously by real users. The question is not only "are we over?" but "how fast are we spending?"
+  **Where it stops being true.** A bundle size is checked once per build and is either over or under. Reliability is spent continuously by real users. You ask "how fast are we spending?" as well as "are we over?"
 </FrontendTerms>
 
 ## How it works
 
 ### Three terms that sound alike
 
-An <Term id="sli">SLI</Term>, a service level indicator, is the measurement. A common one is the share of requests that succeeded: good requests divided by all valid requests. Another is the share of requests faster than 300 ms.
+An <Term id="sli">SLI</Term>, a service level indicator, is the measurement. A common one is the share of requests that succeeded, which is good requests divided by all valid requests. Another is the share of requests faster than 300 ms.
 
 An <Term id="slo">SLO</Term>, a service level objective, is the target for an SLI over a window. "99.9 percent of requests succeed, measured over 30 days" is an SLO.
 
@@ -58,7 +58,7 @@ The <Term id="burn-rate">burn rate</Term> is how fast you spend the budget compa
 
 ### Alerts worth waking for
 
-A good page has three things. A user is hurting or soon will be. Someone must act now. A person can actually fix it. An alert on high CPU, meaning a busy processor, often fails all three, because the service may be fine at 90 percent CPU. Page on symptoms users feel, such as errors and slowness. Send causes like CPU and disk to a dashboard or a ticket.
+A good page has three things. A user is hurting or soon will be. Someone must act now. A person can fix it. An alert on high CPU, meaning a busy processor, often fails all three, because the service may be fine at 90 percent CPU. Page on symptoms users feel, such as errors and slowness. Send causes like CPU and disk to a dashboard or a ticket.
 
 Alerting on burn rate does this well. Google's Site Reliability Workbook suggests these thresholds for a 99.9 percent SLO. Each one checks a long window and a short window. The short window lets the alert stop soon after the problem ends.
 

@@ -11,7 +11,7 @@ import Terms from '@components/Terms.astro';
 import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 
-Every credential ends one of two ways. You replace it on purpose, which is <Term id="credential-rotation">rotation</Term>, or you kill it because it escaped, which is <Term id="credential-revocation">revocation</Term>. Mixing them up causes outages when you rotate in the wrong order, and false comfort when you revoke the wrong thing.
+Every credential ends one of two ways. You replace it on purpose, which is <Term id="credential-rotation">rotation</Term>, or you kill it because it leaked, which is <Term id="credential-revocation">revocation</Term>. Mixing them up causes outages when you rotate in the wrong order, and false comfort when you revoke the wrong thing.
 
 <FrontendTerms to="changing your password after a breach">
   When a site you use is breached, you change your password. The site gives you a new one and the old one stops working. That is rotation. Signing out every other device from the account page is revocation of sessions.
@@ -38,13 +38,13 @@ Most providers let a credential have two valid values at once so you can overlap
 4. Disable the old value, but keep it for a few days. If something breaks, turn it back on and fix that program.
 5. Delete the old value.
 
-Steps 3 and 4 find the cron job nobody remembered. Skip them and that job finds you at 3 a.m.
+Steps 3 and 4 find the cron job nobody remembered. Skip them and that job breaks at 3 a.m.
 
 ### Revoking is not always enough
 
-Some credentials make other credentials. An app's private key signs JWTs, and each JWT buys a one-hour [installation access token](/identity/api-keys-and-access-tokens/). An OAuth refresh token buys access tokens. A cloud access key can buy temporary session credentials.
+Some credentials make other credentials. An app's private key signs JWTs, and each JWT can be exchanged for a one-hour [installation access token](/identity/api-keys-and-access-tokens/). An OAuth refresh token gets new access tokens. A cloud access key can request temporary session credentials.
 
-If the parent is stolen, revoking the children does almost nothing. The attacker holds the key and mints a new token a minute later. You must replace the key itself.
+If the parent is stolen, revoking the children does almost nothing. The attacker holds the key and makes a new token a minute later. You must replace the key itself.
 
 <Flow
   title="A stolen app private key keeps making tokens"
@@ -57,12 +57,12 @@ If the parent is stolen, revoking the children does almost nothing. The attacker
   ]}
   edges={[
     { from: 'key', to: 'jwt', label: 'signs' },
-    { from: 'jwt', to: 'token', label: 'buys' },
+    { from: 'jwt', to: 'token', label: 'gets' },
     { from: 'token', to: 'api', label: 'calls' },
   ]}
 />
 
-For a GitHub App, GitHub keeps only the public half of each private key, and an app can hold up to 25 keys. To replace a stolen key, generate a new one, put it into your app's secret store and deploy, then delete the stolen key. GitHub requires a new key to exist before you delete the last one. Once the stolen key is deleted, its signatures stop working, and the tokens it bought expire within the hour.
+For a GitHub App, GitHub keeps only the public half of each private key, and an app can hold up to 25 keys. To replace a stolen key, generate a new one, put it into your app's secret store and deploy, then delete the stolen key. GitHub requires a new key to exist before you delete the last one. Once the stolen key is deleted, its signatures stop working, and the tokens it was used to get expire within the hour.
 
 The same rule holds for other parents. Revoke an OAuth refresh token and the authorization server should also invalidate the access tokens from the same grant. Leaked SSH keys follow the [replacement steps](/identity/ssh-keys/) on every server that trusts them.
 
@@ -115,7 +115,7 @@ aws iam get-access-key-last-used --access-key-id AKIAIOSFODNN7EXAMPLE
 }
 ```
 
-The old key called S3 this morning, so some program still has it. Find that program first. When the old key goes quiet, disable it, wait, then delete it.
+The old key called S3 this morning, so some program still has it. Find that program first. When nothing uses the old key any more, disable it, wait, then delete it.
 
 ```sh frame="terminal" title="Disable, then delete"
 aws iam update-access-key --user-name ci-deployer --access-key-id AKIAIOSFODNN7EXAMPLE --status Inactive
@@ -144,7 +144,7 @@ Both commands print nothing when they succeed.
       id: 'stolen-key-tokens',
       question: 'An app\'s private key leaked. You revoke every installation token it made. Is the app safe?',
       options: [
-        'No, the key can still mint new tokens',
+        'No, the key can still make new tokens',
         'Yes, no tokens are left',
         'Yes, installation tokens can never be recreated',
         'Only if the app is uninstalled from one repository',
@@ -186,7 +186,7 @@ Both commands print nothing when they succeed.
         'It issues a new value to replace the old one',
       ],
       answer: 3,
-      explanation: 'Revocation only kills the old value. Rotation also hands out a replacement, so programs keep working.',
+      explanation: 'Revocation only kills the old value. Rotation also issues a replacement, so programs keep working.',
     },
   ]}
 />

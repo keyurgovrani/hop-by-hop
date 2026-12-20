@@ -45,7 +45,7 @@ Every Service gets a <Term id="service-dns-name">Service DNS name</Term> in the 
 | `shop-api.shop.svc` | Any pod | The third suffix adds `cluster.local` |
 | `shop-api.shop.svc.cluster.local` | Any pod | The full name, with nothing added |
 
-The first row is the catch. A short name means "this Service in my own namespace". A pod in the `billing` namespace that asks for `shop-api` gets `shop-api.billing.svc.cluster.local`, which does not exist. Include the namespace whenever you call across namespaces.
+A short name means "this Service in my own namespace". A pod in the `billing` namespace that asks for `shop-api` gets `shop-api.billing.svc.cluster.local`, which does not exist. Include the namespace whenever you call across namespaces.
 
 A normal Service name resolves to its ClusterIP. The pod then connects to that address, and the [Service](/kubernetes/services/) passes the connection to one pod. Step through the whole call.
 

@@ -14,7 +14,7 @@ import Quiz from '@components/Quiz.tsx';
 A cloud load balancer is a managed service that takes requests at one address and spreads them across many servers. It is often the first thing in your account that a browser request touches, and it is the thing that answers with a 502 or 503 when the servers behind it are in trouble.
 
 <FrontendTerms to="the proxy setting in a dev server config">
-  A dev server proxy config says "send `/api` to `localhost:8080` and serve everything else myself". A cloud load balancer has the same kind of rules: requests for `/api/*` go to one group of servers and everything else goes to another.
+  A dev server proxy config says "send `/api` to `localhost:8080` and serve everything else myself". A cloud load balancer has the same kind of rules. Requests for `/api/*` go to one group of servers and everything else goes to another.
 
   **Where it stops being true.** A dev proxy sends each request to one address. A load balancer sends it to one of many servers, checks every server on a timer, and stops sending traffic to any server that fails the check.
 </FrontendTerms>

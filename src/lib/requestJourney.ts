@@ -93,7 +93,7 @@ export const HOPS: readonly Hop[] = [
     name: 'NAT gateway',
     stop: 8,
     reads: { field: 'Source address', value: "The node's private address, which replaced the pod address 10.244.1.5" },
-    note: 'A private address means nothing on the internet, so the partner could never answer it. The NAT gateway swaps it for its own public address and remembers the swap so the reply finds its way back.',
+    note: 'The internet does not route a private address, so the partner could never answer it. The NAT gateway swaps it for its own public address and remembers the swap so the reply finds its way back.',
     href: '/cloud/nat-gateways-and-egress-ips/',
     lesson: 'NAT gateways and egress IPs',
   },

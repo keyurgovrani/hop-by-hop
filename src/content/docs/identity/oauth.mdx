@@ -11,7 +11,7 @@ import Terms from '@components/Terms.astro';
 import Sequence from '@components/Sequence.tsx';
 import Quiz from '@components/Quiz.tsx';
 
-<Term id="oauth">OAuth 2.0</Term> is how one app gets limited access to your account on another service. You click "Connect your GitHub account", approve a list of permissions, and the app gets a token without ever seeing your password. "Sign in with" buttons, CLIs, the command-line tools, that print a code to type into a browser and servers that call each other with tokens all use parts of it.
+<Term id="oauth">OAuth 2.0</Term> is how one app gets limited access to your account on another service. You click "Connect your GitHub account", approve a list of permissions, and the app gets a token without ever seeing your password. "Sign in with" buttons, command-line tools called CLIs that print a code to type into a browser, and servers that call each other with tokens all use parts of it.
 
 <FrontendTerms to="the redirect back to /callback?code=... after a login">
   You have built or used a route like `/auth/callback` that reads `code` and `state` from the query string. That route is the middle of the OAuth authorization code flow. The code in the URL is not a token yet.
@@ -135,7 +135,7 @@ Read `scope` in the answer. It is what the token can do, and it may be less than
         'The token request also needs the `code_verifier`',
       ],
       answer: 3,
-      explanation: 'The verifier never left the app. The authorization server hashes it and compares it with the challenge sent at the start. Only the app holds the verifier.',
+      explanation: 'The verifier never left the app. The authorization server hashes it and compares it with the challenge sent at the start.',
     },
     {
       id: 'cron-job',

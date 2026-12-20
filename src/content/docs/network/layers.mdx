@@ -12,7 +12,7 @@ import Figure from '@components/Figure.astro';
 import Quiz from '@components/Quiz.tsx';
 import LayerStack from '@components/widgets/LayerStack.tsx';
 
-Networking is split into layers. Each layer does one job and leans on the layer below it, so HTTP, the protocol your browser speaks to web servers, never has to care whether you are on Wi-Fi or a cable. You meet the layers by number, in phrases such as "a layer 4 load balancer" or "a layer 7 firewall". A load balancer spreads requests across servers, and a firewall blocks unwanted traffic. The number tells you what that device can see.
+Networking is split into layers. Each layer does one job and relies on the layer below it, so HTTP, the protocol your browser speaks to web servers, never has to care whether you are on Wi-Fi or a cable. You meet the layers by number, in phrases such as "a layer 4 load balancer" or "a layer 7 firewall". A load balancer spreads requests across servers, and a firewall blocks unwanted traffic. The number tells you what that device can see.
 
 <FrontendTerms to="fetch()">
   When you call `fetch('/api/cart', { method: 'POST', body })`, your code only builds the request. The browser turns it into HTTP text, and the operating system hands that to TCP, the protocol that delivers bytes in order. TCP hands it to IP, the protocol that addresses each packet, and the Wi-Fi card sends it as radio signals. Each step wraps the one before it, the way your component sits inside a layout inside the app shell.
@@ -65,11 +65,11 @@ On the way out, each layer wraps what it got from the layer above in its own hea
   </svg>
 </Figure>
 
-With HTTPS, TLS sits between TCP and HTTP and encrypts the HTTP part. That detail matters below.
+With HTTPS, TLS sits between TCP and HTTP and encrypts the HTTP part. The next section depends on this.
 
 ### What each device can see
 
-A device can only make decisions about the layers it reads. This is the most useful thing the layer numbers tell you.
+A device can only make decisions about the layers it reads. That is what the layer numbers tell you.
 
 | Layer | Devices and services | What they can decide on | Tools that work here |
 |---|---|---|---|

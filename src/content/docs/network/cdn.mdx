@@ -12,7 +12,7 @@ import Terms from '@components/Terms.astro';
 import Sequence from '@components/Sequence.tsx';
 import Quiz from '@components/Quiz.tsx';
 
-A <Term id="cdn">CDN</Term>, a content delivery network, is a fleet of servers in many cities that keep copies of your site's files close to the people who ask for them. Your built JavaScript bundle almost certainly ships from one. You meet the CDN when a deploy does not show up for users, or when a response that should be private gets shared.
+A <Term id="cdn">CDN</Term>, a content delivery network, is a group of servers in many cities that keep copies of your site's files close to the people who ask for them. Your built JavaScript bundle almost certainly ships from one. You meet the CDN when a deploy does not show up for users, or when a response that should be private gets shared.
 
 <FrontendTerms to="the browser cache">
   When you build with hashed file names such as `app.3f9a1c.js` and send `Cache-Control: max-age=31536000, immutable`, the browser keeps the file for a year and never asks again. A CDN does the same thing one step earlier. It keeps one copy in a city and hands it to everyone there.

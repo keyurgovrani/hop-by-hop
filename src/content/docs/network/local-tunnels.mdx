@@ -151,7 +151,7 @@ TLS inspection breaks the agent's own connection too. The gateway replaces the p
 ### When a tunnel is the wrong tool
 
 - Production traffic. A laptop sleeps, moves networks and restarts. Put production behind a real host and a [load balancer](/network/load-balancers/).
-- Anything that holds secrets. A dev server hands out your source code and every `VITE_` environment value. An admin panel or a database behind a public URL is one leaked link away from a breach.
+- Anything that holds secrets. A dev server hands out your source code and every `VITE_` environment value. An admin panel or a database behind a public URL is open to anyone who gets the link.
 - Giving a teammate your whole private network. That is a [VPN](/network/vpn-and-tunnels/), which joins machines, not one port.
 
 ## See it yourself

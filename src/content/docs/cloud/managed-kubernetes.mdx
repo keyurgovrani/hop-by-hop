@@ -55,7 +55,7 @@ Step through one request to an EKS cluster.
 <Sequence
   client:visible
   title="kubectl lists pods on an EKS cluster"
-  caption="The kubeconfig runs the aws CLI to mint a short-lived token, and the cluster maps the signed-in IAM role to permissions."
+  caption="The kubeconfig runs the aws CLI to create a short-lived token, and the cluster maps the signed-in IAM role to permissions."
   actors={[
     { id: 'kubectl', label: 'kubectl' },
     { id: 'cli', label: 'aws CLI' },
@@ -65,14 +65,14 @@ Step through one request to an EKS cluster.
   messages={[
     { from: 'kubectl', to: 'cli', label: 'aws eks get-token', note: 'The user section of the kubeconfig says to run this command. Nothing secret is stored in the file itself.' },
     { from: 'cli', to: 'kubectl', label: 'Short-lived token', note: 'The aws CLI signs the token with whatever AWS credentials you have right now, such as an assumed role.' },
-    { from: 'kubectl', to: 'api', label: 'GET /api/v1/namespaces/shop/pods', note: 'The token rides in the Authorization header of a normal HTTPS request.' },
+    { from: 'kubectl', to: 'api', label: 'GET /api/v1/namespaces/shop/pods', note: 'The token goes in the Authorization header of a normal HTTPS request.' },
     { from: 'api', to: 'iam', label: 'Who signed this?', note: 'The control plane checks the signature with AWS and gets back the IAM role behind it.' },
     { from: 'iam', to: 'api', label: 'role/shop-deployer', note: 'Without an access entry for this role, the request stops here with 401 Unauthorized.' },
     { from: 'api', to: 'kubectl', label: '200 OK, list of pods', note: 'The access entry gives this role a view policy on the shop namespace, so the list is allowed.' },
   ]}
 />
 
-Notice what this means. Having IAM permission to see the cluster in the AWS console does not let you run `kubectl` against it. The cluster also has to know your role.
+Having IAM permission to see the cluster in the AWS console does not let you run `kubectl` against it. The cluster also has to know your role.
 
 ## See it yourself
 

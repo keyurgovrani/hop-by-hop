@@ -16,7 +16,7 @@ A <Term id="kubernetes-namespace">namespace</Term> is a named group of objects i
 <FrontendTerms to="npm scopes">
   `@shop/api` and `@billing/api` can both exist on npm because the scope is part of the name. Namespaces work the same way. A Service called `api` can exist in `shop` and in `billing`, and each namespace sees its own.
 
-  **Where it stops being true.** An npm scope is only part of a name. A namespace is also where quotas and access rules attach. But it is not a wall. Pods in different namespaces share the same nodes, and by default they can call each other.
+  **Where it stops being true.** An npm scope is only part of a name. A namespace is also where quotas and access rules attach. It does not isolate pods, though. Pods in different namespaces share the same nodes, and by default they can call each other.
 </FrontendTerms>
 
 ## How it works

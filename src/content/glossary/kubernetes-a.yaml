@@ -32,7 +32,7 @@
   lesson: /kubernetes/cluster-architecture/
 - id: api-server
   term: API server
-  short: The HTTPS API at the centre of a cluster. kubectl, controllers and kubelets all read and write the cluster's state through it.
+  short: The HTTPS API of a cluster. kubectl, controllers and kubelets all read and write the cluster's state through it.
   lesson: /kubernetes/cluster-architecture/
 - id: etcd
   term: etcd

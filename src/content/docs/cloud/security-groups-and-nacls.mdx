@@ -16,14 +16,14 @@ import FirewallSimulator from '@components/widgets/FirewallSimulator.tsx';
 A <Term id="vpc">VPC</Term>, your private network in the cloud, has firewalls built in, which are rule lists that decide which traffic may pass. On AWS there are two: security groups on each machine and network ACLs on each subnet. When a call between two services hangs and then times out, one of these rules is the usual cause.
 
 <FrontendTerms to="CORS">
-  With CORS, a server lists which origins may call it, and anything not on the list is refused. A security group works the same way: it lists which sources may connect on which ports, and everything else is refused.
+  With CORS, a server lists which origins may call it, and anything not on the list is refused. A security group works the same way. It lists which sources may connect on which ports, and everything else is refused.
 
   **Where it stops being true.** CORS is enforced by the browser, only for scripts in a page, and `curl` ignores it. A security group is enforced by the network for every packet from every client. A blocked call also gives no error message. The packet is dropped and the caller waits until it times out.
 </FrontendTerms>
 
 ## How it works
 
-The [firewalls lesson](/security/firewalls/) covers the general idea. Two words matter here. A stateful firewall remembers each connection it lets through and lets the replies back in without a rule for them. A stateless firewall remembers nothing, so it checks every packet, replies included, against its rules.
+The [firewalls lesson](/security/firewalls/) covers the general idea. A stateful firewall remembers each connection it lets through and lets the replies back in without a rule for them. A stateless firewall remembers nothing, so it checks every packet, replies included, against its rules.
 
 <Flow
   title="The two firewalls on the way into a server"

@@ -46,7 +46,7 @@ A pipeline does three things with an image.
   ]}
 />
 
-The tag you pick matters more than it looks. A tag such as `latest` moves every time someone pushes, so two servers that both run `latest` can run different code. Tag each image with the commit it was built from instead, using a <Term id="commit-tag">commit tag</Term>. Then the running image points straight at the code. When production misbehaves, the tag tells you which commit to read.
+A tag such as `latest` moves every time someone pushes, so two servers that both run `latest` can run different code. Tag each image with the commit it was built from instead, using a <Term id="commit-tag">commit tag</Term>. Then the running image points straight at the code. When production misbehaves, the tag tells you which commit to read.
 
 A commit tag also makes deploys work. A Kubernetes <Term id="kubernetes-deployment">Deployment</Term> only starts new pods when its pod description changes, such as the image name. Pushing a new `latest` and leaving the manifest alone changes nothing.
 
@@ -159,7 +159,7 @@ a41c7b5e2d90: Pushed
         'The registry rejects the push, because `latest` is a reserved tag',
       ],
       answer: 2,
-      explanation: 'Kubernetes acts on changes to the manifest. Same text, no rollout. A commit tag changes the text on every build.',
+      explanation: 'Kubernetes acts on changes to the manifest. If the text stays the same, nothing rolls out. A commit tag changes the text on every build.',
     },
     {
       id: 'cache-order',

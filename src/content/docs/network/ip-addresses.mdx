@@ -93,7 +93,7 @@ The laptop got `192.168.1.20` by asking for it. <Term id="dhcp">DHCP</Term>, the
     { id: 'router', label: 'Router (DHCP)' },
   ]}
   messages={[
-    { from: 'laptop', to: 'router', label: 'Discover', note: 'The laptop has no address yet, so it shouts to everyone on the network and asks whether a DHCP service is listening.' },
+    { from: 'laptop', to: 'router', label: 'Discover', note: 'The laptop has no address yet, so it asks everyone on the network whether a DHCP service is listening.' },
     { from: 'router', to: 'laptop', label: 'Offer 192.168.1.20', note: 'The router picks a free address from its range and offers it, along with its own address as the way out.' },
     { from: 'laptop', to: 'router', label: 'Request 192.168.1.20', note: 'The laptop accepts that one offer. Other DHCP services on the network, if any, see that theirs was not chosen.' },
     { from: 'router', to: 'laptop', label: 'Acknowledge, lease 24 hours', note: 'The router confirms. The address is a lease, so the laptop must renew it before 24 hours pass or give it up.' },

@@ -16,7 +16,7 @@ import Quiz from '@components/Quiz.tsx';
 On a company laptop, your web traffic often passes through a corporate proxy before it reaches the internet. That proxy is called a <Term id="secure-web-gateway">secure web gateway</Term>. It is why `npm install` fails with a certificate error on day one, why one tool reaches a partner and another does not, and why a WebSocket drops after a minute.
 
 <FrontendTerms to="the dev-server proxy">
-  The `proxy` option in a Vite or webpack dev server takes your browser's request to `/api` and sends it on to the real backend. The browser talks to the proxy, and the proxy talks to the server. A secure web gateway sits in the same middle seat for every web request your laptop makes.
+  The `proxy` option in a Vite or webpack dev server takes your browser's request to `/api` and sends it on to the real backend. The browser talks to the proxy, and the proxy talks to the server. A secure web gateway sits between your laptop and the server for every web request your laptop makes.
 
   **Where it stops being true.** Your dev proxy is plain HTTP on your own machine. A gateway sits in the middle of HTTPS, which is meant to stop anyone in the middle from reading it. To read the traffic anyway, it has to make your laptop trust it.
 </FrontendTerms>

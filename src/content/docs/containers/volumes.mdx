@@ -11,7 +11,7 @@ import Terms from '@components/Terms.astro';
 import Flow from '@components/Flow.astro';
 import Quiz from '@components/Quiz.tsx';
 
-A container can write files, but by default those files die with the container. A database that loses its data on every redeploy is the classic surprise. Volumes and bind mounts are how you keep files outside the container, and they are also how your editor's changes reach a container during development.
+A container can write files, but by default those files are deleted with the container. A database that loses its data on every redeploy is the classic surprise. Volumes and bind mounts are how you keep files outside the container, and they are also how your editor's changes reach a container during development.
 
 <FrontendTerms to="sessionStorage and localStorage">
   `sessionStorage` is thrown away when the tab closes, and `localStorage` survives. A container's own files are like `sessionStorage`. A named volume is like `localStorage`, kept apart from the container and still there when a new one starts.

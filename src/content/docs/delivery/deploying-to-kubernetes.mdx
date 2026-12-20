@@ -22,7 +22,7 @@ Once an image is in a registry, something has to tell the cluster to run it. Tha
 
 ## How it works
 
-Every change to a cluster goes through its <Term id="api-server">API server</Term>, the front door that accepts manifests and stores the new <Term id="desired-state">desired state</Term>. The two ways to deploy differ in who calls the API server and from where.
+Every change to a cluster goes through its <Term id="api-server">API server</Term>, the endpoint that accepts manifests and stores the new <Term id="desired-state">desired state</Term>. The two ways to deploy differ in who calls the API server and from where.
 
 In a <Term id="push-deploy">push deploy</Term>, a pipeline job runs `kubectl apply` or `helm upgrade` against the cluster. For that call to work, the job needs two things.
 
@@ -74,7 +74,7 @@ The agent's calls all go outward, to git and to the registry. It needs no inboun
 | Network path needed | CI to the API server, inbound | Cluster to git, outbound |
 | Where a failed deploy shows up | The pipeline log | The agent's status page |
 
-Push deploys can be made safer. A pipeline can swap the stored kubeconfig for a short-lived token from the cloud, using [workload identity](/identity/workload-identity/), and run on a self-hosted runner inside the network. That removes the long-lived key but still gives CI the power to change production.
+You can make push deploys safer. A pipeline can swap the stored kubeconfig for a short-lived token from the cloud, using [workload identity](/identity/workload-identity/), and run on a self-hosted runner inside the network. That removes the long-lived key but still gives CI the power to change production.
 
 ## See it yourself
 

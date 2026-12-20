@@ -77,7 +77,7 @@ The load balancer picks a backend with an algorithm.
 
 ### Sticky sessions
 
-A <Term id="sticky-session">sticky session</Term>, also called session affinity, pins one user to one backend, usually with a cookie the load balancer sets. Teams turn it on when the app keeps login sessions in its own memory. It has a cost. Load spreads unevenly, and the user still loses the session when that backend restarts. Storing sessions in a shared store, such as a database or a cache, lets any backend serve any user.
+A <Term id="sticky-session">sticky session</Term>, also called session affinity, pins one user to one backend, usually with a cookie the load balancer sets. Teams turn it on when the app keeps login sessions in its own memory. The cost is that load spreads unevenly, and the user still loses the session when that backend restarts. Storing sessions in a shared store, such as a database or a cache, lets any backend serve any user.
 
 ### TLS termination
 

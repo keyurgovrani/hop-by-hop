@@ -14,7 +14,7 @@ import Quiz from '@components/Quiz.tsx';
 <Term id="sso">Single sign-on</Term>, or SSO, means you sign in once at your organisation's identity provider and every work app accepts that sign-in. One account opens the code host, the cloud console and the dashboards, and one switch closes them all when you leave. <Term id="saml">SAML</Term>, the Security Assertion Markup Language, is the older standard that most of these apps speak, next to [OpenID Connect](/identity/oidc/).
 
 <FrontendTerms to="one Google account opening Gmail, Drive and Calendar">
-  You sign in once and three apps know you. SSO gives the same feeling across apps from different companies.
+  You sign in once and three apps know you. SSO does the same across apps from different companies.
 
   **Where it stops being true.** Gmail and Drive belong to one company and share its sign-in system. SSO between companies works only because an admin set up a trust in advance. The app holds the identity provider's signing certificate, and the identity provider knows the app's address.
 </FrontendTerms>
@@ -42,7 +42,7 @@ Two parties take part. The <Term id="identity-provider">identity provider</Term>
   ]}
 />
 
-A <Term id="saml-assertion">SAML assertion</Term> is a signed XML document. These are the parts that matter when you debug one.
+A <Term id="saml-assertion">SAML assertion</Term> is a signed XML document. These are the parts you check when you debug one.
 
 | Element | What it says |
 |---|---|
@@ -67,7 +67,7 @@ Many services let an organisation turn SSO from optional into required. GitHub i
 - Owners can see each member's authorized credentials and revoke them. Revoking removes the authorization only. It does not delete the token or key.
 - Outside collaborators do not need SSO.
 
-The point for you is that enforcement changes what your existing [tokens and keys](/identity/api-keys-and-access-tokens/) can reach, even though nothing about them changed.
+Enforcement changes what your existing [tokens and keys](/identity/api-keys-and-access-tokens/) can reach, even though nothing about them changed.
 
 Organisations also use <Term id="domain-verification">domain verification</Term>. You prove you own `example.com` by adding a DNS TXT record the service gives you. On GitHub this adds a "Verified" badge to the organisation's profile. On GitHub Enterprise Cloud the organisation can also require members to get email notifications only at addresses on verified or approved domains.
 

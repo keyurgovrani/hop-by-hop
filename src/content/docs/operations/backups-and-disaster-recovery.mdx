@@ -52,13 +52,13 @@ The business sets both numbers, because lower is more expensive. An RPO of zero 
 
 <Term id="replication">Replication</Term> copies each write to another database as it happens. It protects against a lost machine or zone, and it gives a tiny RPO. But it copies mistakes too. If a migration drops a column or someone deletes the wrong rows, the replica loses them a second later.
 
-Protecting against your own mistakes needs <Term id="point-in-time-recovery">point-in-time recovery</Term>: backups, plus a log of changes, that let you restore the database as it was at a chosen moment, such as one minute before the bad migration. AWS's disaster recovery guide makes the same point: continuous replication may not protect against corruption or deletion, so keep point-in-time backups as well.
+Protecting against your own mistakes needs <Term id="point-in-time-recovery">point-in-time recovery</Term>. It uses backups, plus a log of changes, to restore the database as it was at a chosen moment, such as one minute before the bad migration. AWS's disaster recovery guide makes the same point. Continuous replication may not protect against corruption or deletion, so keep point-in-time backups as well.
 
 Keep backups where the same mistake cannot reach them. Use another account or project, turn on versioning in <Term id="object-storage">object storage</Term>, and limit who can delete. Otherwise an attacker with your production keys deletes the backups along with the data.
 
 ### Restore tests
 
-A backup is only proven when you restore it. Backups fail quietly: the job stops after a password change, a new table is not included, or the restore takes nine hours when the RTO is two. A <Term id="restore-test">restore test</Term> restores a recent backup into a fresh database on a schedule, checks the data, and times it. AWS's guide says plainly that a backup strategy must include testing the backups.
+A backup is only proven when you restore it. Backups fail quietly: the job stops after a password change, a new table is not included, or the restore takes nine hours when the RTO is two. A <Term id="restore-test">restore test</Term> restores a recent backup into a fresh database on a schedule, checks the data, and times it. AWS's guide says a backup strategy must include testing the backups.
 
 ### Zones and regions
 

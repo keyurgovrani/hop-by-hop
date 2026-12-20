@@ -29,7 +29,7 @@ Teams name environments by what they are for. The names vary, but this set is co
 | QA | Testers | Quality assurance. Testers run planned checks against a build that has stopped changing |
 | UAT | Product owners or customers | User acceptance testing. The people who asked for a feature confirm it does what they wanted |
 | Staging | The team, just before a release | A copy of production that is as close as the budget allows. The last stop before real users |
-| Production | Real users | The copy that matters. Its data is real and its outages cost money |
+| Production | Real users | The copy users depend on. Its data is real and its outages cost money |
 
 Small teams merge some of these. A team with no testers has no QA environment, and many teams skip UAT. Almost every team has staging and production.
 
@@ -60,7 +60,7 @@ Configuration is everything that changes between environments: the API address, 
 | Database | A small copy with fake data | The real one |
 | Payment provider | Test mode | Live mode |
 
-Frontend code has a catch. A browser cannot read the server's environment variables, so a bundler such as Vite replaces `import.meta.env.VITE_API_URL` with its value at build time. The value ends up inside the JavaScript file. That breaks the rule of building once, because a bundle built for staging calls the staging API forever. Two common fixes keep one bundle for every environment. The server can write a small config object into `index.html` as it serves the page, or the app can fetch `/config.json` when it starts.
+A browser cannot read the server's environment variables, so a bundler such as Vite replaces `import.meta.env.VITE_API_URL` with its value at build time. The value ends up inside the JavaScript file. That breaks the rule of building once, because a bundle built for staging calls the staging API forever. Two common fixes keep one bundle for every environment. The server can write a small config object into `index.html` as it serves the page, or the app can fetch `/config.json` when it starts.
 
 Anything baked into a bundle is public, so a frontend bundle must never hold a secret. Secrets belong to the server side of each environment.
 

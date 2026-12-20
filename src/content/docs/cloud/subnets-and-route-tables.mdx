@@ -15,7 +15,7 @@ import Quiz from '@components/Quiz.tsx';
 A subnet is a slice of a <Term id="vpc">VPC</Term>'s address range, where a VPC is your private network in the cloud, and a route table is the list that tells each packet in the subnet where to go next. One route is all that separates a subnet reachable from the internet from one that is not. You run into this when a server with a public address still cannot be reached, or when a pod can reach the database but not the internet.
 
 <FrontendTerms to="routes in a frontend router">
-  A frontend router matches the URL path against a list of routes. The most specific route wins, so `/orders/42` beats `/orders/*`, and a catch-all `*` route takes everything else. A route table does the same with addresses: the most specific range that contains the destination wins, and `0.0.0.0/0` is the catch-all.
+  A frontend router matches the URL path against a list of routes. The most specific route wins, so `/orders/42` beats `/orders/*`, and a catch-all `*` route takes everything else. A route table does the same with addresses. The most specific range that contains the destination wins, and `0.0.0.0/0` is the catch-all.
 
   **Where it stops being true.** Your router picks a component and renders it. A route table only picks the next hop, the next device to hand the packet to. That device then makes its own choice, and the packet may cross several hops before it arrives.
 </FrontendTerms>

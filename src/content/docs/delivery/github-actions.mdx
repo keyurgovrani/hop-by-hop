@@ -115,7 +115,7 @@ curl -s https://checkip.amazonaws.com
 203.0.113.141
 ```
 
-Two runs, two addresses. Now count the ranges GitHub publishes for hosted runners.
+The two runs came from different addresses. Now count the ranges GitHub publishes for hosted runners.
 
 ```sh frame="terminal" title="Count the hosted runner address ranges"
 curl -s https://api.github.com/meta | jq '.actions | length'
@@ -125,7 +125,7 @@ curl -s https://api.github.com/meta | jq '.actions | length'
 7475
 ```
 
-Thousands of ranges, shared with every GitHub customer. No partner should allow all of them.
+That is thousands of ranges, shared with every GitHub customer, so no partner should allow all of them.
 
 ## When it breaks
 
@@ -133,7 +133,7 @@ Thousands of ranges, shared with every GitHub customer. No partner should allow 
 |---|---|---|
 | A step times out calling an internal API that works from the office | The API allowlists addresses, and the hosted runner's address is not on it | Print the runner's public address, then compare it with the allowlist |
 | `npm: command not found` on a self-hosted runner | Nobody installed Node on that machine | Install it on the runner, or add `actions/setup-node` to the job |
-| `Resource not accessible by integration` | The `GITHUB_TOKEN` lacks a permission the step needs | The `permissions` block. Naming one scope set all others to `none` |
+| `Resource not accessible by integration` | The `GITHUB_TOKEN` lacks a permission the step needs | The `permissions` block. Naming one scope sets all others to `none` |
 | A secret is empty in a pull request run | The pull request came from a fork, so secrets were withheld | The run's event and the head repository |
 
 ## Words to know
@@ -149,7 +149,7 @@ Thousands of ranges, shared with every GitHub customer. No partner should allow 
       options: [
         'Run it on a self-hosted runner with an allowlisted address',
         'Store the office address as a secret, so the runner sends from it',
-        'Add the job a longer timeout',
+        'Give the job a longer timeout',
         'Give the `GITHUB_TOKEN` write permission so the partner trusts it',
       ],
       answer: 0,

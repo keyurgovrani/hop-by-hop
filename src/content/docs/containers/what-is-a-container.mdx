@@ -1,6 +1,6 @@
 ---
 title: What a container is
-description: A container is an ordinary process with walls around it. Here is what builds the walls and how it differs from a virtual machine.
+description: A container is an ordinary process with walls around it. Namespaces and cgroups build the walls, and a container differs from a virtual machine because it shares the host's kernel.
 sidebar:
   order: 1
 ---
@@ -122,7 +122,7 @@ PID   USER     TIME  COMMAND
     7 root      0:00 ps
 ```
 
-Inside, `sleep` is process 1 and only two processes exist. That is the PID namespace at work. Now ask the host. On Linux, run this directly. On Docker Desktop, the process lives in the Linux VM, so `docker top` is the easier view.
+Inside, `sleep` is process 1 and only two processes exist, because of the PID namespace. Now ask the host. On Linux, run this directly. On Docker Desktop, the process lives in the Linux VM, so `docker top` is the easier view.
 
 ```sh frame="terminal" title="The same process seen from the host"
 docker top sleeper

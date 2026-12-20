@@ -42,7 +42,7 @@ Every console click, CLI command and SDK call becomes an API request. The cloud'
 
 Clouds split entries into two kinds. A <Term id="management-event">management event</Term> changes or reads the setup of a resource, such as creating a bucket or editing a role. A <Term id="data-event">data event</Term> touches what is inside a resource, such as reading one object from a bucket. Management events are recorded by default. Data events are usually off by default, because a busy app makes millions of them.
 
-That default matters in an investigation. If a leaked key downloaded files, the log only shows it if someone turned on data events before the leak.
+If a leaked key downloaded files, the log only shows it if someone turned on data events before the leak.
 
 How long entries last is called <Term id="log-retention">log retention</Term>, and each cloud has its own numbers.
 

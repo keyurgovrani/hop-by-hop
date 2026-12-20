@@ -43,7 +43,7 @@ The real difference is where the call starts. Your laptop and the pod are two di
    curl: (28) Failed to connect to rates.example.org port 443 after 5002 ms: Timeout was reached
    ```
 
-   Newer curl versions write `rates.example.org:443` in place of `port 443`. `Trying 198.51.100.30` shows DNS worked. Then nothing came back. A refused connection fails at once. A timeout means something on the way dropped the packets without a word, which is what firewalls and allowlists do.
+   Newer curl versions write `rates.example.org:443` in place of `port 443`. `Trying 198.51.100.30` shows DNS worked. Then nothing came back. A refused connection fails at once. A timeout means something on the way dropped the packets silently, which is what firewalls and allowlists do.
 
 2. Compare the source addresses. Your laptop first.
 

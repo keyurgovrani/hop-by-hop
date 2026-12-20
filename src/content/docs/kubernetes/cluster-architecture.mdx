@@ -78,7 +78,7 @@ Here is what each part does, and the clue that points to it when something fails
 | <Term id="container-runtime">Container runtime</Term> | Every node | Pulls images and runs the containers, for example containerd | Errors that mention the image or the container start |
 | kube-proxy | Every node | Sets up the network rules that make Services work | Calls to a Service fail while calls to a pod work |
 
-Two rules explain most of the picture. First, everything talks to the API server, and nothing talks to anything else directly. The scheduler does not tell a kubelet to start a pod. It writes "this pod goes to node 1" into the API, and the kubelet on node 1 is watching for exactly that. Second, the API server is the only part that reads or writes etcd. If etcd is lost with no backup, the cluster forgets every object it had.
+Two rules explain most of how the parts fit together. First, everything talks to the API server, and nothing talks to anything else directly. The scheduler does not tell a kubelet to start a pod. It writes "this pod goes to node 1" into the API, and the kubelet on node 1 is watching for exactly that. Second, the API server is the only part that reads or writes etcd. If etcd is lost with no backup, the cluster forgets every object it had.
 
 In production the control plane usually runs on three or more machines, so losing one does not take the API down. etcd keeps a copy of its data on each of them and needs most copies to agree before it accepts a write. A cluster also runs several nodes, so when one node fails the scheduler places replacement pods on the others.
 

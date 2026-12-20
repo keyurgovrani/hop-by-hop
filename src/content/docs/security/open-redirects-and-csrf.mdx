@@ -21,7 +21,7 @@ Both bugs in this lesson use the visitor's own browser. An open redirect makes y
 
 ## How it works
 
-An <Term id="open-redirect">open redirect</Term> is a redirect that goes wherever the request says. A link that starts on `shop.example.com` looks safe in an email. If it lands on a look-alike login page on another domain, the visitor types their password there. The trusted domain did the convincing.
+An <Term id="open-redirect">open redirect</Term> is a redirect that goes wherever the request says. A link that starts on `shop.example.com` looks safe in an email. If it lands on a look-alike login page on another domain, the visitor types their password there, because the link started on a domain they trust.
 
 ```ts title="login.ts, vulnerable"
 app.get('/login/done', (req, res) => {

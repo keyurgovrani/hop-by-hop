@@ -84,8 +84,6 @@ A hosted runner is a fresh virtual machine for each job, taken from a pool the C
    error: current-context is not set
    ```
 
-   The kubeconfig was the credential, and it is gone.
-
 ## The fix
 
 Stop pushing into the cluster from outside. Let something inside the network do the deploy.
@@ -115,7 +113,7 @@ spec:
 
 The other answer is a self-hosted runner, a runner you run inside the VPC or the cluster. It reaches the private endpoint on the internal network, leaves the VPC through your NAT gateway with a static address, and uses a <Term id="serviceaccount">ServiceAccount</Term> whose RBAC role, the cluster's role-based access control, lets it deploy to `shop` and nothing more.
 
-GitHub also sells larger hosted runners with static address ranges, and workload identity can replace a stored credential with one that lasts an hour. Together they fix both problems you found, but the API server would again accept deploys from outside your network, which is the door the lockdown closed.
+GitHub also sells larger hosted runners with static address ranges, and workload identity can replace a stored credential with one that lasts an hour. Together they fix both problems you found, but the API server would again accept deploys from outside your network, which is what the lockdown stopped.
 
 Do not restore the old kubeconfig, and do not allowlist the provider's ranges.
 

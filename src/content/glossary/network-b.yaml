@@ -32,7 +32,7 @@
   lesson: /network/http/
 - id: idempotent-method
   term: Idempotent method
-  short: An HTTP method that has the same effect whether it runs once or many times, such as GET, PUT or DELETE. Safe to resend.
+  short: An HTTP method that has the same effect whether it runs once or many times, such as GET, PUT or DELETE. It is safe to resend.
   lesson: /network/http/
 - id: status-code
   term: Status code

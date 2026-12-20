@@ -18,7 +18,7 @@ import NatEgress from '@components/widgets/NatEgress.tsx';
 Your API servers and pods usually sit in a [private subnet](/cloud/subnets-and-route-tables/) of a <Term id="vpc">VPC</Term>, a private network in the cloud, where nothing on the internet can reach them. They still need to call out: a payment provider, a package registry, an email API. A <Term id="nat-gateway">NAT gateway</Term> lets them make those calls, and its public address is the one a partner sees and adds to an allowlist.
 
 <FrontendTerms to="a dev-server proxy">
-  When your React app calls `/api/orders` on `localhost:3000`, the dev server forwards the call to the real API. The API sees the dev server as the caller, not your browser. A NAT gateway does the same for a whole subnet: every machine behind it looks like one caller with one address.
+  When your React app calls `/api/orders` on `localhost:3000`, the dev server forwards the call to the real API. The API sees the dev server as the caller, not your browser. A NAT gateway does the same for a whole subnet. Every machine behind it looks like one caller with one address.
 
   **Where it stops being true.** The dev server reads your HTTP request and sends a new one. A NAT gateway never reads HTTP. It rewrites the source address and port on each packet and passes the packet on.
 </FrontendTerms>
@@ -27,7 +27,7 @@ Your API servers and pods usually sit in a [private subnet](/cloud/subnets-and-r
 
 <Term id="nat">NAT</Term>, network address translation, means rewriting an address on a packet as it passes through. A NAT gateway is the cloud's managed version of what your home router does. The provider runs it, scales it and keeps it up.
 
-For the common zonal kind, you place the NAT gateway in a [public subnet](/cloud/subnets-and-route-tables/), one whose route table leads to the <Term id="internet-gateway">internet gateway</Term>. You give it a public address that you own. Then you add one route to the private subnet's route table: traffic for `0.0.0.0/0`, which means any address not matched by a more specific route, goes to the NAT gateway.
+For the common zonal kind, you place the NAT gateway in a [public subnet](/cloud/subnets-and-route-tables/), one whose route table leads to the <Term id="internet-gateway">internet gateway</Term>. You give it a public address that you own. Then you add one route to the private subnet's route table. Traffic for `0.0.0.0/0`, which means any address not matched by a more specific route, goes to the NAT gateway.
 
 <Flow
   title="A pod calls a partner through a NAT gateway"
@@ -132,7 +132,7 @@ aws ec2 describe-nat-gateways \
 ]
 ```
 
-Two gateways means two egress addresses, and a gateway with extra addresses lists each of them under `Public`. A pod in the other zone leaves from `203.0.113.26`, so the partner needs both. Note that this command takes `--filter`, singular, where most `describe` commands take `--filters`.
+Two gateways means two egress addresses, and a gateway with extra addresses lists each of them under `Public`. A pod in the other zone leaves from `203.0.113.26`, so the partner needs both. This command takes `--filter`, singular, where most `describe` commands take `--filters`.
 
 ## When it breaks
 

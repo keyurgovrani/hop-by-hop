@@ -15,7 +15,7 @@ import Quiz from '@components/Quiz.tsx';
 A cloud provider rents you computers, storage and networks by the minute, and you ask for them through an API instead of buying hardware. As a frontend engineer you meet the cloud when your site's API runs on it, when a runbook links to a console page, or when a deploy fails with a permissions error.
 
 <FrontendTerms to="npm packages">
-  You do not write your own date library. You run `npm install`, read the docs and call the functions. A cloud service works the same way: you do not build a data center, you call an API and get a virtual machine or a database back.
+  You do not write your own date library. You run `npm install`, read the docs and call the functions. A cloud service works the same way. You do not build a data center, you call an API and get a virtual machine or a database back.
 
   **Where it stops being true.** An npm package runs on your machine and costs nothing per call. A cloud service runs on the provider's machines, bills you for every hour or request, and each call is a network request that a permission check can refuse.
 </FrontendTerms>
@@ -81,7 +81,7 @@ Most of what a team uses sits between these levels as a <Term id="managed-servic
 
 The bill follows what you use. A virtual machine costs money for every hour it runs, even when no request reaches it. A managed service bills by size, by request or by stored data. Providers also charge for data that leaves their network for the internet. That is why teams switch off idle test machines, and why a chatty service that calls across regions shows up on the bill.
 
-That split of work has a name: the <Term id="shared-responsibility-model">shared responsibility model</Term>. AWS phrases it as security "of" the cloud and security "in" the cloud. The provider secures the buildings, the hardware and the software that runs its services. You secure what you build on top: who can sign in, which ports are open, what data you store and how it is encrypted. A database left open to the internet is your problem, even on a managed service.
+That split of work is called the <Term id="shared-responsibility-model">shared responsibility model</Term>. AWS phrases it as security "of" the cloud and security "in" the cloud. The provider secures the buildings, the hardware and the software that runs its services. You secure what you build on top: who can sign in, which ports are open, what data you store and how it is encrypted. A database left open to the internet is your problem, even on a managed service.
 
 ### Consoles, CLIs and APIs
 
@@ -117,7 +117,7 @@ The three big providers use different words for the same basics.
 
 ## See it yourself
 
-Before you run anything against a cloud, check who the CLI thinks you are. This call needs no permissions, so it works even when everything else is refused.
+Before you run anything against a cloud, check which identity the CLI is using. This call needs no permissions, so it works even when everything else is refused.
 
 ```sh frame="terminal" title="Ask AWS who you are"
 aws sts get-caller-identity

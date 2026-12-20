@@ -33,7 +33,7 @@ Each rule names its peers in one of three ways. A `podSelector` picks pods by la
 Three rules decide the result.
 
 1. A pod that no policy selects allows everything. This is the default allow state.
-2. Once any policy selects a pod for a direction, that direction becomes deny by default. Only traffic some policy allows gets through. Replies to allowed connections are always let back. Incoming connections from the pod's own node also get in, so health checks run by the node keep working.
+2. Once any policy selects a pod for a direction, that direction becomes deny by default. Only traffic some policy allows gets through. Replies to allowed connections always get through. Incoming connections from the pod's own node also get in, so health checks run by the node keep working.
 3. Policies only add. Two policies that select the same pod combine, and there is no deny rule.
 
 A policy that selects every pod and allows nothing is called default deny.

@@ -54,7 +54,7 @@ The <Term id="attack-surface">attack surface</Term> is every place an outsider c
 
 <Flow
   title="Controls along one request to shop-api"
-  caption="Each hop applies its own check. A bug in one layer still leaves the others standing."
+  caption="Each hop applies its own check. A bug in one layer leaves the other checks in place."
   nodes={[
     { id: 'browser', label: 'Browser', detail: 'Content Security Policy, same-origin policy' },
     { id: 'edge', label: 'CDN and web application firewall', detail: 'rate limits, attack rules' },
@@ -71,7 +71,7 @@ The <Term id="attack-surface">attack surface</Term> is every place an outsider c
   boundaries={[{ id: 'vpc', label: 'Private network, 10.0.0.0/16', nodes: ['lb', 'api', 'db'] }]}
 />
 
-If the WAF, the web application firewall at the edge, misses an injection attack, the app still uses parameterised queries. If the app has a bug, the database still has no public address. No single layer has to be perfect.
+If the WAF, the web application firewall at the edge, misses an injection attack, the app still uses parameterised queries. If the app has a bug, the database still has no public address.
 
 ### Give the least, limit the damage
 
@@ -115,7 +115,7 @@ monitoring   grafana     LoadBalancer   10.96.88.3     203.0.113.41    80:30080/
 | What you see | What it usually means | What to check first |
 |---|---|---|
 | A port answers from the internet that nobody remembers opening | The attack surface grew without a review | `ss -tlnp` on the host and the firewall rules in front of it |
-| One leaked token let someone read every environment | The token had far more access than its job needed | List the permissions the token had and the calls it actually made |
+| One leaked token let someone read every environment | The token had far more access than its job needed | List the permissions the token had and the calls it made |
 | A single misconfigured rule exposed the database | There was only one layer between the internet and the data | Whether the database has a public address at all |
 | Nobody can say what a service is allowed to call | There is no threat model or diagram for it | Draw the request path and mark the trust boundaries |
 

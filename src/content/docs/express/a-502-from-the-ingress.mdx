@@ -27,7 +27,7 @@ The Network panel in DevTools shows `GET /api/orders` with status 502, and the r
 
 ## The first guess, and why it is wrong
 
-The first guess is that the ingress controller is broken. But it still serves `shop-web` on the same host, and the error page is its own. It is working. A 502 means it reached for a pod behind the Service and got no proper answer back.
+The first guess is that the ingress controller is broken. But it still serves `shop-web` on the same host, and the error page is its own. It is working. A 502 means it tried a pod behind the Service and got no proper answer back.
 
 The three 5xx codes from an ingress controller each point at a different place.
 
@@ -54,7 +54,7 @@ Check three things in order: the Service's endpoints, the readiness probes, then
 
    Three pods are listed. This column shows every pod the Service selects, ready or not, so the next step checks which ones are ready. Note the port, `3000`. That is the Service's <Term id="target-port">targetPort</Term>, the port on the pod that traffic is sent to.
 
-2. Check how those pods earned their place on the list. A pod gets traffic only once it counts as ready, and a <Term id="readiness-probe">readiness probe</Term> is the check that decides that.
+2. Check how those pods got on the list. A pod gets traffic only once it counts as ready, and a <Term id="readiness-probe">readiness probe</Term> is the check that decides that.
 
    ```sh frame="terminal" title="Readiness of the new pods"
    kubectl describe pods -n shop -l app=shop-api | grep -E '^\s+(Ready|Readiness):'
@@ -124,7 +124,7 @@ With the probe in place, a pod that does not answer on its port never becomes re
 
 ## Why it happened
 
-The controller trusted the endpoint list, and the endpoint list trusted a pod that had no readiness probe.
+The controller sends traffic to any pod on the endpoint list, and a pod with no readiness probe is on the list as soon as it starts.
 
 <Sequence
   client:visible
@@ -145,7 +145,7 @@ The controller trusted the endpoint list, and the endpoint list trusted a pod th
 
 The error came back as a 502 and not a timeout because a closed port answers at once. The pod's network stack replies to a connection on a port nobody listens on with a reset, so the controller learns in about a millisecond that nothing is there. Had the app accepted the connection and then hung, the controller would have waited out its timeout and sent a 504.
 
-Read the three checks as a funnel. Empty endpoints explain a 503 and end the search. Listed endpoints that cannot serve point at the readiness probe, because the probe decides which pods are listed. Pods that look healthy and still refuse connections point at a mismatch between the Service and the app, such as a port, and the pod's own startup log usually names it.
+The three checks narrow the cause in order. Empty endpoints explain a 503 and end the search. Listed endpoints that cannot serve point at the readiness probe, because the probe decides which pods are listed. Pods that look healthy and still refuse connections point at a mismatch between the Service and the app, such as a port, and the pod's own startup log usually names it.
 
 ## Lessons behind this case
 

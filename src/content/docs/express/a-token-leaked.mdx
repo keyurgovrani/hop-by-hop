@@ -109,7 +109,7 @@ The leak itself is known. What you need to find is everything the key could stil
 
 ## The fix
 
-The order is the fix.
+Do these steps in this order.
 
 1. Revoke first. Every minute the key works is a minute someone else can use it.
 2. Rotate. Create a replacement, put it only in the secret store, prove it works, delete the old key.
@@ -186,7 +186,7 @@ A secret in a message is a copy you no longer control.
         'Nothing, because the calls came before you revoked the key',
       ],
       answer: 0,
-      explanation: 'Compare each source address with your own pipeline and machines. A use from elsewhere means the key was not only leaked but used.',
+      explanation: 'Compare each source address with your own pipeline and machines. A use from elsewhere means the key was leaked and then used.',
     },
   ]}
 />

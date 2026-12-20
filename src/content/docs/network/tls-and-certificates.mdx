@@ -29,7 +29,7 @@ Authentication uses a <Term id="certificate">certificate</Term>. A certificate i
 
 ### The chain
 
-A CA rarely signs your certificate with its most precious key. It uses an intermediate certificate, which the root certificate signed. That gives a <Term id="certificate-chain">certificate chain</Term> of three links.
+A CA rarely signs your certificate with its root key. It uses an intermediate certificate, which the root certificate signed. That gives a <Term id="certificate-chain">certificate chain</Term> of three links.
 
 | Link | Signed by | Who sends it |
 |---|---|---|
@@ -74,7 +74,7 @@ Most clouds will hold and renew the certificate for you, as long as TLS ends at 
 |---|---|---|---|
 | Managed certificates that renew themselves | AWS Certificate Manager | Certificate Manager, Google-managed certificates | Front Door managed certificates, App Service managed certificates |
 
-Where TLS ends matters. A load balancer or CDN often decrypts the request, which is called TLS termination, and the hop from there to your app may be plain HTTP. The [load balancers lesson](/network/load-balancers/) covers it.
+A load balancer or CDN often decrypts the request, which is called TLS termination, and the hop from there to your app may be plain HTTP. The [load balancers lesson](/network/load-balancers/) covers it.
 
 ## See it yourself
 

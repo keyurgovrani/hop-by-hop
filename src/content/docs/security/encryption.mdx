@@ -1,6 +1,6 @@
 ---
 title: Encryption
-description: Symmetric and asymmetric keys, hashing, data in transit and at rest, and why the hard part is keeping the keys.
+description: Symmetric and asymmetric keys, hashing, data in transit and at rest, and why keeping the keys safe is the hard part.
 sidebar:
   order: 7
 ---
@@ -23,7 +23,7 @@ Encryption turns readable data into scrambled data that only someone with the ri
 
 ### Symmetric keys
 
-<Term id="symmetric-encryption">Symmetric encryption</Term> uses one secret key to lock and unlock. AES, the Advanced Encryption Standard, is the one you will meet everywhere, usually as AES-256-GCM, where GCM, or Galois/Counter Mode, also detects any change to the data. It is fast, so it encrypts the bulk of all data, from disk blocks to the body of every HTTPS response. Its weakness is the key itself. Both sides need the same key, and you cannot send it in the clear.
+<Term id="symmetric-encryption">Symmetric encryption</Term> uses one secret key to lock and unlock. AES, the Advanced Encryption Standard, is the one you will meet everywhere, usually as AES-256-GCM, where GCM, or Galois/Counter Mode, also detects any change to the data. It is fast, so it encrypts the bulk of all data, including disk blocks and the body of every HTTPS response. Its weakness is the key itself. Both sides need the same key, and you cannot send it in the clear.
 
 ### Asymmetric keys
 

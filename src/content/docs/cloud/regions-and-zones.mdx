@@ -14,7 +14,7 @@ import Quiz from '@components/Quiz.tsx';
 Every cloud resource runs somewhere physical. A region is a city-sized area with several data centers, and a zone is one isolated part of a region. You run into them when a page is slow for users far away, when one data center has an outage, or when a contract says customer data must stay in one country.
 
 <FrontendTerms to="function regions on a hosting platform">
-  Hosting platforms for frontend apps often ask which region your server functions should run in, and the advice is to pick one close to your database. That is the same choice a cloud region is: where the code runs decides how far each request travels.
+  Hosting platforms for frontend apps often ask which region your server functions should run in, and the advice is to pick one close to your database. A cloud region is the same choice. Where the code runs decides how far each request travels.
 
   **Where it stops being true.** A hosting platform may copy your static files to many places for you. In a cloud account nothing is copied anywhere unless you set it up, and spreading a service across zones is a decision you make on purpose.
 </FrontendTerms>
@@ -25,7 +25,7 @@ A <Term id="region">region</Term> is a geographic area where a provider runs dat
 
 An <Term id="availability-zone">availability zone</Term> is one or more separate data centers inside a region, with their own power and network. A fire or a power cut in one zone leaves the other zones running, and the zones in a region are joined by fast private links. AWS builds at least three zones into each region.
 
-That leads to the standard layout: run copies of your service in two or three zones, and put a load balancer in front that sends traffic only to the healthy copies.
+The standard layout runs copies of your service in two or three zones, with a load balancer in front that sends traffic only to the healthy copies.
 
 <Flow
   title="One service spread across three zones in a region"

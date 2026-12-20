@@ -1,6 +1,6 @@
 ---
 title: Infrastructure as code
-description: Describing cloud resources in files, how Terraform plans and applies changes, what its state file is for, and how drift creeps in.
+description: Describing cloud resources in files, how Terraform plans and applies changes, what its state file is for, and how drift appears.
 sidebar:
   order: 14
 interchange: [delivery]
@@ -64,7 +64,7 @@ State can hold secrets, such as a database password Terraform set. Protect the s
 
 ### Plan and apply
 
-`terraform plan` reads your files, reads the state, and asks the cloud what exists now. It prints a <Term id="terraform-plan">plan</Term>: the list of changes it would make. `+` means create, `~` means change in place, `-` means destroy, and `-/+` means destroy and create again. `terraform apply` makes those changes and updates the state.
+`terraform plan` reads your files, reads the state, and asks the cloud what exists now. It prints a <Term id="terraform-plan">plan</Term>, the list of changes it would make. `+` means create, `~` means change in place, `-` means destroy, and `-/+` means destroy and create again. `terraform apply` makes those changes and updates the state.
 
 <Flow
   title="How a Terraform change reaches the cloud"

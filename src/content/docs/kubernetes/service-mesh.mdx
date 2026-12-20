@@ -58,7 +58,7 @@ Istio also offers <Term id="ambient-mode">ambient mode</Term>, which drops the s
 
 A mesh pays off when you have many services, several teams, and a hard requirement such as encrypting every call inside the cluster or proving which service made it. It also helps when you need the same metrics for services written in many languages.
 
-It costs you an extra hop on each side of every call, which adds latency, plus memory and CPU for each sidecar. The mesh becomes one more system to upgrade, and every network problem gains a new suspect. A handful of services run by one team rarely needs one. Encryption at the app level and plain [network policies](/kubernetes/network-policies/) cover a lot of the same ground.
+It costs you an extra hop on each side of every call, which adds latency, plus memory and CPU for each sidecar. The mesh becomes one more system to upgrade, and every network problem has one more possible cause. A handful of services run by one team rarely needs one. Encryption at the app level and plain [network policies](/kubernetes/network-policies/) cover a lot of the same ground.
 
 ## See it yourself
 

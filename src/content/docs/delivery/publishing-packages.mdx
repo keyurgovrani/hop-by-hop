@@ -17,7 +17,7 @@ Some of what you build is not deployed but published: a component library, a des
 <FrontendTerms to="npm install">
   You have installed thousands of packages from the npm registry without a token, because they are public. Publishing is the same trip in the other direction, and it always needs proof that you may write to that package name.
 
-  **Where it stops being true.** Installing a public package cannot hurt anyone. A publish credential can push a new version to every project that depends on the package, so it is one of the most valuable secrets a team holds.
+  **Where it stops being true.** Installing a public package cannot hurt anyone. A publish credential can push a new version to every project that depends on the package, so it is one of the most sensitive secrets a team holds.
 </FrontendTerms>
 
 ## How it works
@@ -60,7 +60,7 @@ A token in `~/.npmrc` is safer, because it stays on one machine. It can still le
 
 ### Trusted publishing
 
-The best publish token is none at all. <Term id="trusted-publishing">Trusted publishing</Term> lets a CI job prove who it is with <Term id="openid-connect">OpenID Connect</Term>, a standard way for one system to vouch for an identity. On npmjs.com you tell the package which repository and which workflow file may publish it. When that workflow runs, GitHub issues it a signed identity token. npm checks the token against your settings and returns a <Term id="short-lived-credential">short-lived credential</Term> that works for this one publish. Nothing long-lived is stored anywhere, so there is nothing to steal.
+<Term id="trusted-publishing">Trusted publishing</Term> lets a CI job prove who it is with <Term id="openid-connect">OpenID Connect</Term>, a standard way for one system to vouch for an identity. On npmjs.com you tell the package which repository and which workflow file may publish it. When that workflow runs, GitHub issues it a signed identity token. npm checks the token against your settings and returns a <Term id="short-lived-credential">short-lived credential</Term> that works for this one publish. Nothing long-lived is stored anywhere, so there is nothing to steal.
 
 <Sequence
   client:visible

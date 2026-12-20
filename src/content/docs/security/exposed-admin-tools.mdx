@@ -30,7 +30,7 @@ A login page in front of a public dashboard helps, but it is one wall. The tool'
 
 ### A bastion host
 
-A <Term id="bastion-host">bastion host</Term> is one hardened machine that is the only way in from outside. It sits in a public subnet with a firewall that allows SSH, the secure shell login protocol, only from your office or VPN range. A VPN, or virtual private network, is the encrypted link that puts your laptop on the company network. It runs nothing else, logs every session, and is easy to patch because it is small. Engineers connect to the bastion, and the bastion connects onward to the private tools.
+A <Term id="bastion-host">bastion host</Term> is one hardened machine that is the only way in from outside. It sits in a public subnet with a firewall that allows SSH, the secure shell login protocol, only from your office or VPN range. A VPN, or virtual private network, is the encrypted link that puts your laptop on the company network. The bastion runs nothing else, logs every session, and is easy to patch because it is small. Engineers connect to the bastion, and the bastion connects onward to the private tools.
 
 <Flow
   title="Reaching a private dashboard through a bastion"

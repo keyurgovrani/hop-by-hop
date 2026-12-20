@@ -93,7 +93,7 @@
   command: |-
     sudo iptables -L INPUT -n -v --line-numbers
   look: >-
-    `policy DROP` is default deny. The `pkts` column shows which rules traffic actually hits.
+    `policy DROP` is default deny. The `pkts` column shows which rules traffic hits.
   lesson: /security/firewalls/
 
 - group: where-it-fails
@@ -101,7 +101,7 @@
   command: |-
     openssl s_client -connect shop.example.com:443 -servername shop.example.com </dev/null 2>/dev/null | sed -n '/Certificate chain/,/^---/p'
   look: >-
-    `s:` is the subject and `i:` is the issuer that signed it. Entry 0 is the leaf. If only entry 0 shows up, the server forgot to send the intermediate.
+    `s:` is the subject and `i:` is the issuer that signed it. Entry 0 is the leaf. If only entry 0 shows up, the server did not send the intermediate.
   lesson: /network/tls-and-certificates/
 
 - group: where-it-fails
@@ -588,7 +588,7 @@
   command: |-
     aws ec2 describe-vpn-connections --query 'VpnConnections[].VgwTelemetry[]'
   look: >-
-    Each object is one tunnel. With one `UP` traffic still flows, but there is no backup left. `AcceptedRouteCount` is how many routes the data center announced over BGP.
+    Each object is one tunnel. With one `UP`, traffic still flows, but there is no backup left. `AcceptedRouteCount` is how many routes the data center announced over BGP.
   lesson: /cloud/hybrid-and-on-prem/
 
 - group: cloud

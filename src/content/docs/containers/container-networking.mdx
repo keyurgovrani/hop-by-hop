@@ -16,7 +16,7 @@ import PortMapping from '@components/widgets/PortMapping.tsx';
 Every container gets its own small network, with its own address and its own ports. That is why your app can listen on port 3000 in ten containers at once, and why `localhost` inside a container does not reach your laptop. You need this lesson the first time the browser cannot reach a container, or one container cannot reach another.
 
 <FrontendTerms to="the Vite dev server proxy">
-  In development, your React app on `localhost:5173` calls `/api`, and the dev server forwards the call to your API on `localhost:4000`. Publishing a port with `docker run -p` is the same idea one level down. Docker listens on a port of your machine and forwards every connection to a port inside a container.
+  In development, your React app on `localhost:5173` calls `/api`, and the dev server forwards the call to your API on `localhost:4000`. Publishing a port with `docker run -p` is the same idea for containers. Docker listens on a port of your machine and forwards every connection to a port inside a container.
 
   **Where it stops being true.** The dev proxy reads HTTP and can rewrite paths. Docker forwards raw connections and never looks inside them. It also only works if the app inside listens on the container's own network card, not only on its loopback address.
 </FrontendTerms>
@@ -37,7 +37,7 @@ The default `bridge` network does not do this. Containers on it can only use eac
 
 ### Letting traffic in from outside
 
-Nothing outside the machine can reach a bridge network directly. <Term id="port-publishing">Port publishing</Term> opens a door. `-p 8080:3000` tells Docker to listen on port 8080 of the host and forward each connection to port 3000 of the container. The host port comes first, the container port second.
+Nothing outside the machine can reach a bridge network directly. <Term id="port-publishing">Port publishing</Term> changes that. `-p 8080:3000` tells Docker to listen on port 8080 of the host and forward each connection to port 3000 of the container. The host port comes first, the container port second.
 
 <Flow
   title="A browser reaching shop-web, and shop-web calling shop-api by name"
