@@ -57,7 +57,7 @@ export const LINES = [
     bullet: 'K',
     colour: { day: '#5B4BDB', night: '#9B8CFF' },
     style: 'single',
-    description: 'How a cluster places pods on machines and routes traffic to them through Services and Ingress.',
+    description: 'How a cluster places pods on machines and routes traffic to them through Ingress and Services.',
     geometry: { waypoints: [{ x: 470, y: 850 }, { x: 1070, y: 850 }] },
   },
   {
