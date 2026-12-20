@@ -70,6 +70,7 @@ const stations = lineId ? (await getAllStations())[lineId] : [];
 
 <script>
   import _forEach from 'lodash/forEach';
+  import _includes from 'lodash/includes';
   import { READ_CHANGE_EVENT, readLessons } from '@lib/read';
 
   // Read only. The read button on the lesson page writes the list and announces each change here.
@@ -77,7 +78,7 @@ const stations = lineId ? (await getAllStations())[lineId] : [];
   if (rail) {
     const mark = (read: string[]) =>
       _forEach(rail.querySelectorAll<HTMLElement>('[data-station-id]'), (station) => {
-        station.toggleAttribute('data-read', read.includes(station.dataset.stationId ?? ''));
+        station.toggleAttribute('data-read', _includes(read, station.dataset.stationId ?? ''));
       });
     try {
       mark(readLessons(window.localStorage));

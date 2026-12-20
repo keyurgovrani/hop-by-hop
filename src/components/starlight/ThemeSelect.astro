@@ -1,6 +1,7 @@
 ---
 // One icon button in place of Starlight's Auto, Light and Dark select. Each click moves to the next
-// theme: system, light, dark, then system again. Starlight's ThemeProvider still sets data-theme on
+// theme: system, then the opposite of the system theme, then the other one, then system again. So the
+// first click always changes what is on screen. Starlight's ThemeProvider still sets data-theme on
 // <html> before first paint, and this button stores its choice under the same key and values.
 ---
 
@@ -25,7 +26,11 @@
     try {
       stored = localStorage.getItem('starlight-theme') ?? '';
     } catch {}
-    if (button && (stored === 'light' || stored === 'dark')) button.dataset.mode = stored;
+    if (!button || (stored !== 'light' && stored !== 'dark')) return;
+    button.dataset.mode = stored;
+    // The module script writes the full label. This one keeps the name honest if that script never loads.
+    button.setAttribute('aria-label', `Theme: ${stored}`);
+    button.dataset.tip = `Theme: ${stored}`;
   })();
 </script>
 
@@ -91,13 +96,17 @@
 
 <script>
   import _forEach from 'lodash/forEach';
+  import _indexOf from 'lodash/indexOf';
 
   type Mode = 'system' | 'light' | 'dark';
 
   // Same key and values as Starlight: 'light', 'dark', or an empty string for the system setting.
   const storageKey = 'starlight-theme';
-  const nextMode: Record<Mode, Mode> = { system: 'light', light: 'dark', dark: 'system' };
   const systemIsLight = matchMedia('(prefers-color-scheme: light)');
+  const nextMode = (mode: Mode): Mode => {
+    const order: Mode[] = systemIsLight.matches ? ['system', 'dark', 'light'] : ['system', 'light', 'dark'];
+    return order[(_indexOf(order, mode) + 1) % order.length];
+  };
   const buttons = document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]');
 
   const storedMode = (): Mode => {
@@ -111,7 +120,7 @@
 
   // The label says what is on now and what a click does, so the tooltip and a screen reader match the icon.
   const showMode = (mode: Mode) => {
-    const label = `Theme: ${mode}. Switch to ${nextMode[mode]}`;
+    const label = `Theme: ${mode}. Switch to ${nextMode(mode)}`;
     _forEach(buttons, (button) => {
       button.dataset.mode = mode;
       button.setAttribute('aria-label', label);
@@ -127,7 +136,7 @@
 
   _forEach(buttons, (button) => {
     button.addEventListener('click', () => {
-      const mode = nextMode[(button.dataset.mode as Mode | undefined) ?? 'system'];
+      const mode = nextMode((button.dataset.mode as Mode | undefined) ?? 'system');
       try {
         localStorage.setItem(storageKey, mode === 'system' ? '' : mode);
       } catch {
@@ -139,7 +148,9 @@
 
   // In system mode the page follows the operating system as it changes.
   systemIsLight.addEventListener('change', () => {
+    // The labels name the next theme, and that depends on the system theme.
     if (storedMode() === 'system') applyMode('system');
+    else showMode(storedMode());
   });
 
   showMode(storedMode());

@@ -80,6 +80,7 @@ const trunkY = _find(LINES, { style: 'double' })?.geometry.waypoints[0]?.y ?? 0;
 
 <script>
   import _forEach from 'lodash/forEach';
+  import _includes from 'lodash/includes';
   import { mapScale } from '@lib/mapScale';
   import { readLessons } from '@lib/read';
 
@@ -94,7 +95,7 @@ const trunkY = _find(LINES, { style: 'double' })?.geometry.waypoints[0]?.y ?? 0;
       // Storage is blocked. The map shows no ticks.
     }
     _forEach(map.querySelectorAll<HTMLElement>('[data-station-id]'), (station) => {
-      station.toggleAttribute('data-read', read.includes(station.dataset.stationId ?? ''));
+      station.toggleAttribute('data-read', _includes(read, station.dataset.stationId ?? ''));
     });
 
     // Below the canvas width the map shrinks to fit, so a tablet sees the whole map and not half of it.

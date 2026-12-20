@@ -7,10 +7,10 @@ const { id } = Astro.props;
 ---
 
 <div class="hbh-read-end print:hidden">
-  <button type="button" class="hbh-read-button" data-read-button data-lesson-id={id} aria-pressed="false">
+  <button type="button" class="hbh-read-button" data-read-button data-lesson-id={id}>
     <svg viewBox="0 0 12 12" width="16" height="16" aria-hidden="true"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"></path></svg>
     <span data-when="unread">Mark as read</span>
-    <span data-when="read">Read</span>
+    <span data-when="read">Marked as read</span>
   </button>
 </div>
 
@@ -46,7 +46,7 @@ const { id } = Astro.props;
     border-color: var(--hbh-line-text);
   }
 
-  .hbh-read-button[aria-pressed='true'] {
+  .hbh-read-button[data-read] {
     border-color: var(--hbh-line-text);
     background: var(--hbh-line-wash);
     color: var(--hbh-line-text);
@@ -60,14 +60,15 @@ const { id } = Astro.props;
     stroke-linejoin: round;
   }
 
-  .hbh-read-button[aria-pressed='false'] svg,
-  .hbh-read-button[aria-pressed='false'] [data-when='read'],
-  .hbh-read-button[aria-pressed='true'] [data-when='unread'] {
+  .hbh-read-button:not([data-read]) svg,
+  .hbh-read-button:not([data-read]) [data-when='read'],
+  .hbh-read-button[data-read] [data-when='unread'] {
     display: none;
   }
 </style>
 
 <script>
+  import _includes from 'lodash/includes';
   import { READ_CHANGE_EVENT, readLessons, setRead } from '@lib/read';
 
   const button = document.querySelector<HTMLButtonElement>('[data-read-button]');
@@ -75,13 +76,17 @@ const { id } = Astro.props;
   if (button && lessonId) {
     try {
       const storage = window.localStorage;
+      // The visible text changes with the state, so the button is not a toggle. Its name says what a click does.
       const show = (read: string[]) => {
-        button.setAttribute('aria-pressed', String(read.includes(lessonId)));
+        const isRead = _includes(read, lessonId);
+        button.toggleAttribute('data-read', isRead);
+        if (isRead) button.setAttribute('aria-label', 'Marked as read. Click to mark as unread');
+        else button.removeAttribute('aria-label');
         button.toggleAttribute('data-ready', true);
       };
       show(readLessons(storage));
       button.addEventListener('click', () => {
-        const read = setRead({ storage, id: lessonId, read: button.getAttribute('aria-pressed') !== 'true' });
+        const read = setRead({ storage, id: lessonId, read: !button.hasAttribute('data-read') });
         show(read);
         window.dispatchEvent(new CustomEvent(READ_CHANGE_EVENT, { detail: read }));
       });

@@ -1,16 +1,22 @@
 /* Page chrome: header, line rail, content column, links, tables, stop links.
    These rules are unlayered, so they beat Starlight's layered defaults. */
 
-/* Keyboard focus shows as a faint tint, never a ring. A mouse click shows nothing.
-   The tint sits in the utilities layer, so a selected state's own background still wins. */
+/* Keyboard focus shows as a tint, never a ring. A mouse click shows nothing.
+   The tint is an inset shadow, so it darkens any control's own background, filled or selected, and a
+   control's background shorthand cannot wipe it out. */
 :focus-visible {
   outline: none;
+  box-shadow: inset 0 0 0 100vmax var(--hbh-focus-tint);
 }
 
-@layer utilities {
-  :focus-visible {
-    background-color: color-mix(in srgb, var(--hbh-ink) 10%, transparent);
-  }
+:root {
+  --hbh-focus-tint: color-mix(in srgb, var(--hbh-ink) 14%, transparent);
+}
+
+/* On a filled button a dark tint would vanish into the fill, so focus lightens it instead. */
+.hbh-button:focus-visible,
+[data-slot='button'][data-variant='default']:focus-visible {
+  --hbh-focus-tint: color-mix(in srgb, var(--hbh-page) 28%, transparent);
 }
 
 /* Header */

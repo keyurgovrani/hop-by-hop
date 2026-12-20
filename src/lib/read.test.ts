@@ -1,8 +1,9 @@
+import _toPairs from 'lodash/toPairs';
 import { describe, expect, it } from 'vitest';
 import { READ_KEY, readLessons, setRead } from './read';
 
 const memoryStorage = (initial: Record<string, string> = {}) => {
-  const store = new Map(Object.entries(initial));
+  const store = new Map(_toPairs(initial));
   return {
     getItem: (key: string) => store.get(key) ?? null,
     setItem: (key: string, value: string) => void store.set(key, value),
@@ -59,9 +60,11 @@ describe('read lessons', () => {
     expect(readLessons(storage)).toEqual([]);
   });
 
-  it('drops the list that page loads used to write, without counting it as read', () => {
+  it('ignores the list that page loads used to write, and drops it on the first save', () => {
     const storage = memoryStorage({ 'hbh:visited': '["network/dns"]' });
     expect(readLessons(storage)).toEqual([]);
+    setRead({ storage, id: 'network/ip-addresses', read: true });
     expect(storage.getItem('hbh:visited')).toBeNull();
+    expect(readLessons(storage)).toEqual(['network/ip-addresses']);
   });
 });
