@@ -1,13 +1,13 @@
 import _sumBy from 'lodash/sumBy';
 
-// Advance widths of printable ASCII (space to ~) in Overpass at weight 600, in 1/100 em.
-// Measured in a browser with the real font. Weight 400 is about 2% narrower, so this errs wide.
+// Advance widths of printable ASCII (space to ~) in Geist at weight 600, in 1/100 em.
+// Measured in a browser with the real font. Weight 400 is about 4% narrower, so this errs wide.
 const ADVANCE = [
-  25, 29, 43, 70, 60, 86, 70, 23, 36, 36, 55, 64, 24, 41, 24, 51, 65, 39, 61,
-  60, 64, 61, 61, 53, 62, 61, 24, 24, 64, 64, 64, 51, 83, 70, 68, 64, 70, 62,
-  57, 68, 71, 29, 55, 69, 56, 81, 71, 72, 64, 73, 68, 61, 60, 70, 67, 85, 65,
-  67, 64, 39, 51, 39, 64, 49, 55, 55, 57, 53, 57, 55, 35, 57, 58, 27, 27, 55,
-  28, 87, 58, 56, 57, 57, 41, 48, 39, 58, 54, 74, 56, 56, 53, 38, 29, 38, 64,
+  24, 24, 38, 55, 66, 82, 68, 19, 31, 31, 42, 57, 22, 42, 22, 51, 68, 43, 64,
+  64, 64, 66, 62, 54, 64, 62, 31, 31, 55, 55, 55, 58, 94, 71, 70, 72, 71, 62,
+  60, 73, 72, 29, 62, 67, 59, 90, 75, 76, 66, 76, 69, 67, 58, 70, 71, 99, 66,
+  61, 58, 38, 49, 38, 45, 56, 27, 58, 62, 58, 62, 59, 43, 62, 60, 27, 31, 63,
+  30, 89, 60, 60, 62, 62, 41, 55, 43, 60, 58, 84, 63, 57, 57, 40, 28, 40, 52,
 ];
 const FALLBACK_ADVANCE = 60;
 

@@ -34,14 +34,14 @@ Each line is a folder under `src/content/docs/`. The line id is the folder name.
 
 | Id | Line name | Bullet | Day colour | Night colour |
 |---|---|---|---|---|
-| `network` | Network | N | `#0A6FD6` | `#4DA3FF` |
-| `containers` | Containers | C | `#00897B` | `#2CC5B5` |
-| `kubernetes` | Kubernetes | K | `#5B4BDB` | `#9B8CFF` |
-| `cloud` | Cloud | A | `#C96A00` | `#FFA940` |
-| `security` | Security | S | `#D62F3A` | `#FF6B72` |
-| `identity` | Identity | I | `#8A6A00` | `#E3B341` |
-| `delivery` | Delivery | D | `#23873A` | `#5CCB6B` |
-| `operations` | Operations | O | `#B5338A` | `#E56BBB` |
+| `network` | Network | N | `#087EA4` | `#58C4DC` |
+| `containers` | Containers | C | `#2E8C7C` | `#44AC99` |
+| `kubernetes` | Kubernetes | K | `#454C9C` | `#8891EC` |
+| `cloud` | Cloud | A | `#C76A15` | `#F0A055` |
+| `security` | Security | S | `#A6423A` | `#E0857F` |
+| `identity` | Identity | I | `#866A00` | `#E3C45C` |
+| `delivery` | Delivery | D | `#2E6B25` | `#8CC77C` |
+| `operations` | Operations | O | `#AE3F86` | `#E68BC8` |
 | `express` | Express route | X | ink, drawn as a double line | ink |
 
 Line metadata lives in one file, `src/data/lines.ts`: id, name, bullet letter, both colours, a one-sentence description and the map geometry. Adding a line means adding one entry there and one folder.
@@ -160,23 +160,27 @@ The foundation build ships a stub for each widget with its final name, so lesson
 
 ### Colour
 
-Day map: page `#FFFFFF`, panel `#EEF3F7`, ink `#0F2233`, muted ink `#51606F`, rule line `#D5DEE6`.
+The palette is react.dev's.
 
-Night map: page `#0D1722`, panel `#162432`, ink `#EAF1F7`, muted ink `#9FB0C0`, rule line `#2A3B4C`.
+Day map: page `#FFFFFF`, panel `#F6F7F9`, ink `#23272F`, muted ink `#404756`, rule line `#EBECF0`, accent `#087EA4`, code background `#EBECF0`.
 
-Line colours are in the Lines table. A lesson page uses only its own line colour as the accent. Other line colours appear only on the map and on interchange bullets.
+Night map: page `#23272F`, panel `#343A46`, ink `#F6F7F9`, muted ink `#BCC1CD`, rule line `#404756`, accent `#149ECA`, code background `#16181D`.
+
+Line colours are in the Lines table. The accent colours links, filled buttons and selected controls on every page. The label on a filled accent is the page colour, because white on `#149ECA` is only 3.1:1. A lesson page uses its own line colour for its rail, bullets and callout borders. Other line colours appear only on the map and on interchange bullets.
+
+`pnpm check:contrast` reads these values and checks the pairs the theme uses, at 4.5:1 for text and 3:1 for line colours, fills and control edges. Accent text belongs on the page colour only. On a panel it falls under 4.5:1.
 
 ### Type
 
-Overpass for all text and Overpass Mono for code, both self-hosted through Fontsource. `src/styles/fonts.css` declares the Overpass faces with metric overrides that centre text in buttons. Replacing the font means replacing that file. Overpass descends from highway signage lettering, which fits the map, and Red Hat publishes it.
+Geist sets headings, the header and every control. Spectral sets lesson prose, in 400, 400 italic and 600. JetBrains Mono sets code. All three are self-hosted through Fontsource, latin only, and declared in `src/styles/fonts.css`. Geist's ascent minus its descent equals its cap height, so text sits centred in buttons, inputs and badges with no metric overrides. A different font needs that measured again.
 
-Scale, in rem: 0.833, 1, 1.2, 1.44, 1.728, 2.074, 2.488. Body text is 1.0625rem with a line height of 1.65 and a measure of at most 72 characters. Headings use weight 700 with tight tracking. No all-caps labels.
+Scale, in rem: 0.833, 1, 1.2, 1.44, 1.728, 2.074, 2.488. Geist text is 1.0625rem with a line height of 1.65. Lesson prose is Spectral at 1.0625rem with a line height of 1.75 and a measure of at most 72 characters. Headings use weight 700 with tight tracking. No all-caps labels.
 
 ### Shapes
 
 - A station is a circle with a page-coloured fill and a thick line-coloured stroke. An interchange is a larger pill with a small bullet for each connected line.
 - A line bullet is a filled circle in the line colour holding the bullet letter.
-- Panels have a 4px radius and a 1px rule line border. No drop shadows. The map is flat.
+- Panels and controls have an 8px radius, and a panel has a 1px rule line border. Inline code has a 4px radius. No drop shadows. The map is flat.
 - Lines on the map run horizontal, vertical or at 45 degrees, with rounded joins.
 
 ### Layout

@@ -547,8 +547,8 @@ export function layoutFlow({
   const boundaryLabelBox = (rect: { label: string; x: number; y: number }): Box => ({
     left: rect.x + BOUNDARY_LABEL_INSET,
     right: rect.x + BOUNDARY_LABEL_INSET + textWidth({ text: rect.label, size: BOUNDARY_LABEL_SIZE }),
-    top: rect.y + 4,
-    bottom: rect.y + 19,
+    top: rect.y + 5,
+    bottom: rect.y + 20,
   });
   const boxOf = (rect: { x: number; y: number; width: number; height: number }): Box => ({
     left: rect.x,

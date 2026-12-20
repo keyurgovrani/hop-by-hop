@@ -19,35 +19,37 @@
   --card-foreground: var(--hbh-ink);
   --popover: var(--hbh-panel);
   --popover-foreground: var(--hbh-ink);
-  /* The current line's colour, nudged toward ink so its text keeps 4.5:1 in both themes. */
-  --primary: color-mix(in srgb, var(--hbh-line) 85%, var(--hbh-ink));
-  --primary-foreground: var(--hbh-page);
+  --primary: var(--hbh-accent);
+  --primary-foreground: var(--hbh-on-accent);
   --secondary: var(--hbh-panel);
   --secondary-foreground: var(--hbh-ink);
   --muted: var(--hbh-panel);
   --muted-foreground: var(--hbh-muted);
-  --accent: var(--hbh-line-wash);
+  --accent: var(--hbh-accent-wash);
   --accent-foreground: var(--hbh-ink);
-  --destructive: var(--hbh-line-security);
+  /* Error text sits on panels, so it takes the same 25% ink mix as --hbh-line-text. */
+  --destructive: color-mix(in srgb, var(--hbh-line-security) 75%, var(--hbh-ink));
   --border: var(--hbh-rule);
-  /* Form controls need a 3:1 edge, which the hairline rule does not give. */
-  --input: color-mix(in srgb, var(--hbh-ink) 45%, var(--hbh-panel));
-  --ring: var(--hbh-line-text);
+  --input: var(--hbh-control-edge);
+  --ring: var(--hbh-accent);
   --radius: var(--hbh-radius);
 }
 
 @theme inline {
   --font-sans: var(--hbh-font);
+  --font-serif: var(--hbh-font-prose);
   --font-mono: var(--hbh-font-mono);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-code: var(--hbh-code);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--hbh-accent-hover);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);

@@ -1,32 +1,48 @@
-/* The transit-map theme. Everything else in src/styles/ reads these tokens.
+/* The transit-map theme, in react.dev's colours. Everything else in src/styles/ reads these tokens.
    Starlight starts dark, so :root is the night map and data-theme="light" is the day map. */
 
 :root {
-  --hbh-page: #0d1722;
-  --hbh-panel: #162432;
-  --hbh-ink: #eaf1f7;
-  --hbh-muted: #9fb0c0;
-  --hbh-rule: #2a3b4c;
+  --hbh-page: #23272f;
+  --hbh-panel: #343a46;
+  --hbh-ink: #f6f7f9;
+  --hbh-muted: #bcc1cd;
+  --hbh-rule: #404756;
+  --hbh-accent: #149eca;
+  --hbh-code: #16181d;
 }
 
 :root[data-theme='light'] {
   --hbh-page: #ffffff;
-  --hbh-panel: #eef3f7;
-  --hbh-ink: #0f2233;
-  --hbh-muted: #51606f;
-  --hbh-rule: #d5dee6;
+  --hbh-panel: #f6f7f9;
+  --hbh-ink: #23272f;
+  --hbh-muted: #404756;
+  --hbh-rule: #ebecf0;
+  --hbh-accent: #087ea4;
+  --hbh-code: #ebecf0;
 }
 
 :root {
   /* The Head override sets --hbh-line-current on lesson pages. Other pages use ink. */
   --hbh-line: var(--hbh-line-current, var(--hbh-ink));
-  /* Line colours as text. Mixing in 20% ink keeps every line at 4.5:1 or better on the page and panel. */
-  --hbh-line-text: color-mix(in srgb, var(--hbh-line) 80%, var(--hbh-ink));
+  /* The edge of a control. A rule line is too faint to find a button by, so this one is 3:1 on the page and panel. */
+  --hbh-control-edge: color-mix(in srgb, var(--hbh-muted) 60%, var(--hbh-rule));
+  /* Line colours as text. Mixing in 25% ink keeps every line at 4.5:1 or better on the page, panel and wash. */
+  --hbh-line-text: color-mix(in srgb, var(--hbh-line) 75%, var(--hbh-ink));
   --hbh-line-wash: color-mix(in srgb, var(--hbh-line) 12%, var(--hbh-page));
 
-  --hbh-font: 'Overpass Variable', system-ui, sans-serif;
-  --hbh-font-mono: 'Overpass Mono Variable', ui-monospace, monospace;
-  --hbh-radius: 4px;
+  /* Links, filled buttons and selected controls use the site accent on every page. A line colour
+     only paints its own map line, bullets and rail. The label on a filled accent is the page colour.
+     White on the dark accent #149eca is 3.1:1, and the dark page colour is 4.8:1. */
+  --hbh-on-accent: var(--hbh-page);
+  --hbh-accent-wash: color-mix(in srgb, var(--hbh-accent) 12%, var(--hbh-page));
+  --hbh-accent-hover: color-mix(in srgb, var(--hbh-accent) 88%, var(--hbh-ink));
+
+  --hbh-font: 'Geist', system-ui, sans-serif;
+  --hbh-font-prose: 'Spectral', Georgia, serif;
+  --hbh-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* Spectral reads small and dense, so its lines sit 0.1 further apart than the sans. */
+  --hbh-prose-leading: 1.75;
+  --hbh-radius: 8px;
 
   /* Type scale in rem. */
   --hbh-step-0: 0.833rem;
@@ -51,18 +67,18 @@
   --sl-color-gray-7: var(--hbh-panel);
   --sl-color-black: var(--hbh-page);
 
-  --sl-color-accent-low: var(--hbh-line-wash);
-  --sl-color-accent: var(--hbh-line);
-  --sl-color-accent-high: var(--hbh-line-text);
+  --sl-color-accent-low: var(--hbh-accent-wash);
+  --sl-color-accent: var(--hbh-accent);
+  --sl-color-accent-high: var(--hbh-accent);
 
   --sl-color-text: var(--hbh-ink);
-  --sl-color-text-accent: var(--hbh-line-text);
-  --sl-color-text-invert: var(--hbh-page);
+  --sl-color-text-accent: var(--hbh-accent);
+  --sl-color-text-invert: var(--hbh-on-accent);
   --sl-color-bg: var(--hbh-page);
   --sl-color-bg-nav: var(--hbh-page);
   --sl-color-bg-sidebar: var(--hbh-page);
-  --sl-color-bg-inline-code: var(--hbh-panel);
-  --sl-color-bg-accent: var(--hbh-line);
+  --sl-color-bg-inline-code: var(--hbh-code);
+  --sl-color-bg-accent: var(--hbh-accent);
   --sl-color-hairline: var(--hbh-rule);
   --sl-color-hairline-light: var(--hbh-rule);
   --sl-color-hairline-shade: var(--hbh-rule);
@@ -126,7 +142,7 @@
   width: 1.75rem;
   height: 1.75rem;
   border-radius: 50%;
-  /* Same 20% ink mix as --hbh-line-text, so the letter stays at 4.5:1 or better. */
+  /* A 20% ink mix keeps the letter at 4.5:1 or better. */
   background: color-mix(in srgb, var(--bullet, var(--hbh-ink)) 80%, var(--hbh-ink));
   color: var(--hbh-page);
   font-size: var(--hbh-step-0);

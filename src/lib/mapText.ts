@@ -1,7 +1,7 @@
 import _sumBy from 'lodash/sumBy';
 import _maxBy from 'lodash/maxBy';
 
-// Overpass is not available at build time, so label widths are estimated from character classes.
+// Geist is not available at build time, so label widths are estimated from character classes.
 const NARROW = new Set("iljtfrI.,:;!|'() /-");
 const WIDE = new Set('mwMW');
 

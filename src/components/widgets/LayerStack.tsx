@@ -90,7 +90,7 @@ function Detail({ layer }: { layer: StackLayer }) {
         <h5 className="mb-1.5 text-sm text-muted-foreground">Tools that show this layer</h5>
         <ul className="flex list-none flex-wrap gap-1.5">
           {_map(layer.tools, (tool) => (
-            <li key={tool} className="rounded-sm bg-background px-2 py-0.5 font-mono text-sm">
+            <li key={tool} className="rounded-sm bg-code px-2 py-0.5 font-mono text-sm">
               {tool}
             </li>
           ))}

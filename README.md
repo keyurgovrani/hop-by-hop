@@ -128,7 +128,7 @@ A line is a topic with its own colour, a folder of lessons and a track on the ho
    ```
 
    - `bullet` is one letter that no other line uses. Cloud has `A` because Containers has `C`.
-   - `colour` needs a day and a night hex. `--hbh-line-<id>` is generated from them, so no CSS changes. Pick colours whose text stays at 4.5:1 on the page and panel after the 20% ink mix in `src/styles/theme.css`.
+   - `colour` needs a day and a night hex. `--hbh-line-<id>` is generated from them, so no CSS changes. Pick colours whose text stays at 4.5:1 on the page and panel after the 25% ink mix in `src/styles/theme.css`.
    - `style` is `'single'`. Only the express line is `'double'`, and the map treats it as the trunk.
    - `geometry.waypoints` is the line's track on the home map, in map units. The map is `MAP_WIDTH` (1360) wide and grows downward to fit. The coordinates above are placeholders. The nine existing lines fill the map, so expect to give the new line its own row below the others, or to move a neighbour, and judge the result on `/`.
 3. Draw the track with the rules that `src/lib/mapLayout.ts` and `src/lib/mapLayout.test.ts` enforce.

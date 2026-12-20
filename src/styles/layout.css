@@ -13,10 +13,12 @@
   --hbh-focus-tint: color-mix(in srgb, var(--hbh-ink) 14%, transparent);
 }
 
-/* On a filled button a dark tint would vanish into the fill, so focus lightens it instead. */
+/* A filled button's label is the page colour, so focus moves the fill toward the ink colour,
+   which keeps the label at 4.5:1 or more (pnpm check:contrast). */
 .hbh-button:focus-visible,
+.hbh-read-button:not([data-read]):focus-visible,
 [data-slot='button'][data-variant='default']:focus-visible {
-  --hbh-focus-tint: color-mix(in srgb, var(--hbh-page) 28%, transparent);
+  --hbh-focus-tint: color-mix(in srgb, var(--hbh-ink) 24%, transparent);
 }
 
 /* Header */
@@ -37,8 +39,21 @@ button[data-open-modal],
   border-radius: var(--hbh-radius);
 }
 
+button[data-open-modal] {
+  border-color: var(--hbh-control-edge);
+}
+
+button[data-open-modal]:hover {
+  border-color: var(--hbh-ink);
+}
+
+/* The keycaps in the search button are code. */
+button[data-open-modal] kbd {
+  font-family: var(--hbh-font-mono);
+}
+
 .sl-menu-button {
-  border: 1px solid var(--hbh-rule);
+  border: 1px solid var(--hbh-control-edge);
   background: var(--hbh-page);
   color: var(--hbh-ink);
 }
@@ -213,7 +228,7 @@ button[data-open-modal],
   align-items: center;
   min-height: 2.5rem;
   padding: 0.375rem 0.75rem;
-  border: 1px solid var(--hbh-rule);
+  border: 1px solid var(--hbh-control-edge);
   border-radius: var(--hbh-radius);
   color: var(--hbh-ink);
   font-size: var(--hbh-step-0);
@@ -273,6 +288,22 @@ button[data-open-modal],
   max-width: 72ch;
 }
 
+/* Lesson prose is the serif. Headings, controls, status lines and tooltips stay sans, and code stays mono.
+   The home page is a landing page, not a lesson, so it stays sans. */
+.sl-markdown-content :is(p, li, blockquote):not(:where(.not-content *, .hbh-home *, .hbh-hint)),
+.hbh-terms dd,
+.hbh-glossary-entry dd,
+.hbh-frontend-terms-body,
+.hbh-cs-look,
+.hbh-figure figcaption {
+  font-family: var(--hbh-font-prose);
+  line-height: var(--hbh-prose-leading);
+}
+
+.starlight-aside__title {
+  font-family: var(--hbh-font);
+}
+
 .sl-markdown-content h2:not(:where(.not-content *)) {
   margin-top: 2.5rem;
 }
@@ -285,8 +316,16 @@ button[data-open-modal],
 }
 
 .sl-markdown-content code:not(:where(.not-content *)) {
-  border-radius: 3px;
+  border-radius: 4px;
   padding: 0.0625rem 0.3rem;
+}
+
+/* Code blocks sit on the code colour. Starlight's theme sets these three frame colours
+   at theme level, where config overrides can't reach, so a frame resets them here. */
+.expressive-code .frame {
+  --ec-frm-edBg: var(--hbh-code);
+  --ec-frm-trmBg: var(--hbh-code);
+  --ec-frm-edActTabBg: var(--hbh-code);
 }
 
 .sl-markdown-content blockquote:not(:where(.not-content *)) {
@@ -452,7 +491,7 @@ button[data-open-modal],
     align-items: center;
     justify-content: center;
     min-height: 2.5rem;
-    border: 1px solid var(--hbh-rule);
+    border: 1px solid var(--hbh-control-edge);
     border-radius: var(--hbh-radius);
     color: var(--hbh-ink);
     font-weight: 600;

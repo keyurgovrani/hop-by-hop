@@ -22,7 +22,6 @@ export default defineConfig({
         // Tailwind first, so its layer order is declared before Starlight's own layers.
         './src/styles/tailwind.css',
         './src/styles/fonts.css',
-        '@fontsource-variable/overpass-mono/index.css',
         './src/styles/theme.css',
         './src/styles/layout.css',
         './src/styles/lesson.css',
@@ -38,10 +37,15 @@ export default defineConfig({
       },
       expressiveCode: {
         styleOverrides: {
-          borderRadius: '4px',
-          codeFontFamily: "'Overpass Mono Variable', ui-monospace, monospace",
-          uiFontFamily: "'Overpass Variable', system-ui, sans-serif",
-          frames: { shadowColor: 'transparent' },
+          borderRadius: '8px',
+          codeFontFamily: 'var(--hbh-font-mono)',
+          uiFontFamily: 'var(--hbh-font)',
+          codeBackground: 'var(--hbh-code)',
+          frames: {
+            shadowColor: 'transparent',
+            editorTabBarBackground: 'var(--hbh-panel)',
+            terminalTitlebarBackground: 'var(--hbh-panel)',
+          },
         },
       },
     }),

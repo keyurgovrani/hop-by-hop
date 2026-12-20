@@ -15,7 +15,7 @@ function InlineText({ text }: { text: string }) {
     <>
       {_map(splitInlineCode(text), (part, index) =>
         part.code ? (
-          <code key={index} className="rounded-sm bg-background px-1 py-0.5 font-mono text-[0.9em]">
+          <code key={index} className="rounded-[4px] bg-code px-1 py-0.5 font-mono text-[0.9em]">
             {part.text}
           </code>
         ) : (
@@ -61,7 +61,7 @@ export default function Quiz({ questions, title = 'Check yourself' }: QuizProps)
         return (
           <div key={question.id} className="border-t py-4 first:border-t-0 first:pt-0">
             <fieldset className="min-w-0">
-              <legend className="mb-2 font-semibold">
+              <legend className="mb-2 font-serif font-semibold">
                 {questionIndex + 1}. <InlineText text={question.question} />
               </legend>
               <RadioGroup

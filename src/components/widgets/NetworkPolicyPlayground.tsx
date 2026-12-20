@@ -89,7 +89,7 @@ function PodPicker({ title, direction, value, policies, onChange }: PodPickerPro
                   >
                     <span className="flex flex-wrap items-baseline justify-between gap-x-3">
                       <span className="font-semibold">{pod.name}</span>
-                      <span className="font-mono text-xs break-all opacity-85">{labelsOf(pod)}</span>
+                      <span className="font-mono text-xs break-all">{labelsOf(pod)}</span>
                     </span>
                     <span className="text-xs">
                       {direction.toLowerCase()} {limited ? 'limited by a policy' : 'open'}

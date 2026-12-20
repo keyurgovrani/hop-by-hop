@@ -15,7 +15,7 @@ export function ManifestView({ fileName, yaml, className }: ManifestViewProps) {
         role="region"
         tabIndex={0}
         aria-label={`${fileName} contents`}
-        className="overflow-x-auto rounded-b-md border bg-background p-3 font-mono text-sm leading-relaxed"
+        className="overflow-x-auto rounded-b-md border bg-code p-3 font-mono text-sm leading-relaxed"
       >
         <code>{yaml}</code>
       </pre>

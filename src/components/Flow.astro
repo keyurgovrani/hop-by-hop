@@ -31,7 +31,7 @@ const description = _map(edges, (edge) => `${edge.from} to ${edge.to}${edge.labe
         layout.boundaries.map((boundary) => (
           <g class="hbh-boundary-group">
             <rect class="hbh-boundary" data-label={boundary.label} data-members={boundary.members.join(' ')} x={boundary.x} y={boundary.y} width={boundary.width} height={boundary.height} rx="4" />
-            <text class="hbh-boundary-label" x={boundary.x + 10} y={boundary.y + 16}>
+            <text class="hbh-boundary-label" x={boundary.x + 10} y={boundary.y + 17}>
               {boundary.label}
             </text>
           </g>

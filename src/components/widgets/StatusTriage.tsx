@@ -135,7 +135,7 @@ export default function StatusTriage() {
             </div>
             <div>
               <h4 className="mb-1.5 text-base font-bold">First command to run</h4>
-              <pre className="overflow-x-auto rounded-sm border bg-background px-3 py-2 font-mono text-sm wrap-break-word whitespace-pre-wrap">
+              <pre className="overflow-x-auto rounded-sm border bg-code px-3 py-2 font-mono text-sm wrap-break-word whitespace-pre-wrap">
                 <code>{symptom.command.run}</code>
               </pre>
               <p className="mt-1.5 leading-snug">{symptom.command.read}</p>

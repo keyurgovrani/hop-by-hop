@@ -15,8 +15,8 @@
 .hbh-cs-lede code,
 .hbh-cs-look code {
   padding: 0.0625rem 0.3rem;
-  border-radius: 3px;
-  background: var(--hbh-panel);
+  border-radius: 4px;
+  background: var(--hbh-code);
   font-family: var(--hbh-font-mono);
   font-size: 0.9em;
 }
@@ -31,7 +31,7 @@
   width: 100%;
   max-width: 28rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--hbh-rule);
+  border: 1px solid var(--hbh-control-edge);
   border-radius: var(--hbh-radius);
   background: var(--hbh-page);
   color: var(--hbh-ink);
@@ -116,7 +116,7 @@
   overflow-x: auto;
   border: 1px solid var(--hbh-rule);
   border-radius: var(--hbh-radius);
-  background: var(--hbh-panel);
+  background: var(--hbh-code);
   color: var(--hbh-ink);
 }
 
@@ -131,7 +131,7 @@
   flex: none;
   min-width: 5.5rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--hbh-rule);
+  border: 1px solid var(--hbh-control-edge);
   border-radius: var(--hbh-radius);
   background: var(--hbh-page);
   color: var(--hbh-ink);

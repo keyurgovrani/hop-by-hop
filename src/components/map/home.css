@@ -20,7 +20,7 @@
   margin-bottom: 1rem;
   padding: 0.5rem 0.75rem;
   border: 2px solid var(--hbh-ink);
-  border-radius: 4px;
+  border-radius: var(--hbh-radius);
   background: var(--hbh-page);
   color: var(--hbh-ink);
 }

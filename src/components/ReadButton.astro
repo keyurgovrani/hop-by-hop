@@ -26,10 +26,10 @@ const { id } = Astro.props;
     gap: 0.5rem;
     min-height: 2.75rem;
     padding: 0.5rem 1rem;
-    border: 1px solid var(--hbh-rule);
+    border: 1px solid var(--hbh-accent);
     border-radius: var(--hbh-radius);
-    background: var(--hbh-page);
-    color: var(--hbh-ink);
+    background: var(--hbh-accent);
+    color: var(--hbh-on-accent);
     font: inherit;
     font-size: var(--hbh-step-1);
     font-weight: 600;
@@ -42,19 +42,23 @@ const { id } = Astro.props;
     visibility: visible;
   }
 
-  .hbh-read-button:is(:hover, :focus-visible) {
-    border-color: var(--hbh-line-text);
+  /* An unread lesson gets the filled call to action. Once read, the button steps back to a wash. */
+  .hbh-read-button:not([data-read]):hover {
+    background: var(--hbh-accent-hover);
   }
 
   .hbh-read-button[data-read] {
-    border-color: var(--hbh-line-text);
-    background: var(--hbh-line-wash);
-    color: var(--hbh-line-text);
+    background: var(--hbh-accent-wash);
+    color: var(--hbh-ink);
+  }
+
+  .hbh-read-button[data-read]:hover {
+    background: color-mix(in srgb, var(--hbh-accent) 20%, var(--hbh-page));
   }
 
   .hbh-read-button svg {
     fill: none;
-    stroke: currentColor;
+    stroke: var(--hbh-accent);
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;

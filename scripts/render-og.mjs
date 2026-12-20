@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Renders public/og.png, the 1200 by 630 link preview image, from an HTML page drawn here.
-// It uses the day palette, the Overpass font from node_modules and the line colours in src/data/lines.ts.
+// It uses the day palette, the Geist font from node_modules and the line colours in src/data/lines.ts.
 //
 // Usage: node scripts/render-og.mjs [--out public/og.png] [--html /tmp/og.html]
 // Playwright comes from the repo's node_modules, PLAYWRIGHT_CORE, or the global @playwright/cli install.
@@ -18,8 +18,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WIDTH = 1200;
 const HEIGHT = 630;
 const PAGE = '#ffffff';
-const INK = '#0f2233';
-const MUTED = '#51606f';
+const INK = '#23272f';
+const MUTED = '#404756';
 
 function readFlags(argv) {
   const flags = {};
@@ -138,10 +138,10 @@ function mapSvg(lines) {
 
 function page({ lines, fontData }) {
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:'Overpass';src:url(data:font/woff2;base64,${fontData}) format('woff2');font-weight:100 900}
-html,body{margin:0;width:${WIDTH}px;height:${HEIGHT}px;background:${PAGE};font-family:'Overpass',sans-serif;color:${INK};overflow:hidden}
+@font-face{font-family:'Geist';src:url(data:font/woff2;base64,${fontData}) format('woff2');font-weight:100 900}
+html,body{margin:0;width:${WIDTH}px;height:${HEIGHT}px;background:${PAGE};font-family:'Geist',sans-serif;color:${INK};overflow:hidden}
 .stage{position:relative;width:${WIDTH}px;height:${HEIGHT}px}
-h1{position:absolute;left:72px;top:60px;margin:0;font-size:112px;line-height:1.05;font-weight:800;letter-spacing:-2px}
+h1{position:absolute;left:72px;top:60px;margin:0;font-size:112px;line-height:1.05;font-weight:700;letter-spacing:-2px}
 p{position:absolute;left:72px;top:196px;width:820px;margin:0;font-size:44px;line-height:1.2;font-weight:500;color:${MUTED}}
 </style></head><body><div class="stage"><h1>Hop by Hop</h1><p>Follow one request from your browser to a pod, and back.</p>${mapSvg(lines)}</div></body></html>`;
 }
@@ -149,7 +149,7 @@ p{position:absolute;left:72px;top:196px;width:820px;margin:0;font-size:44px;line
 async function main() {
   const flags = readFlags(process.argv.slice(2));
   const out = path.resolve(ROOT, flags.out ?? 'public/og.png');
-  const fontFile = path.join(ROOT, 'node_modules/@fontsource-variable/overpass/files/overpass-latin-wght-normal.woff2');
+  const fontFile = path.join(ROOT, 'node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2');
   const html = page({ lines: await loadLines(), fontData: readFileSync(fontFile).toString('base64') });
   if (flags.html) writeFileSync(flags.html, html);
 

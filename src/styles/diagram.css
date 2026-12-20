@@ -15,10 +15,10 @@
     linear-gradient(to left, color-mix(in srgb, var(--hbh-ink) 22%, transparent), transparent) right center / 0.75rem 100% no-repeat scroll;
 }
 
-/* A diagram wider than the text column may run past it, by up to 16rem, when the screen has room. */
+/* A diagram wider than the text column may run past it, by up to 18rem, when the screen has room. */
 @media (min-width: 90rem) {
   .hbh-figure {
-    margin-inline-end: calc(-1 * clamp(0px, var(--natural, 0px) - 100%, 16rem));
+    margin-inline-end: calc(-1 * clamp(0px, var(--natural, 0px) - 100%, 18rem));
   }
 }
 
@@ -35,7 +35,8 @@
   max-width: 72ch;
   margin-top: 0.5rem;
   color: var(--hbh-muted);
-  font-size: var(--hbh-step-0);
+  /* Spectral has a smaller x-height than Geist, so a caption needs 1px more to read as the same size. */
+  font-size: calc(var(--hbh-step-0) + 1px);
 }
 
 .hbh-sprite {
