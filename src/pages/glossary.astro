@@ -21,16 +21,19 @@ const groups = groupByLetter(withLessons);
 
 <StarlightPage frontmatter={{ title: 'Glossary', description: 'Every term the lessons define, in one list.' }} hasSidebar={false}>
   <div class="hbh-glossary">
-    <!-- The filter needs the script below, so it stays hidden when JavaScript is off. -->
-    <div id="glossary-filter-box" hidden>
-      <label for="glossary-filter">Filter terms</label>
-      <input id="glossary-filter" type="search" autocomplete="off" placeholder="Try NAT, 502 or subnet" />
-    </div>
-    <p class="hbh-hint" id="glossary-status" role="status">{entries.length} terms</p>
+    <!-- Sticks under the site header, so the filter and letters stay in reach on a long scroll. -->
+    <div class="hbh-glossary-bar" id="glossary-bar">
+      <!-- The filter needs the script below, so it stays hidden when JavaScript is off. -->
+      <div id="glossary-filter-box" hidden>
+        <label for="glossary-filter">Filter terms</label>
+        <input id="glossary-filter" type="search" autocomplete="off" placeholder="Try NAT, 502 or subnet" />
+      </div>
+      <p class="hbh-hint" id="glossary-status" role="status">{entries.length} terms</p>
 
-    <nav class="hbh-letters" aria-label="Jump to letter">
-      {groups.map((group) => <a href={`#letter-${group.letter === '#' ? 'other' : group.letter}`}>{group.letter}</a>)}
-    </nav>
+      <nav class="hbh-letters" aria-label="Jump to letter">
+        {groups.map((group) => <a href={`#letter-${group.letter === '#' ? 'other' : group.letter}`}>{group.letter}</a>)}
+      </nav>
+    </div>
 
     {
       groups.map((group) => (
@@ -77,9 +80,19 @@ const groups = groupByLetter(withLessons);
     const status = document.querySelector<HTMLElement>('#glossary-status');
     const entries = [...document.querySelectorAll<HTMLElement>('[data-glossary-entry]')];
     const groups = [...document.querySelectorAll<HTMLElement>('[data-glossary-group]')];
+    const glossary = document.querySelector<HTMLElement>('.hbh-glossary');
+    const bar = document.querySelector<HTMLElement>('#glossary-bar');
     document.querySelector<HTMLElement>('#glossary-filter-box')?.removeAttribute('hidden');
 
+    // The bar's height changes with the screen width. Letter and term links read it so they land below the bar.
+    if (bar && glossary) {
+      new ResizeObserver(() => glossary.style.setProperty('--hbh-glossary-bar', `${bar.offsetHeight}px`)).observe(bar);
+    }
+
     input?.addEventListener('input', () => {
+      // Filtering from far down the page would leave the matches above the screen, so go back to the list's top.
+      const isStuck = glossary && glossary.getBoundingClientRect().top < 0;
+      if (isStuck) glossary.scrollIntoView({ block: 'start' });
       _forEach(entries, (entry) => {
         entry.hidden = !matchesQuery({
           item: { id: entry.id, term: entry.dataset.term ?? '', short: entry.dataset.short ?? '' },
@@ -96,6 +109,61 @@ const groups = groupByLetter(withLessons);
 </StarlightPage>
 
 <style>
+  .hbh-glossary-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    position: sticky;
+    top: var(--sl-nav-height);
+    z-index: 2;
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--hbh-rule);
+    background: var(--hbh-page);
+  }
+
+  /* Label, box and term count share one row, so the bar takes little of the screen. */
+  #glossary-filter-box:not([hidden]) {
+    display: flex;
+    flex: 1 1 24rem;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: 34rem;
+  }
+
+  #glossary-filter-box label {
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .hbh-glossary-bar .hbh-hint {
+    margin: 0;
+  }
+
+  .hbh-glossary-bar .hbh-letters {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  /* Starlight already pads scroll targets for its header. This adds the bar, so links land below it. */
+  .hbh-glossary-group h2,
+  .hbh-glossary-entry {
+    scroll-margin-top: var(--hbh-glossary-bar, 7rem);
+  }
+
+  /* On a phone the letters scroll sideways in one row, so the bar stays short. */
+  @media (max-width: 40rem) {
+    .hbh-glossary-bar .hbh-letters {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-bottom: 0.25rem;
+    }
+
+    .hbh-glossary-bar .hbh-letters a {
+      flex: none;
+    }
+  }
+
   /* The left stripe is the colour of the line whose lesson teaches the term. */
   .hbh-glossary-entry {
     padding-left: 0.75rem;
