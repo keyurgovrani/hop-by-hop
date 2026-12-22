@@ -1,0 +1,394 @@
+---
+title: Caddy and automatic HTTPS
+description: A web server that gets its own certificates, and how to write the rules that decide where each request goes.
+sidebar:
+  order: 18
+interchange: [containers]
+---
+
+import FrontendTerms from '@components/FrontendTerms.astro';
+import Term from '@components/Term.astro';
+import Terms from '@components/Terms.astro';
+import Flow from '@components/Flow.astro';
+import Sequence from '@components/Sequence.tsx';
+import Quiz from '@components/Quiz.tsx';
+
+<Term id="caddy">Caddy</Term> is a web server and <Term id="reverse-proxy">reverse proxy</Term>, the same kind of tool as [nginx](/network/nginx/). It differs in one big way. Give it a domain name and it gets an HTTPS certificate, renews it and redirects HTTP to HTTPS without being asked. Caddy calls this <Term id="automatic-https">automatic HTTPS</Term>. You meet it in side projects, self-hosted tools and Compose files, where it sits in front of an app and handles HTTPS for it.
+
+<FrontendTerms to="the routes in a router">
+  A React Router config lists paths and says which component each one renders. A Caddy config lists paths and says what each one does, such as serve a file, call the API or refuse. A more specific path wins over a general one in both.
+
+  **Where it stops being true.** A client-side router runs in the browser, so a visitor can skip it by calling the API directly. Caddy runs on the server and sees every request sent to it. Caddy also sorts your rules before it runs them, so the order you typed is often not the order that runs.
+</FrontendTerms>
+
+## How it works
+
+Caddy reads a file called a <Term id="caddyfile">Caddyfile</Term>. This one puts HTTPS in front of a frontend dev server and an API on your laptop.
+
+```text title="Caddyfile"
+localhost {
+	reverse_proxy /api/* localhost:8080
+	reverse_proxy localhost:5173
+}
+```
+
+The first line is the site's address, and the braces hold its <Term id="caddy-site-block">site block</Term>. Each line inside starts with a directive, which is an instruction such as `reverse_proxy`. `/api/*` is a <Term id="request-matcher">request matcher</Term>, a condition that limits the directive to some requests. A directive without a matcher applies to every request.
+
+To try it on a Mac, run `brew install caddy`, save the file as `Caddyfile`, run `caddy run` in the same folder and open `https://localhost`. The first run may ask for your password, so it can make your machine trust its certificate.
+
+### The shop on a server
+
+Here is the job from the [nginx lesson](/network/nginx/), written for Caddy. It serves the built frontend, sends `/api/` to two servers and keeps outsiders away from the admin API.
+
+```text title="/etc/caddy/Caddyfile"
+www.shop.example.com {
+	redir https://shop.example.com{uri} permanent
+}
+
+shop.example.com {
+	root /var/www/shop-web/dist
+	log
+
+	redir /basket /cart permanent
+
+	handle /api/* {
+		@outside {
+			path /api/admin /api/admin/*
+			not remote_ip 10.0.0.0/16
+		}
+		respond @outside 403
+
+		reverse_proxy 10.0.2.15:8080 10.0.2.16:8080 {
+			lb_policy least_conn
+			health_uri /healthz
+			health_interval 10s
+		}
+	}
+
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+}
+```
+
+There are no certificate paths, no port 443 and no HTTP redirect block, because the hostname alone turns those on. There are no header lines either. `reverse_proxy` passes `Host` through and sets <Term id="x-forwarded-for">`X-Forwarded-For`</Term>, `X-Forwarded-Proto` and `X-Forwarded-Host` by itself. By default it throws away any values the client sent for those three.
+
+Words in braces, such as `{uri}` and `{path}`, are placeholders. Caddy fills them in for each request. `{uri}` is the path plus the query string.
+
+<Flow
+  title="How one request finds its rule"
+  caption="Caddy picks the site by hostname, then runs the first handle block that matches. The address check runs inside the /api/* block."
+  nodes={[
+    { id: 'browser', label: 'Browser', detail: 'shop.example.com' },
+    { id: 'site', label: 'Site block', detail: 'shop.example.com', highlight: true },
+    { id: 'api', label: 'handle /api/*', detail: 'the API' },
+    { id: 'rest', label: 'handle', detail: 'everything else' },
+    { id: 'deny', label: '403', detail: 'admin, from outside' },
+    { id: 'backend', label: 'shop-api', detail: 'port 8080, two servers' },
+    { id: 'files', label: 'shop-web build', detail: 'file or index.html' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'site', label: 'HTTPS' },
+    { from: 'site', to: 'api' },
+    { from: 'site', to: 'rest' },
+    { from: 'api', to: 'deny' },
+    { from: 'api', to: 'backend' },
+    { from: 'rest', to: 'files' },
+  ]}
+/>
+
+### Matchers say which requests
+
+A matcher comes right after the directive name. A path can go there directly. Any other condition needs a name that starts with `@`, defined in the same site block.
+
+| You write | It matches |
+|---|---|
+| `/api/*` | Paths that start with `/api/`. It does not match `/api` itself |
+| `/cart` | Only `/cart`. A path without `*` is an exact match |
+| `@assets path *.js *.css` | Either ending. Several values on one line mean "or" |
+| `@write method POST PUT` | Requests that use either method |
+| `@beta header X-Beta true` | Requests that carry that header value |
+| `@office remote_ip 203.0.113.0/24` | Connections from that address range |
+| `@old path_regexp ^/v([0-9]+)/` | Paths that fit the regular expression. `{re.old.1}` holds the number |
+
+Put several conditions in a block and all of them must be true. `@outside` above means "an admin path, and not from `10.0.0.0/16`". `not` flips a condition. The admin rule lists both `/api/admin` and `/api/admin/*`, because the second one alone would miss the bare path.
+
+### Directives say what happens
+
+| You write | What it does |
+|---|---|
+| `handle /api/*` | Groups directives for some requests. Only the first `handle` that matches runs |
+| `handle_path /api/*` | The same, and it removes the matched prefix. The backend gets `/cart` for `/api/cart` |
+| `reverse_proxy 10.0.2.15:8080` | Sends the request to a backend |
+| `file_server` | Serves a file from the `root` folder |
+| `try_files {path} /index.html` | Switches to the first file in its list that exists. This is the fallback a single-page app needs |
+| `redir /basket /cart` | Tells the browser to go to another URL, with a 302 unless you add `permanent` |
+| `rewrite /old /new` | Changes the path inside Caddy. The browser never finds out |
+| `respond /health 200` | Answers with a fixed status and text |
+| `handle_errors 502 503` | Runs when Caddy itself hits one of these errors, for example to show a maintenance page. A 502 sent by the backend passes straight through |
+
+### Caddy sorts your rules
+
+Caddy does not run directives in the order you wrote them. It has a fixed order. Of the directives in the table, `redir` comes first, then `rewrite`, `try_files`, `handle` and `handle_path`, `respond`, `reverse_proxy` and last `file_server`. `handle_errors` is not in this order, because it runs only after an error. The order causes most surprises, and one of them is a security hole.
+
+```text title="Wrong. The 403 never runs"
+shop.example.com {
+	respond /api/admin/* 403
+
+	handle /api/* {
+		reverse_proxy 10.0.2.15:8080
+	}
+}
+```
+
+`handle` comes before `respond`. An admin request matches `handle /api/*`, goes to the backend and gets its answer there. The 403 is never reached, even though it is the first line. Put the rule inside the `handle` block, as the full config does. There `respond` sorts ahead of `reverse_proxy` and works.
+
+`try_files` has a similar trap. Written next to `reverse_proxy` with no `handle` around it, it runs first and turns `/api/cart` into `/index.html`. Your `fetch()` then gets HTML with a 200.
+
+Several `handle` blocks follow three rules.
+
+1. Blocks with a single path are sorted, and the longest path wins. `/api/admin/*` beats `/api/*` wherever you typed them.
+2. A block whose matcher is more than a single path, such as `@write`, stays where you typed it. Paths are not sorted across it, so `/api/*` above it can now hide `/api/admin/*` below it.
+3. A block with no matcher runs last and catches the rest.
+
+Three habits avoid all of this. Give each route its own `handle` block. Keep `try_files` and `respond` inside the block they belong to. Type the most specific block first. When you need your own order inside a block, `route` runs its lines exactly as written.
+
+### When something sits in front of Caddy
+
+`remote_ip` is the address that opened the connection. Behind a load balancer, that is the load balancer's address for every visitor. If it is inside `10.0.0.0/16`, the admin rule above lets everyone in. Fixing that takes two changes. First, tell Caddy which proxy to believe.
+
+```text title="At the top of the Caddyfile"
+{
+	servers {
+		trusted_proxies static 10.0.1.0/24
+		trusted_proxies_strict
+	}
+}
+```
+
+`10.0.1.0/24` stands for the load balancer's own subnet. Most load balancers add the caller's address to the right end of `X-Forwarded-For`. `trusted_proxies_strict` reads the header from that end. Without it, Caddy reads from the left, where a visitor can put any address they like.
+
+Second, change the admin rule to `client_ip`, with a range that leaves the load balancer out.
+
+```text title="Inside handle /api/*"
+@outside {
+	path /api/admin /api/admin/*
+	not client_ip 10.0.8.0/24
+}
+```
+
+`10.0.8.0/24` stands for your office or VPN subnet. A request with no `X-Forwarded-For` counts as coming from the load balancer itself, so a range that includes the load balancer lets it in.
+
+Three more things to check.
+
+- Trust a load balancer only if it writes `X-Forwarded-For`. One that only forwards TCP does not, and a visitor could then type any address into the header.
+- Caddy now passes the load balancer's `X-Forwarded` values on to the backend. The left end of `X-Forwarded-For` can still be an address the visitor typed, so the backend must not trust it.
+- If the load balancer handles HTTPS and calls Caddy over plain HTTP, start every site address with `http://`, the `www` one included. Otherwise Caddy redirects every request to HTTPS and the browser gives up.
+
+### Two backends, and one of them dies
+
+Given two servers, Caddy picks one at random unless `lb_policy` says otherwise. By default it does not notice a dead one and does not try the other, so some requests keep failing with a 502. nginx does try the next server by default.
+
+`health_uri` fixes that. Caddy calls the path on every server on a timer, here every 10 seconds, and skips the ones that do not answer with a 200. This is an active <Term id="health-check">health check</Term>, which open source nginx does not have. To cover the gap between checks, add `lb_try_duration 5s`, and Caddy keeps trying servers for up to 5 seconds.
+
+### Where the certificate comes from
+
+For a public name, Caddy asks a certificate authority such as Let's Encrypt, using <Term id="acme">ACME</Term>. The [TLS lesson](/network/tls-and-certificates/) explains certificates.
+
+<Sequence
+  client:visible
+  title="Caddy gets a certificate for shop.example.com"
+  caption="This is the HTTP challenge. Caddy may use another one that runs over port 443. If one fails, it tries the other."
+  actors={[
+    { id: 'caddy', label: 'Caddy' },
+    { id: 'ca', label: 'Let\'s Encrypt' },
+    { id: 'dns', label: 'DNS' },
+  ]}
+  messages={[
+    { from: 'caddy', to: 'ca', label: 'Certificate, please', note: 'Caddy finds a public hostname in the Caddyfile and has no certificate stored for it.' },
+    { from: 'ca', to: 'caddy', label: 'Prove you run it', note: 'The authority sends a token and asks Caddy to serve it under that hostname.' },
+    { from: 'ca', to: 'dns', label: 'Where is it?', note: 'The authority looks up the A and AAAA records. They must point at this server.' },
+    { from: 'ca', to: 'caddy', label: 'GET token, port 80', note: 'The request comes from the internet, so port 80 must be open to everyone.' },
+    { from: 'ca', to: 'caddy', label: 'Signed certificate', note: 'Caddy saves it to disk, starts using it and renews it before it expires.' },
+  ]}
+/>
+
+This works when four things are true. DNS points at the server, ports 80 and 443 are open to the internet, Caddy can listen on both, and its data folder survives a restart. `localhost` and internal names cannot get a public certificate, so Caddy signs those with its own private <Term id="certificate-authority">certificate authority</Term>. It tries to add that authority to your machine's <Term id="trust-store">trust store</Term>, the list of authorities your machine believes. A server the internet cannot reach can prove its name with a DNS record instead, which needs a Caddy plugin for your DNS provider.
+
+### Running it in Compose
+
+```yaml title="compose.yaml"
+services:
+  caddy:
+    image: caddy:2.11
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./conf:/etc/caddy
+      - ./dist:/var/www/shop-web/dist:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  shop-api:
+    build: ./shop-api
+
+volumes:
+  caddy_data:
+  caddy_config:
+```
+
+The Caddyfile goes in `conf/`, and the frontend build in `dist/`. The backend's address is its service name, `reverse_proxy shop-api:8080`, because `localhost` inside a container means that container. `shop-api` needs no `ports`, so nothing outside Docker's network reaches it directly. The `caddy_data` volume holds the certificates. The UDP line is for [HTTP/3](/network/http/), the HTTP version that runs over UDP.
+
+### Caddy or nginx
+
+| | Caddy | nginx |
+|---|---|---|
+| HTTPS certificates | Gets and renews them itself | You point it at files. A separate client or an extra module renews them |
+| Forwarded headers | Set for you | You write each `proxy_set_header` line |
+| Which rule wins | A fixed directive order, then the most specific path | The longest matching prefix, unless a regular expression matches |
+| One backend is down | Keeps using it until you turn on health checks or retries | Tries the next server |
+| Active health checks | Included | Only in the paid version |
+
+Pick Caddy when you run your own server and want HTTPS with little work. Stay with nginx when your team already has nginx configs and knows them. If a cloud load balancer already handles HTTPS, Caddy's main advantage is gone.
+
+## See it yourself
+
+Check the config first. This loads it without starting a server.
+
+```sh frame="terminal" title="Check the config"
+caddy validate --config /etc/caddy/Caddyfile
+```
+
+```text
+Valid configuration
+```
+
+The output is trimmed. A typo gives you the file and line instead, such as `Caddyfile:8: unrecognized directive: respnd`. A config can be valid and still route wrongly, so ask Caddy for the order it will use.
+
+```sh frame="terminal" title="See the sorted rules"
+caddy adapt --config /etc/caddy/Caddyfile --pretty
+```
+
+This prints the JSON that Caddy runs. Read the `routes` list from top to bottom. A 403 below your proxy route is the trap from earlier.
+
+Now load it. Requests in progress finish, and if the new config is broken Caddy keeps the old one. Open WebSockets are closed, so the page has to reconnect.
+
+```sh frame="terminal" title="Reload on a Linux server"
+sudo systemctl reload caddy
+```
+
+```sh frame="terminal" title="Reload in Compose"
+docker compose exec -w /etc/caddy caddy caddy reload
+```
+
+Test each rule from outside, the refused one included.
+
+```sh frame="terminal" title="Call the API, then the admin API"
+curl -i https://shop.example.com/api/cart
+curl -i https://shop.example.com/api/admin/users
+```
+
+```text
+HTTP/2 200
+content-type: application/json
+via: 1.1 Caddy
+
+HTTP/2 403
+server: Caddy
+```
+
+The output is trimmed. `via: 1.1 Caddy` means the answer came from the backend through Caddy. `server: Caddy` with no `via` means Caddy wrote the answer itself.
+
+Caddy writes its log as JSON, one object per line. On a Linux server installed from a package, read it with `journalctl`.
+
+```sh frame="terminal" title="Recent errors"
+sudo journalctl -u caddy --no-pager -n 200 | grep http.log.error
+```
+
+```text
+{"level":"error","logger":"http.log.error","msg":"dial tcp 10.0.2.15:8080: connect: connection refused","request":{"client_ip":"198.51.100.7","method":"GET","host":"shop.example.com","uri":"/api/cart"},"status":502}
+```
+
+The line is shortened. `msg` holds the cause. Here the machine answered, but no program listened on port 8080. Caddy logs its own 5xx failures here, unless a `handle_errors` block answers them. A 5xx that the backend sent does not appear here, so check the app's own log for those. A line for every request, 404s included, appears only when the site block has `log`.
+
+## When it breaks
+
+| What you see | What it usually means | What to check first |
+|---|---|---|
+| A blank `502` with `server: Caddy` | Caddy could not connect to the backend | `msg` in the log. `connection refused` means the app is down or on another port |
+| A `503` on every API call while the app works | Health checks failed on every server, so Caddy has none left to use | `no upstreams available` in the log, then whether the `health_uri` path returns 200 |
+| A blank `200` | No rule matched, and Caddy answers those with an empty page | Add a `handle` with no matcher to catch the rest |
+| `fetch()` gets HTML instead of JSON | `try_files` ran before the proxy | Move `try_files` inside the frontend's `handle` block, and keep the proxy in its own |
+| A blocked path still works | The rule sorts after the `handle` that answers | `caddy adapt --pretty`, then move the rule inside that `handle` |
+| "Too many redirects" in the browser | A load balancer handles HTTPS and calls Caddy over HTTP, and Caddy redirects to HTTPS each time | The site addresses. Start each one with `http://` |
+| A TLS error, and no page at all | Caddy has no certificate for that name | DNS records, then ports 80 and 443 from the internet, then the log |
+| New certificates after every deploy, then refusals from the authority | The data folder is not kept, so you hit a rate limit | The `caddy_data` volume on `/data` |
+
+## Words to know
+
+<Terms ids={['caddy', 'caddyfile', 'caddy-site-block', 'request-matcher', 'automatic-https', 'acme', 'certificate-authority', 'trust-store', 'health-check', 'reverse-proxy', 'x-forwarded-for', 'bad-gateway']} />
+
+<Quiz
+  client:visible
+  questions={[
+    {
+      id: 'respond-beside-handle',
+      question: 'A site block has `respond /api/admin/* 403` on its first line and `handle /api/* { reverse_proxy 10.0.2.15:8080 }` below it. What does a request for `/api/admin/users` get?',
+      options: [
+        '403, because the rule is on the first line',
+        '403, because `/api/admin/*` is the longer path',
+        'The answer from the backend, because `handle` runs before `respond`',
+        'An error when Caddy starts, because the paths overlap',
+      ],
+      answer: 2,
+      explanation: 'Caddy sorts directives by type first. `handle` comes before `respond`, so the proxy answers and the 403 never runs. Move the rule inside the `handle` block.',
+    },
+    {
+      id: 'handle-path',
+      question: 'Your backend has a route for `/cart`, and the browser calls `/api/cart`. Which block makes that work?',
+      options: [
+        '`handle_path /api/*` with `reverse_proxy` inside',
+        '`handle /api/*` with `reverse_proxy` inside',
+        '`redir /api/cart /cart`',
+        '`handle /api` with `reverse_proxy` inside',
+      ],
+      answer: 0,
+      explanation: '`handle_path` removes the matched `/api` prefix before it calls the backend. `handle` passes the path unchanged.',
+    },
+    {
+      id: 'no-certificate',
+      question: 'You add `shop.example.com` to the Caddyfile. DNS points at the server, but the cloud firewall allows inbound traffic only from your office. What happens?',
+      options: [
+        'Caddy gets the certificate, because Caddy starts the exchange',
+        'Caddy serves the site over plain HTTP instead',
+        'Caddy uses a certificate from its private authority instead',
+        'The authority cannot reach Caddy to check the name, so no certificate arrives',
+      ],
+      answer: 3,
+      explanation: 'The certificate authority connects back to the server on port 80 or 443. A firewall that allows only your office blocks that check.',
+    },
+    {
+      id: 'health-503',
+      question: 'You add `health_uri /health`, reload, and every API call returns 503. The app still answers when you call it directly. What do you check?',
+      options: [
+        'The certificate on port 443',
+        'Whether `/health` on the app returns 200',
+        'The `root` folder',
+        'The DNS record for the site',
+      ],
+      answer: 1,
+      explanation: 'Caddy counts a server as down when the health path does not return 200. A wrong path takes every healthy server out, and Caddy answers 503.',
+    },
+  ]}
+/>
+
+## Go deeper
+
+- [Request matchers, Caddy docs](https://caddyserver.com/docs/caddyfile/matchers) lists every matcher with examples.
+- [Caddyfile directives, Caddy docs](https://caddyserver.com/docs/caddyfile/directives) has the full directive order and the sorting rules.
+- [Automatic HTTPS, Caddy docs](https://caddyserver.com/docs/automatic-https) covers challenges, local certificates and storage.
+- [reverse_proxy, Caddy docs](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) documents load balancing, health checks, retries and headers.

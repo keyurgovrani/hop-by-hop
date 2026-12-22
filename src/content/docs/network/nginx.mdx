@@ -144,6 +144,8 @@ server {
 
 Admin calls match the longer `/api/admin/` prefix. `allow` and `deny` are read top to bottom, and the first match decides. A caller from inside `10.0.0.0/16` gets through. Anyone else gets `403 Forbidden`, and the backend never sees the request.
 
+The two certificate lines point at files that something else has to renew. [Caddy](/network/caddy/), the next stop, does the same job as this config and gets its own certificates.
+
 ### How ingress-nginx relates
 
 An [ingress controller](/kubernetes/ingress/) is a reverse proxy that runs inside a Kubernetes cluster. The community ingress-nginx controller ran plain nginx in a pod. It watched Ingress objects, Services, Secrets and ConfigMaps, and filled a template to write an `nginx.conf` much like the file above. An Ingress rule for `/api` became a location block that proxied to the pods behind its Service. It reloaded nginx when rules changed. When only the pod addresses behind a Service changed, it swapped them in without a reload.

@@ -30,6 +30,26 @@
   term: 502 Bad Gateway
   short: The status a proxy sends when it got no valid response from the backend behind it, for example because nothing listens on the backend's port.
   lesson: /network/nginx/
+- id: caddy
+  term: Caddy
+  short: An open source web server and reverse proxy that gets and renews its own HTTPS certificates. It reads its rules from a Caddyfile.
+  lesson: /network/caddy/
+- id: caddyfile
+  term: Caddyfile
+  short: The text file that configures Caddy. Each site has a block that starts with its address, and the directives inside say what happens to a request.
+  lesson: /network/caddy/
+- id: caddy-site-block
+  term: Site block
+  short: The part of a Caddyfile that holds the rules for one site address. Caddy picks the block by the hostname and port of the request.
+  lesson: /network/caddy/
+- id: request-matcher
+  term: Request matcher
+  short: A condition in a Caddyfile that limits a directive to some requests, such as a path, a method, a header or a caller address.
+  lesson: /network/caddy/
+- id: automatic-https
+  term: Automatic HTTPS
+  short: Caddy's default behaviour of getting a certificate for each hostname in its config, renewing it and redirecting HTTP to HTTPS.
+  lesson: /network/caddy/
 - id: cloudflare-tunnel
   term: Cloudflare Tunnel
   short: A Cloudflare service that puts a local service on a public hostname. The cloudflared agent connects out to Cloudflare, and requests come back over that connection.

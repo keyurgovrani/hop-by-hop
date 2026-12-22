@@ -66,7 +66,7 @@ The handshake also settles the HTTP version. The client offers `h2` and `http/1.
 
 ### Expiry and Let's Encrypt
 
-Every certificate has an end date. Let's Encrypt, a free CA, issues certificates that last 90 days by default, so nobody renews them by hand. A client on your server speaks <Term id="acme">ACME</Term>, the protocol that requests certificates, and proves it controls the domain. It does that by serving a token at a well-known URL on the site or by creating a DNS record. The CA checks and signs. Run the client on a schedule and certificates renew themselves.
+Every certificate has an end date. Let's Encrypt, a free CA, issues certificates that last 90 days by default, so nobody renews them by hand. A client on your server speaks <Term id="acme">ACME</Term>, the protocol that requests certificates, and proves it controls the domain. It does that by serving a token at a well-known URL on the site or by creating a DNS record. The CA checks and signs. Run the client on a schedule and certificates renew themselves. Some web servers have the client built in, such as [Caddy](/network/caddy/).
 
 Most clouds will hold and renew the certificate for you, as long as TLS ends at their load balancer or CDN.
 
