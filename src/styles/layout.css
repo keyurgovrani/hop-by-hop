@@ -53,6 +53,9 @@ button[data-open-modal] kbd {
 }
 
 .sl-menu-button {
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   border: 1px solid var(--hbh-control-edge);
   background: var(--hbh-page);
   color: var(--hbh-ink);
@@ -512,12 +515,12 @@ button[data-open-modal] kbd {
 
 /* Tap targets on a phone are at least 40px tall. */
 @media (max-width: 40rem) {
-  .hbh-site-title,
-  .sl-menu-button {
-    min-height: 2.5rem;
+  /* Starlight also uses this size to centre the menu button in the header. */
+  :root {
+    --sl-menu-button-size: 2.5rem;
   }
-  .sl-menu-button {
-    min-width: 2.5rem;
+  .hbh-site-title {
+    min-height: 2.5rem;
   }
   .hbh-lesson-line a,
   .hbh-lesson-meta a {
