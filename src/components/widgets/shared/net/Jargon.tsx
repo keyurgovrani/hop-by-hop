@@ -1,6 +1,6 @@
 import _keys from 'lodash/keys';
 import _map from 'lodash/map';
-import { Tip } from './Tip';
+import { Tip } from '../Tip';
 
 // Short words in the lessons that a newcomer may not know. A label that holds one gets a tooltip.
 const TERMS: Record<string, string> = {

@@ -11,6 +11,7 @@ export function Tip({ children, tip }: TipProps) {
   return (
     <abbr
       tabIndex={0}
+      role="note"
       aria-label={`${children}: ${tip}`}
       data-tip={tip}
       // Inside a <label>, a tap would focus the input and open the phone keyboard over the tooltip.

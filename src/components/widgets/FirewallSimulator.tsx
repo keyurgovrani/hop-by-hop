@@ -31,7 +31,7 @@ import {
 } from '@lib/net/firewall';
 import { NetMotion, useTransition } from './shared/net/motion';
 import { SELECTED_ITEM } from './shared/net/styles';
-import { Tip } from './shared/net/Tip';
+import { Tip } from './shared/Tip';
 import { VerdictBadge } from './shared/net/VerdictBadge';
 
 interface PacketForm {

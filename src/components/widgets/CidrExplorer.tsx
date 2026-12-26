@@ -22,7 +22,7 @@ import type { Parsed } from '@lib/net/result';
 import { CidrListEditor } from './shared/net/CidrListEditor';
 import { NetMotion, Reveal } from './shared/net/motion';
 import { ACTIVE_TAB } from './shared/net/styles';
-import { Tip } from './shared/net/Tip';
+import { Tip } from './shared/Tip';
 
 type Mode = 'single' | 'allowlist';
 

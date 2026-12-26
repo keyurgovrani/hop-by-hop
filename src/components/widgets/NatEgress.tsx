@@ -19,7 +19,7 @@ import {
 import { CidrListEditor } from './shared/net/CidrListEditor';
 import { NetMotion, Reveal } from './shared/net/motion';
 import { SELECTED_ITEM } from './shared/net/styles';
-import { Tip } from './shared/net/Tip';
+import { Tip } from './shared/Tip';
 import { VerdictBadge } from './shared/net/VerdictBadge';
 
 const INITIAL_ALLOWLIST = ['203.0.113.10/32'];

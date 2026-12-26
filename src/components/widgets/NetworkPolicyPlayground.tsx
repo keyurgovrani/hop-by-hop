@@ -25,7 +25,7 @@ import {
   type SideDecision,
 } from '@lib/networkPolicy';
 import { ManifestView } from './shared/k8s/ManifestView';
-import { Tip } from './shared/k8s/Tip';
+import { Tip } from './shared/Tip';
 import { useAnswerTransition } from './shared/k8s/useAnswerTransition';
 
 const codeClass = 'font-mono text-[0.9em]';
@@ -190,8 +190,8 @@ export default function NetworkPolicyPlayground() {
         </ToggleGroup>
       </div>
       <p className="mt-3 max-w-prose text-muted-foreground">
-        Each pod shows whether a policy limits what it sends (<Tip term="egress" tip="Traffic leaving a pod." />) or what it accepts (
-        <Tip term="ingress" tip="Traffic arriving at a pod." />
+        Each pod shows whether a policy limits what it sends (<Tip tip="Traffic leaving a pod.">egress</Tip>) or what it accepts (
+        <Tip tip="Traffic arriving at a pod.">ingress</Tip>
         ).
       </p>
 
