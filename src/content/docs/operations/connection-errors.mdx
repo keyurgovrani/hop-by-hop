@@ -32,11 +32,9 @@ A request goes through steps in a fixed order. First the client looks up the nam
       <text class="hbh-text" x="60" y="61" text-anchor="middle">Client</text>
       <rect class="hbh-box hbh-box--accent" x="490" y="28" width="100" height="56" rx="4" />
       <text class="hbh-text" x="540" y="61" text-anchor="middle">Server</text>
-      <path class="hbh-edge" d="M110 45H482" />
-      <polygon class="hbh-arrowhead" points="490,45 480,40 480,50" />
+      <path class="hbh-edge" d="M110 45H488" marker-end="url(#hbh-arrowhead)" />
       <text class="hbh-edge-label" x="300" y="40" text-anchor="middle">SYN to port 8080</text>
-      <path class="hbh-edge" d="M490 70H118" />
-      <polygon class="hbh-arrowhead" points="110,70 120,65 120,75" />
+      <path class="hbh-edge" d="M490 70H112" marker-end="url(#hbh-arrowhead)" />
       <text class="hbh-edge-label" x="300" y="65" text-anchor="middle">RST, nothing listens here</text>
     </g>
     <g>
@@ -47,8 +45,7 @@ A request goes through steps in a fixed order. First the client looks up the nam
       <text class="hbh-text" x="300" y="161" text-anchor="middle">Firewall</text>
       <rect class="hbh-box" x="490" y="128" width="100" height="56" rx="4" />
       <text class="hbh-text" x="540" y="161" text-anchor="middle">Server</text>
-      <path class="hbh-edge" d="M110 145H252" />
-      <polygon class="hbh-arrowhead" points="260,145 250,140 250,150" />
+      <path class="hbh-edge" d="M110 145H258" marker-end="url(#hbh-arrowhead)" />
       <text class="hbh-edge-label" x="185" y="140" text-anchor="middle">SYN, SYN, SYN</text>
       <text class="hbh-text--muted" x="300" y="202" text-anchor="middle">dropped, no reply ever comes</text>
     </g>
@@ -58,11 +55,9 @@ A request goes through steps in a fixed order. First the client looks up the nam
       <text class="hbh-text" x="60" y="271" text-anchor="middle">Client</text>
       <rect class="hbh-box hbh-box--accent" x="490" y="238" width="100" height="56" rx="4" />
       <text class="hbh-text" x="540" y="271" text-anchor="middle">Server</text>
-      <path class="hbh-edge" d="M110 255H482" />
-      <polygon class="hbh-arrowhead" points="490,255 480,250 480,260" />
+      <path class="hbh-edge" d="M110 255H488" marker-end="url(#hbh-arrowhead)" />
       <text class="hbh-edge-label" x="300" y="250" text-anchor="middle">request on an open connection</text>
-      <path class="hbh-edge" d="M490 280H118" />
-      <polygon class="hbh-arrowhead" points="110,280 120,275 120,285" />
+      <path class="hbh-edge" d="M490 280H112" marker-end="url(#hbh-arrowhead)" />
       <text class="hbh-edge-label" x="300" y="275" text-anchor="middle">RST, connection killed</text>
     </g>
   </svg>
