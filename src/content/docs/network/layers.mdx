@@ -80,7 +80,53 @@ A device can only make decisions about the layers it reads. That is what the lay
 
 A layer 4 load balancer sees `198.51.100.20:443` and nothing more. It cannot send `/api` to one backend and `/` to another, because the path lives at layer 7. A layer 7 load balancer can, but with HTTPS it must first decrypt the traffic, which means it holds the site's certificate. The [load balancers](/network/load-balancers/) and [TLS](/network/tls-and-certificates/) lessons pick this up.
 
-The same idea explains a common trap. `ping` uses ICMP, a layer 3 protocol with no ports. A server that answers `ping` can still have port 443 closed, and a server that ignores `ping` can serve HTTPS just fine.
+The layer numbers also explain a common mistake. A site will not load, so you run `ping shop.example.com`. Replies come back, and you decide the site must be up. `ping` cannot tell you that, because it never contacts the website.
+
+`ping` works at layer 3. It looks up the site's IP address and checks whether the machine there answers. It sends a small ICMP message, and the server's operating system replies. The web server, the program that sends back the pages, takes no part.
+
+Loading the site takes more. Your browser opens a TCP connection to <Term id="port">port</Term> 443, the number that leads to the web server program on that machine. Ports belong to layer 4, and an ICMP message has no port number in it. So `ping` never tries port 443, and a firewall can allow one and block the other.
+
+<Figure title="Ping and HTTPS can each work while the other is blocked" caption="The same laptop and server with two different firewalls. The first lets ping in and blocks port 443. The second does the opposite.">
+  <svg viewBox="0 0 356 240" width="356" height="240">
+    <g>
+      <text class="hbh-text" x="2" y="18">Ping works, the site does not</text>
+      <rect class="hbh-box" x="2" y="28" width="62" height="80" rx="4" />
+      <text class="hbh-text" x="33" y="73" text-anchor="middle">Laptop</text>
+      <rect class="hbh-box hbh-box--accent" x="150" y="28" width="72" height="80" rx="4" />
+      <text class="hbh-text" x="186" y="73" text-anchor="middle">Firewall</text>
+      <rect class="hbh-box" x="294" y="28" width="60" height="80" rx="4" />
+      <text class="hbh-text" x="324" y="73" text-anchor="middle">Server</text>
+      <path class="hbh-edge" d="M64 56H148" marker-end="url(#hbh-arrowhead)" />
+      <text class="hbh-edge-label" x="104" y="50" text-anchor="middle">ping</text>
+      <path class="hbh-edge" d="M222 56H293" marker-end="url(#hbh-arrowhead)" />
+      <text class="hbh-edge-label" x="255" y="50" text-anchor="middle">allowed</text>
+      <path class="hbh-edge" d="M64 92H148" marker-end="url(#hbh-arrowhead)" />
+      <text class="hbh-edge-label" x="104" y="86" text-anchor="middle">port 443</text>
+      <text class="hbh-edge-label" x="255" y="97" text-anchor="middle">blocked</text>
+    </g>
+    <g>
+      <text class="hbh-text" x="2" y="142">The site works, ping does not</text>
+      <rect class="hbh-box" x="2" y="152" width="62" height="80" rx="4" />
+      <text class="hbh-text" x="33" y="197" text-anchor="middle">Laptop</text>
+      <rect class="hbh-box hbh-box--accent" x="150" y="152" width="72" height="80" rx="4" />
+      <text class="hbh-text" x="186" y="197" text-anchor="middle">Firewall</text>
+      <rect class="hbh-box" x="294" y="152" width="60" height="80" rx="4" />
+      <text class="hbh-text" x="324" y="197" text-anchor="middle">Server</text>
+      <path class="hbh-edge" d="M64 180H148" marker-end="url(#hbh-arrowhead)" />
+      <text class="hbh-edge-label" x="104" y="174" text-anchor="middle">ping</text>
+      <text class="hbh-edge-label" x="255" y="185" text-anchor="middle">blocked</text>
+      <path class="hbh-edge" d="M64 216H148" marker-end="url(#hbh-arrowhead)" />
+      <text class="hbh-edge-label" x="104" y="210" text-anchor="middle">port 443</text>
+      <path class="hbh-edge" d="M222 216H293" marker-end="url(#hbh-arrowhead)" />
+      <text class="hbh-edge-label" x="255" y="210" text-anchor="middle">allowed</text>
+    </g>
+  </svg>
+</Figure>
+
+- **`ping` replies, but the site does not load.** The machine at that address is on and you can reach it. A firewall may be blocking port 443, or the web server program may have stopped.
+- **`ping` gets no reply, but the site loads.** Some networks block ICMP on purpose and leave port 443 open for visitors. Nothing is broken.
+
+To check a site, test port 443 with `nc`, then request a page with `curl`. [See it yourself](#see-it-yourself) shows both.
 
 Click a layer to see the header it adds and the devices that work there. Compare layer 4 with layer 7 and find which of them can read the URL path.
 
